@@ -66,6 +66,9 @@ export function InvoicesClient({
       return;
     }
     const next = !isDone(key);
+    // 押し間違いを防ぐため、付けるときも外すときも一度確かめる（2026-11-30 尚樹）
+    const monthLabel = `${Number(month.split("-")[1])}月分`;
+    if (!window.confirm(next ? `${label}の${monthLabel}の請求書を「完了」にしますか？` : `${label}の${monthLabel}の「完了」を外しますか？`)) return;
     setLocalDone((m) => ({ ...m, [key]: next }));
     setDoneError("");
     startTransition(async () => {
