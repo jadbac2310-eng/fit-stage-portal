@@ -35,6 +35,13 @@ export function CommissionTodoList({ todos, month, today, ready }: {
   function toggle(t: PayoutTodo, step: PayoutStep) {
     if (!ready) return;
     const done = step === "statement" ? !t.statementSent : !t.paid;
+    // 押し間違いを防ぐため、印を付けるときも外すときも一度確かめる（2026-11-30 尚樹「押すときは一回確認いれて」）
+    const monthLabel = `${Number(month.split("-")[1])}月分`;
+    const what = step === "statement" ? `${monthLabel}の明細を「送った」` : `${monthLabel} ${yen(t.payable)} を「振り込んだ」`;
+    const message = done
+      ? `${t.memberName}さんの${what}にしますか？`
+      : `${t.memberName}さんの「${step === "statement" ? "明細済" : "振込済"}」の印を外しますか？`;
+    if (!window.confirm(message)) return;
     const apply = (v: boolean) => setRows((prev) => prev.map((r) => r.memberId !== t.memberId ? r
       : step === "statement" ? { ...r, statementSent: v } : { ...r, paid: v }));
     apply(done);
