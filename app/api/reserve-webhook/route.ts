@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { addConsentRecord, hasConsent } from "@/lib/consent-records";
 import { addCustomer } from "@/lib/customers";
 import { addTrialLesson } from "@/lib/trial-lessons";
 import { getStores } from "@/lib/stores";
@@ -59,6 +60,16 @@ type Body = {
   health?: string;
   /** どのフォームから来たか（通知と備考の「経路」に出す。例：「英語の初回フォーム」） */
   form_label?: string;
+  /**
+   * 確認事項（HPの /consent/・/en/consent/）への同意（2026-11-30〜）。
+   * consent_agreed が入っていれば、同意の記録（consent_records）に1件残す。
+   */
+  consent_agreed?: string;
+  consent_version?: string;   // 確認事項の版（制定日・改定日）
+  consent_form?: string;      // どのフォームか（体験予約／英語の初回フォーム）
+  consent_lang?: string;      // 'ja'／'en'
+  health_answer?: string;     // 持病・ケガなどの申告（あり／なし）
+  health_detail?: string;     // 申告の中身
 };
 
 
@@ -209,6 +220,21 @@ export async function POST(req: NextRequest) {
       trialCreated = true;
     } catch (e) {
       console.error("[reserve-webhook] 体験レッスンの作成に失敗", e);
+    }
+
+    // 確認事項への同意の記録（2026-11-30〜）。表がまだ無い・失敗しても、申し込みは止めない。
+    if (hasConsent(body)) {
+      await addConsentRecord({
+        customerId: customer.id,
+        fullName,
+        email,
+        phoneNumber: body.phone_number?.trim() || undefined,
+        form: body.consent_form?.trim() || body.form_label?.trim() || "体験予約",
+        language: body.consent_lang,
+        consentVersion: body.consent_version,
+        healthAnswer: body.health_answer,
+        healthDetail: body.health_detail,
+      }).catch((e) => console.error("[reserve-webhook] 同意の記録に失敗", e));
     }
 
     await notifyAdmins(fullName, body.store_name?.trim(), firstISO, {

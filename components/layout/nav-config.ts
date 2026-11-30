@@ -7,6 +7,7 @@ import {
   Ticket,
   CalendarDays,
   ShieldCheck,
+  ClipboardCheck,
   PiggyBank,
   FileSignature,
   Building2,
@@ -61,6 +62,7 @@ export const NAV_GROUPS: NavGroup[] = [
   { title: "お客さま・営業", en: "Customers & sales", items: [
     { label: "顧客", en: "Customers",           href: "/master/customers",    icon: Users },
     { label: "入会申し込み", en: "Applications",   href: "/master/applications", icon: FileSignature },
+    { label: "同意の記録", en: "Consent records", href: "/master/consents",     icon: ClipboardCheck },
     { label: "ホテル営業", en: "Hotel sales",     href: "/sales",               icon: Building2 },
   ] },
   { title: "お金", en: "Money", items: [

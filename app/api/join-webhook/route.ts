@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { addConsentRecord, hasConsent } from "@/lib/consent-records";
 import { addCustomer, getCustomers, updateCustomer } from "@/lib/customers";
 import { addMembershipApplication } from "@/lib/membership-applications";
 import { getStores } from "@/lib/stores";
@@ -55,6 +56,14 @@ type Body = {
   agreed_to_privacy?: string;
   agreed_at?: string;
   signature_name?: string;
+  /**
+   * 確認事項（HPの /consent/・/en/consent/）への同意（2026-11-30〜）。
+   * consent_agreed が入っていれば、同意の記録（consent_records）に1件残す。
+   */
+  consent_agreed?: string;
+  consent_version?: string;   // 確認事項の版（制定日・改定日）
+  consent_form?: string;      // どのフォームか（入会（店舗）／入会（出張）など）
+  consent_lang?: string;      // 'ja'／'en'
 };
 
 const trim = (v?: string) => {
@@ -233,6 +242,30 @@ export async function POST(req: NextRequest) {
       agreedAt:          new Date().toISOString(),
       signatureName:     trim(body.signature_name),
     });
+
+    // 確認事項への同意の記録（2026-11-30〜）。表がまだ無い・失敗しても、申し込みは止めない。
+    // 入会フォームは健康状態を「ある／ない」で聞いているので、その答えをそのまま残す。
+    if (hasConsent(body)) {
+      const healthLines = [
+        body.health_condition ? `持病・通院: ${body.health_condition.trim()}` : "",
+        body.health_medicine ? `服薬: ${body.health_medicine.trim()}` : "",
+        body.health_injury ? `ケガ・手術: ${body.health_injury.trim()}` : "",
+        maternity ? "妊娠中・産後: あてはまる" : "",
+        trim(body.health_note) ? `その他: ${trim(body.health_note)}` : "",
+      ].filter(Boolean);
+      await addConsentRecord({
+        customerId,
+        fullName,
+        email,
+        phoneNumber: trim(body.phone_number),
+        form: trim(body.consent_form) ?? "入会",
+        language: body.consent_lang,
+        consentVersion: body.consent_version,
+        healthAnswer: health ? "あり" : "なし",
+        healthDetail: health ? healthLines.join("／") : undefined,
+        applicationId: app.id,
+      }).catch((e) => console.error("[join-webhook] 同意の記録に失敗", e));
+    }
 
     await notifyAdmins({
       fullName, storeName, plan: trim(body.plan), health,

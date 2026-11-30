@@ -552,6 +552,7 @@ HPのフォームの内容は、メール（Formspree）とは別にポータル
 | 体験予約 | `api/reserve.js` | `app/api/reserve-webhook/route.ts` |
 | 初回の前のご記入（英語・出張のお客様に送るフォーム） | `api/first-session.js` | 同じ `app/api/reserve-webhook/route.ts` |
 | 入会申し込み | `api/join.js` | `app/api/join-webhook/route.ts` |
+| 確認事項への同意の記録（2026-11-30〜。上の体験予約・初回フォーム・入会の送信に同意の項目が付いて届く） | `api/reserve.js`・`api/first-session.js`・`api/join.js` | 同じ受け口 → `lib/consent-records.ts`（`consent_records`） |
 | 英語トレーナーの応募（LINE通知のみ・DB保存なし） | `api/recruit.js` | `app/api/recruit-webhook/route.ts` |
 | お問い合わせ（LINE通知＋AIメール担当の `mail_messages` に保存。2026-11-21〜） | `api/contact.js` | `app/api/contact-webhook/route.ts` |
 
@@ -581,6 +582,15 @@ HPのフォームの内容は、メール（Formspree）とは別にポータル
   手で「契約結果を記録」するのと同じ：契約成功・完了・顧客は審査中・🎉のLINE・操作ログ（記録者「HP申込」）。
   対象は、その顧客（メールで一致、無ければ名前で一致）の体験のうち、キャンセルでなく未成約で、予約日が今日以前のいちばん最近のもの。
   申込書のプラン名に「月2回／月4回／月8回」があれば契約プランにも入れる。できなかったときは管理者への申込LINEにその旨を添える。
+- **確認事項への同意の記録（2026-11-30 尚樹「同意の記録をポータルに一覧で持つ。ポータル側もいじって」。HPのセッションが、尚樹の了承を得てこちらも直した）**
+  HPに確認事項のページ（`/consent/`・英語 `/en/consent/`「健康状態・ケガ・個人情報の取り扱いに関する確認事項」。制定日 2026-12-01）ができ、フォーム6枚（店舗の体験予約・英語の初回フォーム・入会フォーム4枚）に「確認事項への同意」のチェック（必須）が入った。入会フォーム4枚は、前からあった「個人情報の同意」のチェックをこれに置きかえた。
+  **受け口は増やしていない**（今ある `/api/reserve-webhook` と `/api/join-webhook` に、同意の項目を足して送ってくる。合言葉も今までのまま。`CONSENT_API_SECRET` という環境変数は使っていない）。別の受け口にしなかったのは、同じ送信の中で作った顧客・入会申込書と同意の記録をつなげるため。
+  HPから増えて届く項目：`consent_agreed`（「同意する」。入っていれば記録を1件残す）／`consent_version`（確認事項の版。今は `2026-12-01`）／`consent_form`（「体験予約（店舗）」「英語の初回フォーム」「入会・店舗（日本語フォーム）」「入会・出張（英語フォーム）」など）／`consent_lang`（ja／en）／体験予約だけ `health_answer`（あり／なし）と `health_detail`（「はい」のときに書いてもらった文）。英語の初回フォームは `health_detail` だけ（「無ければ None」と書いてもらう作りなので、あり／なしには分けない）。
+  記録先は `consent_records`（`lib/consent-records.ts`・`supabase/migrations/20261130000001_consent_records.sql`）。同意した日時・顧客・お名前・メール・電話・フォーム・言語・版・申告・入会申込書の id。入会は、申込書の健康の答え（ある／ない・その他）から「あり／なし」と中身を作って残す。**記録に失敗しても（表がまだ無いときも）、体験・入会の登録は止めない。**
+  画面は「同意の記録」`/master/consents`（目次の「お客さま・営業」とマスタ一覧。新しい順、名前などで検索、「持病・ケガなどの申告あり」で絞り込み）。表がまだ無いときは、その旨を出す。
+  **前からある出かたはそのまま**：体験の備考の「持病・痛み・運動の制限: あり：…（確認事項に同意済み）」（HPが `health` の文に書いてくる）、入会申込書の「個人情報の取り扱い：同意済み」（HPが `agreed_to_privacy` に「確認事項への同意」を入れてくる）。**HPは `health_note` には何も足さない**（空でなければ「健康状態に申告あり」の印が付くため）。
+  **SQL は未反映（2026-11-30 時点）。尚樹が `20261130000001_consent_records.sql` を SQL Editor で流したら、上の「反映済みのDB変更」に書き足す。**流すまでは、同意の記録だけが残らない（ほかは今までどおり動く）。
+  HPの確認事項の文を直したら、HP側 `api/reserve.js`・`api/join.js`・`api/first-session.js` の `CONSENT_VERSION` を改定日にする（こちらは届いた版をそのまま残すだけ）。
 - 合言葉はHP側の環境変数 `PORTAL_WEBHOOK_SECRET`、ポータル側は `RESERVE_WEBHOOK_SECRET`。
   **同じ文字列**にすること。ヘッダ `x-webhook-secret` で検証する。
 - **受け口を増やしたら、必ず `middleware.ts` の `PUBLIC_PATHS` に追加する。**
