@@ -9,7 +9,7 @@ import { useSubmitLock } from "@/lib/use-submit-lock";
 import { useLang } from "@/components/i18n/lang-provider";
 import { parseTrialNote } from "@/lib/trial-note";
 import type { TrialLesson } from "@/lib/trial-lessons-types";
-import { buildConfirmMail, findStore, hintsFromApplication, isPair } from "@/lib/trial-confirm-mail";
+import { buildConfirmMail, storeForTrial, hintsFromApplication, isPair } from "@/lib/trial-confirm-mail";
 import { isOnsiteTrialPrice } from "@/lib/commissions-types";
 import { sendTrialConfirmMailAction, suggestTrialPersonalNoteAction } from "./actions";
 
@@ -62,8 +62,9 @@ export function ConfirmMailSheet({ lesson, email, storeName, mailFrom, sent, con
   const { locked, run } = useSubmitLock();
   const items = useMemo(() => parseTrialNote(lesson.note).items, [lesson.note]);
   const get = (l: string) => items.find((x) => x.label === l)?.value;
-  const store = findStore(storeName, get("希望店舗"), lesson.location);
-  const hints = useMemo(() => hintsFromApplication(items), [items]);
+  const store = storeForTrial(lesson.deliveryMode, storeName, get("希望店舗"), lesson.location);
+  const onsitePrice = isOnsiteTrialPrice(lesson);
+  const hints = useMemo(() => hintsFromApplication(items, { onsitePrice }), [items, onsitePrice]);
 
   const [to, setTo] = useState(email ?? "");
   const [personalNote, setPersonalNote] = useState("");
@@ -87,7 +88,8 @@ export function ConfirmMailSheet({ lesson, email, storeName, mailFrom, sent, con
     placeText: store ? undefined : lesson.location,
     trainerName: lesson.trainerMemberName,
     pair: isPair(get("利用人数")),
-    onsitePrice: isOnsiteTrialPrice(lesson),
+    onsitePrice,
+    onsite: lesson.deliveryMode === "onsite",
     personalNote,
     confirmUrl: confirmState?.url,
   });

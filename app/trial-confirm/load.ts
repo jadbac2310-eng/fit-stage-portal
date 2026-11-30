@@ -2,7 +2,7 @@ import { getTrialLesson } from "@/lib/trial-lessons";
 import { getStores } from "@/lib/stores";
 import { parseTrialNote } from "@/lib/trial-note";
 import { verifyTrialConfirmToken } from "@/lib/trial-confirm-token";
-import { findStore, jstSlotLabel } from "@/lib/trial-confirm-mail";
+import { storeForTrial, jstSlotLabel } from "@/lib/trial-confirm-mail";
 import { getTrialConfirmations, isTrialConfirmed } from "@/lib/activity-logs";
 import type { TrialLesson } from "@/lib/trial-lessons-types";
 
@@ -36,7 +36,7 @@ export async function loadTrialConfirm(token: string | undefined): Promise<Trial
   const stores = await getStores().catch(() => []);
   const masterName = stores.find((s) => s.id === lesson.storeId)?.name;
   const wish = parseTrialNote(lesson.note).items.find((x) => x.label === "希望店舗")?.value;
-  const store = findStore(masterName, wish, lesson.location);
+  const store = storeForTrial(lesson.deliveryMode, masterName, wish, lesson.location);
   const view: ConfirmView = {
     name: lesson.customerName.trim().replace(/[\s　]+/g, " "),
     slot: jstSlotLabel(lesson.scheduledAt),

@@ -3,7 +3,7 @@ import { getTrialLessons } from "./trial-lessons";
 import { getCustomer } from "./customers";
 import { getStores } from "./stores";
 import { parseTrialNote } from "./trial-note";
-import { findStore } from "./trial-confirm-mail";
+import { storeForTrial } from "./trial-confirm-mail";
 import { getTrialConfirmMailSent, getTrialConfirmations, isTrialConfirmed } from "./activity-logs";
 import { pushLineMessage } from "./line";
 import { fetchSentKeys, markSent, canNotifyByLine, jstDateStr, jstDateLabel, jstTimeStr } from "./line-notify";
@@ -65,7 +65,7 @@ export async function notifyUnconfirmedTrials(now: Date = new Date()): Promise<{
   ]);
   const rows: UnconfirmedRow[] = targets.map((t, k) => {
     const wish = parseTrialNote(t.note).items.find((x) => x.label === "希望店舗")?.value;
-    const store = findStore(stores.find((s) => s.id === t.storeId)?.name, wish, t.location);
+    const store = storeForTrial(t.deliveryMode, stores.find((s) => s.id === t.storeId)?.name, wish, t.location);
     return {
       trial: t,
       mailSent: !!mailSent[t.id],

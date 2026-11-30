@@ -45,6 +45,8 @@ export const STORE_INFO: StoreInfo[] = [
 
 /** 店舗パーソナル用の公式LINE（HPの /store/ 配下と同じ） */
 export const STORE_LINE_URL = "https://lin.ee/XkPbVRr";
+/** 出張パーソナル用の公式LINE（HPの /store/ 以外のページと同じ） */
+export const ONSITE_LINE_URL = "https://lin.ee/TLD7W47";
 export const FITSTAGE_TEL = "070-2397-1822";
 
 /** 店舗名らしき文字列（店舗マスタの名前・申込の希望店舗）から店舗を選ぶ */
@@ -60,6 +62,20 @@ export function findStore(...names: (string | undefined | null)[]): StoreInfo | 
 }
 
 /** 「2026年11月27日（金）11:30〜12:30」（日本時間・60分） */
+/**
+ * 体験の店舗を決める。実施形態が「出張」で、予約に店舗が入っていないときは、店舗にしない
+ * （2026-11-30。HPの体験予約フォームで出張も受けるようにした。場所に「吹田市・江坂駅の近く（自宅）」と
+ * 書かれると、字だけ見て江坂店の住所・アクセスを確定メールに入れてしまうため）。
+ */
+export function storeForTrial(
+  deliveryMode: string | undefined | null,
+  masterName: string | undefined | null,
+  ...others: (string | undefined | null)[]
+): StoreInfo | undefined {
+  if (deliveryMode === "onsite" && !(masterName ?? "").trim()) return undefined;
+  return findStore(masterName, ...others);
+}
+
 export function jstSlotLabel(iso: string, minutes = 60): string {
   const start = new Date(new Date(iso).getTime() + 9 * 3600 * 1000);
   const end = new Date(start.getTime() + minutes * 60 * 1000);
@@ -89,6 +105,8 @@ export interface ConfirmMailInput {
   pair?: boolean;
   /** 出張の体験料金（9,900円）でご案内するか（lib/commissions-types.ts の isOnsiteTrialPrice） */
   onsitePrice?: boolean;
+  /** 出張の体験か（こちらから伺う。持ち物の言い方と、下のLINEを出張用にする） */
+  onsite?: boolean;
   /** お客様の申込内容に合わせた一言（空なら入れない） */
   personalNote?: string;
   /** 「予約を確認しました」ボタンのリンク（lib/trial-confirm-token.ts。無ければ確認のお願いの段落を入れない） */
@@ -145,14 +163,16 @@ export function buildConfirmMail(i: ConfirmMailInput): { subject: string; body: 
     "お支払いは、現金・クレジットカード・PayPay がご利用いただけます。",
     "",
     "■ 持ち物",
-    "・動きやすい服装でお越しください。",
-    "・お飲み物（お水など）をお持ちいただくと安心です。",
+    i.onsite ? "・動きやすい服装でお待ちください。" : "・動きやすい服装でお越しください。",
+    i.onsite ? "・お飲み物（お水など）をご用意いただくと安心です。" : "・お飲み物（お水など）をお持ちいただくと安心です。",
     "",
     // ひとこと（お客様に合わせて毎回変える段落。AIの下書きを人が直す）。空のときだけ決まった一文
     // 2026-11-25 尚樹：ひとことと決まった文に同じ言い回しが2回ずつ出ていたので、どちらか一方だけにした
     i.personalNote?.trim()
       ? i.personalNote.trim()
-      : "当日は、普段の運動習慣や気になるところを伺いながら進めますので、どうぞ気軽にお越しください。",
+      : i.onsite
+        ? "当日は、普段の運動習慣や気になるところを伺いながら進めますので、どうぞ安心してお待ちください。"
+        : "当日は、普段の運動習慣や気になるところを伺いながら進めますので、どうぞ気軽にお越しください。",
     "",
     "■ お時間の変更・お問い合わせ",
     "お時間の変更やお問い合わせは、下記のLINEにてお願いいたします。お電話でも承ります。",
@@ -165,7 +185,7 @@ export function buildConfirmMail(i: ConfirmMailInput): { subject: string; body: 
     // 差出人は代表（2026-11-25 尚樹「メールの最後はトレーナーじゃなくて俺」）。担当トレーナーは「ご予約内容」に出ている
     `代表：${OWNER_NAME}`,
     `TEL：${FITSTAGE_TEL}`,
-    `LINE：${STORE_LINE_URL}`,
+    `LINE：${i.onsite && !i.store ? ONSITE_LINE_URL : STORE_LINE_URL}`,
     `Web：${i.store?.url ?? "https://www.fitstage.jp/"}`,
     "――――――――――",
   ];
@@ -176,13 +196,13 @@ export function buildConfirmMail(i: ConfirmMailInput): { subject: string; body: 
  * 申込内容から「一言足したほうがよさそうな点」を拾う（画面に目印として出すだけ。本文には勝手に入れない）。
  * 駐車場・人数・日時の補足・ご要望など、定型文では答えられないもの。
  */
-export function hintsFromApplication(items: { label: string; value: string }[]): string[] {
+export function hintsFromApplication(items: { label: string; value: string }[], opts?: { onsitePrice?: boolean }): string[] {
   const get = (l: string) => items.find((x) => x.label === l)?.value?.trim() ?? "";
   const hints: string[] = [];
   const parking = get("駐車場");
   if (parking && !/不要|使わない|なし|徒歩|電車/.test(parking)) hints.push(`駐車場：「${parking}」→ 停める場所の案内を一言`);
   const people = get("利用人数");
-  if (isPair(people)) hints.push(`利用人数：「${people}」→ ペア料金（9,900円・2名合計）で入れています。お連れ様のお名前があれば一言`);
+  if (isPair(people)) hints.push(`利用人数：「${people}」→ ${opts?.onsitePrice ? "2名の料金（13,500円・2名合計）" : "ペア料金（9,900円・2名合計）"}で入れています。お連れ様のお名前があれば一言`);
   const note = get("日時の補足");
   if (note) hints.push(`日時の補足：「${note}」`);
   const wish = get("詳しい内容・ご要望");
