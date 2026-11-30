@@ -1,0 +1,118 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { CalendarPlus, Check } from "lucide-react";
+import type { ConsentRecord } from "@/lib/consent-records-types";
+import { createTrialFromConsentAction } from "./actions";
+
+/**
+ * 同意の記録1件から、顧客と体験レッスン（出張）を作る小さな欄。
+ * 顧客とつながっていない記録（＝同意ボタンで届いた分）にだけ「体験レッスンを登録」が出る。
+ * つながっている記録には、体験レッスンの画面へのリンクを出す。
+ */
+export function TrialFromConsent({ record, trainers }: { record: ConsentRecord; trainers: { id: string; name: string }[] }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [when, setWhen] = useState("");
+  const [trainerId, setTrainerId] = useState("");
+  const [people, setPeople] = useState("1名");
+  const [location, setLocation] = useState("");
+  const [error, setError] = useState("");
+  const [done, setDone] = useState(false);
+  const [pending, start] = useTransition();
+
+  // 体験の画面で探すときの名前（「受ける方（ご記入：書いた方）」なら、受ける方だけ）
+  const name = record.fullName.replace(/（ご記入：.+）$/, "").trim();
+  const trialHref = `/lessons/trial?q=${encodeURIComponent(name)}`;
+  const linkClass = "inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:underline";
+
+  // 体験予約・初回フォーム・入会フォームから届いた記録は、送信のときに顧客・体験（または入会申込書）ができている。
+  // ここで登録するのは、同意ボタンで届いた記録だけ。
+  if (!record.form.includes("同意ボタン")) return null;
+
+  if (record.customerId || done) {
+    return (
+      <p className="mt-3 flex items-center gap-2 flex-wrap text-xs text-emerald-700">
+        <span className="inline-flex items-center gap-1"><Check size={13} /> 顧客・体験に登録済み</span>
+        <Link href={trialHref} className={linkClass}>体験レッスンを見る</Link>
+      </p>
+    );
+  }
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="mt-3 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-gray-900 text-white hover:opacity-85 transition"
+      >
+        <CalendarPlus size={13} /> 体験レッスンを登録
+      </button>
+    );
+  }
+
+  const field = "w-full px-3 py-2 text-sm bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-blue-300";
+  const label = "block text-[11px] font-semibold text-gray-500 mb-1";
+
+  return (
+    <form
+      className="mt-3 rounded-xl border border-gray-200 bg-gray-50/70 p-3 space-y-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (pending) return;
+        if (!when) { setError("日時を入れてください"); return; }
+        setError("");
+        start(async () => {
+          const r = await createTrialFromConsentAction(record.id, {
+            scheduledAt: when, trainerMemberId: trainerId || undefined, people, location,
+          });
+          if (!r.ok) { setError(r.error); return; }
+          setDone(true);
+          router.refresh();
+        });
+      }}
+    >
+      <p className="text-xs text-gray-600 leading-relaxed">
+        「{name}」様の顧客と、体験レッスン（出張）を作ります。お名前と電話番号は、届いた内容がそのまま入ります。
+      </p>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label className={label} htmlFor={`when-${record.id}`}>日時（必須）</label>
+          <input id={`when-${record.id}`} type="datetime-local" required value={when} onChange={(e) => setWhen(e.target.value)} className={field} />
+        </div>
+        <div>
+          <label className={label} htmlFor={`trainer-${record.id}`}>担当トレーナー</label>
+          <select id={`trainer-${record.id}`} value={trainerId} onChange={(e) => setTrainerId(e.target.value)} className={field}>
+            <option value="">あとで決める</option>
+            {trainers.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          </select>
+        </div>
+        <div>
+          <label className={label} htmlFor={`people-${record.id}`}>人数</label>
+          <select id={`people-${record.id}`} value={people} onChange={(e) => setPeople(e.target.value)} className={field}>
+            <option value="1名">1名</option>
+            <option value="2名">2名</option>
+          </select>
+        </div>
+        <div>
+          <label className={label} htmlFor={`place-${record.id}`}>場所（任意）</label>
+          <input id={`place-${record.id}`} type="text" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="例：ご自宅（尼崎市）" maxLength={200} className={field} />
+        </div>
+      </div>
+      {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
+      <div className="flex items-center gap-2">
+        <button type="submit" disabled={pending} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-gray-900 text-white hover:opacity-85 transition disabled:opacity-50">
+          {pending ? "登録中..." : "この内容で登録する"}
+        </button>
+        <button type="button" disabled={pending} onClick={() => { setOpen(false); setError(""); }} className="px-3 py-2 rounded-xl text-xs font-medium text-gray-600 hover:text-gray-900">
+          やめる
+        </button>
+      </div>
+      <p className="text-[11px] text-gray-500 leading-relaxed">
+        実施形態は「出張」で入ります。店舗で受ける方・住所など細かい所は、登録のあと体験レッスンの画面で直してください。メールアドレスは入らないので、確定メールを送る方は顧客の画面で足してください。
+      </p>
+    </form>
+  );
+}

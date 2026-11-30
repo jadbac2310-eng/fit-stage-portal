@@ -65,6 +65,28 @@ export async function addConsentRecord(input: NewConsentRecord): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
+/** 1件だけ読む（無ければ null） */
+export async function getConsentRecord(id: string): Promise<ConsentRecord | null> {
+  const client = createAdminClient();
+  const { data, error } = await client.from("consent_records").select("*").eq("id", id).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data ? fromDb(data as DbRow) : null;
+}
+
+/**
+ * 同意の記録を顧客とつなぐ（同意ボタンで届いた記録から、あとで顧客・体験を作ったとき）。
+ * まだ顧客とつながっていない記録だけを書きかえる（二度押しで別の顧客に付け替わらないように）。
+ */
+export async function linkConsentRecordToCustomer(id: string, customerId: string): Promise<void> {
+  const client = createAdminClient();
+  const { error } = await client
+    .from("consent_records")
+    .update({ customer_id: customerId })
+    .eq("id", id)
+    .is("customer_id", null);
+  if (error) throw new Error(error.message);
+}
+
 /**
  * 一覧（新しい順）。表がまだ無い（SQL を流す前）ときは ready: false を返して、
  * 画面のほうで「まだ準備ができていません」と出せるようにする。

@@ -6,6 +6,7 @@ import type { ConsentRecord } from "@/lib/consent-records-types";
 import { cn } from "@/lib/cn";
 import { PageTitle } from "@/components/ui/page-title";
 import { SendPanel } from "./send-panel";
+import { TrialFromConsent } from "./trial-from-consent";
 
 /** 日本時間で「2026/11/30 14:05」の形にする（見る人の端末の時刻に左右されないように） */
 function fmtDateTime(iso: string) {
@@ -24,7 +25,7 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: "health", label: "持病・ケガなどの申告あり" },
 ];
 
-export function ConsentsClient({ ready, records }: { ready: boolean; records: ConsentRecord[] }) {
+export function ConsentsClient({ ready, records, trainers }: { ready: boolean; records: ConsentRecord[]; trainers: { id: string; name: string }[] }) {
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
 
@@ -147,6 +148,7 @@ export function ConsentsClient({ ready, records }: { ready: boolean; records: Co
                       {r.healthDetail}
                     </p>
                   )}
+                  <TrialFromConsent record={r} trainers={trainers} />
                 </div>
               ))}
             </div>
