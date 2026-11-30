@@ -7,57 +7,36 @@ import { cn } from "@/lib/cn";
 /**
  * 初回の前に、お客様に送るリンクをここにまとめる（2026-11-30 尚樹「これってポータルにまとめてくれてる？」）。
  *
- * 送るものは2種類。
- * - 同意だけ：LINE・WhatsApp で日程も健康状態も聞き終わっている方。HPの確認事項のページ（?agree=1）で
- *   お名前と電話番号を書いて「同意する」を押してもらう。届くと「同意の記録」に1件入り、管理者のLINEに知らせが来る。
- *   顧客・体験は作られないので、手で登録する。
- * - 初回フォーム：まだ詳しく聞いていない出張の方。送信されると、顧客と体験（出張）が自動でできる（同意の記録も入る）。
+ * 送るのは「確認事項の同意のリンク」だけ（日本語・英語）。
+ * LINE・WhatsApp で日程も健康状態も聞き終わっている方に送り、HPの確認事項のページ（?agree=1）で
+ * お名前と電話番号を書いて「同意する」を押してもらう。届くと「同意の記録」に1件入り、管理者のLINEに知らせが来る。
+ * 顧客・体験は、その記録の「体験レッスンを登録」から作る。
  *
- * 入会フォームのQR・リンクは「入会申し込み」の「お客様にお渡しする」にある（そちらは入会する方向け）。
+ * 「初回フォーム」（/first-session/・/en/first-session/）は、同意のリンクと役目がかぶるのでやめた
+ * （同日 尚樹「かぶってるならやめる」。HPの2ページは、開くと同意のページへ移る）。
+ * 自分で体験を申し込む方は、HPの体験予約フォーム（店舗・出張）。入会する方は「入会申し込み」の「お客様にお渡しする」。
  * HPのURLを変えたら、ここも直す。
  */
 
-type Kind = "consent" | "first";
 type Lang = "ja" | "en";
 
-const LINKS: Record<Kind, Record<Lang, string>> = {
-  consent: {
-    ja: "https://www.fitstage.jp/consent/?agree=1",
-    en: "https://www.fitstage.jp/en/consent/?agree=1",
-  },
-  first: {
-    ja: "https://www.fitstage.jp/first-session/",
-    en: "https://www.fitstage.jp/en/first-session/",
-  },
+const LINKS: Record<Lang, string> = {
+  ja: "https://www.fitstage.jp/consent/?agree=1",
+  en: "https://www.fitstage.jp/en/consent/?agree=1",
 };
 
-function message(kind: Kind, lang: Lang, url: string) {
-  if (kind === "consent") {
-    return lang === "en"
-      ? [
-          "Before your first session, please read the page below.",
-          "At the bottom, fill in your name and phone number and tap \"I agree\" (it takes about a minute).",
-          url,
-          "",
-          "If you have any questions, just reply to this message.",
-        ].join("\n")
-      : [
-          "初回の前に、下のページのご確認をお願いいたします。",
-          "お読みいただき、いちばん下の欄にご記入のうえ「同意する」を押してください（1分ほどで終わります）。",
-          url,
-          "",
-          "ご不明な点があれば、こちらにご返信ください。",
-        ].join("\n");
-  }
+function message(lang: Lang, url: string) {
   return lang === "en"
     ? [
-        "Before your first session, please fill in this short form (it takes about two minutes).",
+        "Before your first session, please read the page below.",
+        "At the bottom, fill in your name and phone number and tap \"I agree\" (it takes about a minute).",
         url,
         "",
         "If you have any questions, just reply to this message.",
       ].join("\n")
     : [
-        "初回の前に、下のフォームのご記入をお願いいたします（2分ほどで終わります）。",
+        "初回の前に、下のページのご確認をお願いいたします。",
+        "お読みいただき、いちばん下の欄にご記入のうえ「同意する」を押してください（1分ほどで終わります）。",
         url,
         "",
         "ご不明な点があれば、こちらにご返信ください。",
@@ -88,10 +67,9 @@ function CopyButton({ text, label }: { text: string; label: string }) {
 
 export function SendPanel() {
   const [open, setOpen] = useState(false);
-  const [kind, setKind] = useState<Kind>("consent");
   const [lang, setLang] = useState<Lang>("ja");
-  const url = LINKS[kind][lang];
-  const text = message(kind, lang, url);
+  const url = LINKS[lang];
+  const text = message(lang, url);
   const seg = (on: boolean) => cn(
     "flex-1 py-2 rounded-lg text-xs font-semibold transition border",
     on ? "bg-gray-900 text-white border-gray-900" : "bg-white text-gray-600 border-gray-200",
@@ -111,28 +89,20 @@ export function SendPanel() {
         </div>
         <div className="flex-1 min-w-0">
           <p className="font-semibold text-gray-900 text-sm">初回の前に、お客様に送る</p>
-          <p className="text-xs text-gray-500 mt-0.5">同意のリンク・初回フォームのリンクと文面（日本語／English）</p>
+          <p className="text-xs text-gray-500 mt-0.5">確認事項の同意のリンクと文面（日本語／English）</p>
         </div>
         <ChevronDown size={16} className={cn("text-gray-400 transition flex-shrink-0", open && "rotate-180")} />
       </button>
 
       {open && (
         <div className="border-t border-gray-100 p-4 bg-gray-50/60">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3">
-            <div className="flex gap-1.5" role="group" aria-label="送るもの">
-              <button type="button" onClick={() => setKind("consent")} aria-pressed={kind === "consent"} className={seg(kind === "consent")}>同意だけ</button>
-              <button type="button" onClick={() => setKind("first")} aria-pressed={kind === "first"} className={seg(kind === "first")}>初回フォーム</button>
-            </div>
-            <div className="flex gap-1.5" role="group" aria-label="言語">
-              <button type="button" onClick={() => setLang("ja")} aria-pressed={lang === "ja"} className={seg(lang === "ja")}>日本語</button>
-              <button type="button" onClick={() => setLang("en")} aria-pressed={lang === "en"} className={seg(lang === "en")}>English</button>
-            </div>
+          <div className="flex gap-1.5 mb-3 max-w-xs" role="group" aria-label="言語">
+            <button type="button" onClick={() => setLang("ja")} aria-pressed={lang === "ja"} className={seg(lang === "ja")}>日本語</button>
+            <button type="button" onClick={() => setLang("en")} aria-pressed={lang === "en"} className={seg(lang === "en")}>English</button>
           </div>
 
           <p className="text-[11px] text-gray-600 leading-relaxed mb-3">
-            {kind === "consent"
-              ? "LINE・WhatsApp で日程も健康状態も聞き終わっている方に。お名前と電話番号を書いて「同意する」を押してもらいます。届くと、この画面に1件入り、LINEに知らせが来ます。顧客・体験は作られないので、手で登録してください。"
-              : "まだ詳しく聞いていない出張の方に。年齢・目的・健康状態などを書いてもらいます。送信されると、顧客と体験（出張）が自動でできます（同意の記録も入ります）。すでに登録してある方に送ると、顧客と体験がもう1つできます。"}
+            LINE・WhatsApp で日程も健康状態も聞き終わっている方に送ります。お名前と電話番号を書いて「同意する」を押してもらうと、この画面に1件入り、LINEに知らせが来ます。届いた記録の「体験レッスンを登録」から、顧客と体験を作れます。
           </p>
 
           <p className="text-[11px] font-semibold text-gray-400 tracking-wide mb-1">リンク</p>
@@ -159,7 +129,7 @@ export function SendPanel() {
           </div>
 
           <p className="text-[11px] text-gray-500 leading-relaxed mt-3">
-            入会する方（回数券などで続ける方）には、「入会申し込み」の「お客様にお渡しする」から入会フォームを渡してください。
+            自分で体験を申し込む方は、HPの体験予約フォームから（店舗・出張）。入会する方（回数券などで続ける方）には、「入会申し込み」の「お客様にお渡しする」から入会フォームを渡してください。
           </p>
         </div>
       )}
