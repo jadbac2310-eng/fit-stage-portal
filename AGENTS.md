@@ -596,6 +596,7 @@ HPのフォームの内容は、メール（Formspree）とは別にポータル
   **確認事項のページの「同意する」ボタン（同日 尚樹「同意ボタンいれたらあかんの？」）**：LINE・WhatsApp で日程も健康状態も聞き終わっているお客様には、フォームを書いてもらわず、確認事項のリンク（`https://www.fitstage.jp/consent/?agree=1`、英語は `/en/consent/?agree=1`）だけを送る。お客様は、レッスンを受ける方のお名前・（代わりに書く方のお名前）・電話番号を書いて「同意する」を押す。
   受け口は `/api/consent-webhook`（`middleware.ts` の `PUBLIC_PATHS` に入れてある。合言葉はほかの受け口と同じ）。届く項目：`full_name`・`signer_name`（代わりに書いた方。無ければ空）・`phone_number`・`consent_version`・`consent_lang`・`consent_form`（「確認事項のページ（同意ボタン）」）。
   やること：`consent_records` に1件残す（お名前は、代わりに書いた方がいれば「受ける方（ご記入：書いた方）」。表の列は増やしていない）→ 管理者のLINEに「✅ 確認事項への同意が届きました」。**顧客・体験は作らない（手で登録する）。記録に顧客はひも付かない。** 記録に失敗したら 500 を返す（HPはメールが届いていれば受付済みと出す）。LINE の知らせは `LINE_NOTIFY_CONSENT=off` で止められる。
+  **お客様に送るリンクと文面は、「同意の記録」の画面の上の「初回の前に、お客様に送る」にまとめた（同日 尚樹「これってポータルにまとめてくれてる？」。`app/(dashboard)/master/consents/send-panel.tsx`）。**「同意だけ／初回フォーム」と「日本語／English」を選ぶと、リンク・文面・コピー・LINE／WhatsApp で送るボタンが出る。入会フォームは今までどおり「入会申し込み」の「お客様にお渡しする」。**HPのこの4つのURL（`/consent/?agree=1`・`/en/consent/?agree=1`・`/first-session/`・`/en/first-session/`）を変えたら、ここも直す。**
   HPの確認事項の文を直したら、HP側 `api/reserve.js`・`api/join.js`・`api/first-session.js`・`api/consent.js` の `CONSENT_VERSION` を改定日にする（こちらは届いた版をそのまま残すだけ）。
 - 合言葉はHP側の環境変数 `PORTAL_WEBHOOK_SECRET`、ポータル側は `RESERVE_WEBHOOK_SECRET`。
   **同じ文字列**にすること。ヘッダ `x-webhook-secret` で検証する。

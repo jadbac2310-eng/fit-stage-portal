@@ -5,6 +5,7 @@ import { Search, AlertTriangle, ExternalLink } from "lucide-react";
 import type { ConsentRecord } from "@/lib/consent-records-types";
 import { cn } from "@/lib/cn";
 import { PageTitle } from "@/components/ui/page-title";
+import { SendPanel } from "./send-panel";
 
 /** 日本時間で「2026/11/30 14:05」の形にする（見る人の端末の時刻に左右されないように） */
 function fmtDateTime(iso: string) {
@@ -44,7 +45,7 @@ export function ConsentsClient({ ready, records }: { ready: boolean; records: Co
     <div className="p-4 md:p-6 max-w-3xl mx-auto">
       <PageTitle
         title="同意の記録"
-        sub="HPのフォームで「健康状態・ケガ・個人情報の取り扱いに関する確認事項」に同意して送られた記録"
+        sub="HPのフォームや同意ボタンで「健康状態・ケガ・個人情報の取り扱いに関する確認事項」に同意して送られた記録"
         right={
           <a
             href="https://www.fitstage.jp/consent/"
@@ -56,6 +57,8 @@ export function ConsentsClient({ ready, records }: { ready: boolean; records: Co
           </a>
         }
       />
+
+      <SendPanel />
 
       {!ready ? (
         <div className="bg-white rounded-2xl border border-amber-200 p-6">
