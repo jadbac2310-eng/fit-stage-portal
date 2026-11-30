@@ -1,0 +1,111 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getMembers } from "@/lib/members";
+import { pushLineMessage } from "@/lib/line";
+import { canNotifyByLine } from "@/lib/line-notify";
+import { addConsentRecord } from "@/lib/consent-records";
+
+/**
+ * HPの確認事項のページ（/consent/?agree=1・/en/consent/?agree=1）の「同意する」ボタンを受け取る。
+ *
+ * 2026-11-30 尚樹「同意ボタンいれたらあかんの？」。
+ * LINE・WhatsApp で日程も健康状態も聞き終わっているお客様に、フォームをもう一度書いてもらうのは重複が多い。
+ * そういう方には確認事項のリンクだけを送り、お名前と電話番号を書いて「同意する」を押してもらう。
+ *
+ * ここでやるのは ①同意の記録（consent_records）に1件残す ②管理者のLINEに知らせる の2つだけ。
+ * **顧客・体験は作らない**（体験予約・初回フォームの受け口 reserve-webhook とは別物）。
+ * 顧客と体験は、今までどおり手で登録する。
+ *
+ * 呼び出し元は fit-stage サイトの Vercel Function（api/consent.js）。合言葉はほかの受け口と同じ。
+ */
+
+export const runtime = "nodejs";
+
+type Body = {
+  full_name?: string;
+  /** ご家族などが代わりに書いたときの、書いた方のお名前 */
+  signer_name?: string;
+  phone_number?: string;
+  consent_version?: string;
+  consent_lang?: string;
+  consent_form?: string;
+};
+
+function clip(value: string | undefined, max: number): string {
+  const s = (value ?? "").trim();
+  return s.length > max ? s.slice(0, max) + "…" : s;
+}
+
+export async function POST(req: NextRequest) {
+  const secret = (process.env.RESERVE_WEBHOOK_SECRET || process.env.CONSULTATION_WEBHOOK_SECRET || "").trim();
+  if (!secret) {
+    console.error("[consent-webhook] RESERVE_WEBHOOK_SECRET が未設定です");
+    return NextResponse.json({ error: "Webhook secret is not configured" }, { status: 503 });
+  }
+  if ((req.headers.get("x-webhook-secret") ?? "").trim() !== secret) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  let body: Body;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  }
+
+  const fullName = clip(body.full_name, 100);
+  if (!fullName) {
+    return NextResponse.json({ error: "full_name is required" }, { status: 400 });
+  }
+  const signer = clip(body.signer_name, 100);
+  const phone = clip(body.phone_number, 50);
+  const version = clip(body.consent_version, 40);
+  const form = clip(body.consent_form, 60) || "確認事項のページ（同意ボタン）";
+  const lang = clip(body.consent_lang, 10);
+
+  // 一覧の「お名前」には、受ける方の名前を出す。代わりに書いた方がいれば、かっこで添える（表の列は増やさない）。
+  // 空白の有無だけが違う同じ名前（自動入力などで本人の名前が両方に入ったとき）は、代わりの記入とは見ない。
+  const squash = (v: string) => v.replace(/[\s\u3000]/g, "");
+  const byProxy = signer !== "" && squash(signer) !== squash(fullName);
+  const nameForRecord = byProxy ? `${fullName}（ご記入：${signer}）` : fullName;
+
+  // 記録に失敗したら 500 を返す（HPはメールが届いていれば、お客様には受付済みと出す）。
+  try {
+    await addConsentRecord({
+      fullName: nameForRecord,
+      phoneNumber: phone || undefined,
+      form,
+      language: lang || undefined,
+      consentVersion: version || undefined,
+    });
+  } catch (e) {
+    console.error("[consent-webhook] 同意の記録を残せません", e);
+    return NextResponse.json({ error: "failed to record" }, { status: 500 });
+  }
+
+  if ((process.env.LINE_NOTIFY_CONSENT ?? "").trim().toLowerCase() === "off") {
+    return NextResponse.json({ success: true, notified: 0, skipped: "off" });
+  }
+
+  try {
+    const members = await getMembers();
+    const targets = members.filter((m) => canNotifyByLine(m) && m.isAdmin);
+    if (targets.length === 0) {
+      return NextResponse.json({ success: true, notified: 0 });
+    }
+    const text = [
+      "✅ 確認事項への同意が届きました",
+      `お名前: ${fullName}`,
+      byProxy ? `ご記入者: ${signer}` : null,
+      phone ? `電話: ${phone}` : null,
+      version ? `確認事項の版: ${version}` : null,
+      lang === "en" ? "ページ: 英語" : null,
+      "",
+      "※ ポータルの「同意の記録」に入りました。顧客・体験は作っていません（手で登録してください）。",
+    ].filter((l) => l !== null).join("\n");
+    const results = await Promise.all(targets.map((m) => pushLineMessage(m.lineUserId!, text)));
+    return NextResponse.json({ success: true, notified: results.filter((r) => r.ok).length });
+  } catch (e) {
+    console.error("[consent-webhook] LINE通知に失敗", e);
+    return NextResponse.json({ success: true, notified: 0 });
+  }
+}

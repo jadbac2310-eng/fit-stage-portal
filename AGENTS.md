@@ -62,6 +62,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 - 2026-11-27｜`20261123000003_member_training_from.sql`（研修中の歩合を手でオン／オフにするための members.training_from。尚樹が実行。確認の表の数字は未確認）
 - 2026-11-27｜`20261127000002_member_languages.sql`（担当者の話せる言語 members.languages。確認の表は 言語の列=1）
 - 2026-11-27｜`20261125000001_invoice_done.sql`（請求書の「完了」の印 invoice_done。確認の表は 件数0）
+- 2026-11-30｜`20261130000001_consent_records.sql`（確認事項への同意の記録 `consent_records`。尚樹が 14:36 に流し、「件数 0」をスクショで確認）
 
 ## 公開（push）はまとめる（2026-11-19。Vercel の保存容量のため）
 
@@ -553,6 +554,7 @@ HPのフォームの内容は、メール（Formspree）とは別にポータル
 | 初回の前のご記入（英語・出張のお客様に送るフォーム） | `api/first-session.js` | 同じ `app/api/reserve-webhook/route.ts` |
 | 入会申し込み | `api/join.js` | `app/api/join-webhook/route.ts` |
 | 確認事項への同意の記録（2026-11-30〜。上の体験予約・初回フォーム・入会の送信に同意の項目が付いて届く） | `api/reserve.js`・`api/first-session.js`・`api/join.js` | 同じ受け口 → `lib/consent-records.ts`（`consent_records`） |
+| 確認事項のページの「同意する」ボタン（2026-11-30〜。`/consent/?agree=1`・`/en/consent/?agree=1`。同意の記録とLINE通知だけ。顧客・体験は作らない） | `api/consent.js` | `app/api/consent-webhook/route.ts` |
 | 英語トレーナーの応募（LINE通知のみ・DB保存なし） | `api/recruit.js` | `app/api/recruit-webhook/route.ts` |
 | お問い合わせ（LINE通知＋AIメール担当の `mail_messages` に保存。2026-11-21〜） | `api/contact.js` | `app/api/contact-webhook/route.ts` |
 
@@ -589,8 +591,12 @@ HPのフォームの内容は、メール（Formspree）とは別にポータル
   記録先は `consent_records`（`lib/consent-records.ts`・`supabase/migrations/20261130000001_consent_records.sql`）。同意した日時・顧客・お名前・メール・電話・フォーム・言語・版・申告・入会申込書の id。入会は、申込書の健康の答え（ある／ない・その他）から「あり／なし」と中身を作って残す。**記録に失敗しても（表がまだ無いときも）、体験・入会の登録は止めない。**
   画面は「同意の記録」`/master/consents`（目次の「お客さま・営業」とマスタ一覧。新しい順、名前などで検索、「持病・ケガなどの申告あり」で絞り込み）。表がまだ無いときは、その旨を出す。
   **前からある出かたはそのまま**：体験の備考の「持病・痛み・運動の制限: あり：…（確認事項に同意済み）」（HPが `health` の文に書いてくる）、入会申込書の「個人情報の取り扱い：同意済み」（HPが `agreed_to_privacy` に「確認事項への同意」を入れてくる）。**HPは `health_note` には何も足さない**（空でなければ「健康状態に申告あり」の印が付くため）。
-  **SQL は未反映（2026-11-30 時点）。尚樹が `20261130000001_consent_records.sql` を SQL Editor で流したら、上の「反映済みのDB変更」に書き足す。**流すまでは、同意の記録だけが残らない（ほかは今までどおり動く）。
-  HPの確認事項の文を直したら、HP側 `api/reserve.js`・`api/join.js`・`api/first-session.js` の `CONSENT_VERSION` を改定日にする（こちらは届いた版をそのまま残すだけ）。
+  **SQL は反映済み（2026-11-30 14:36 に尚樹が `20261130000001_consent_records.sql` を SQL Editor で流した。「件数 0」をスクショで確認）。**
+  **HPに日本語の初回フォーム `/first-session/` ができた（同日）。** 英語版と同じく `/api/reserve-webhook` に届く。通知の見出し・備考の「経路」・同意の記録の「フォーム」は、日本語版が「初回フォーム（日本語）」、英語版が「英語の初回フォーム」（HPの `api/first-session.js` が `form_label`・`consent_form` で送ってくる）。
+  **確認事項のページの「同意する」ボタン（同日 尚樹「同意ボタンいれたらあかんの？」）**：LINE・WhatsApp で日程も健康状態も聞き終わっているお客様には、フォームを書いてもらわず、確認事項のリンク（`https://www.fitstage.jp/consent/?agree=1`、英語は `/en/consent/?agree=1`）だけを送る。お客様は、レッスンを受ける方のお名前・（代わりに書く方のお名前）・電話番号を書いて「同意する」を押す。
+  受け口は `/api/consent-webhook`（`middleware.ts` の `PUBLIC_PATHS` に入れてある。合言葉はほかの受け口と同じ）。届く項目：`full_name`・`signer_name`（代わりに書いた方。無ければ空）・`phone_number`・`consent_version`・`consent_lang`・`consent_form`（「確認事項のページ（同意ボタン）」）。
+  やること：`consent_records` に1件残す（お名前は、代わりに書いた方がいれば「受ける方（ご記入：書いた方）」。表の列は増やしていない）→ 管理者のLINEに「✅ 確認事項への同意が届きました」。**顧客・体験は作らない（手で登録する）。記録に顧客はひも付かない。** 記録に失敗したら 500 を返す（HPはメールが届いていれば受付済みと出す）。LINE の知らせは `LINE_NOTIFY_CONSENT=off` で止められる。
+  HPの確認事項の文を直したら、HP側 `api/reserve.js`・`api/join.js`・`api/first-session.js`・`api/consent.js` の `CONSENT_VERSION` を改定日にする（こちらは届いた版をそのまま残すだけ）。
 - 合言葉はHP側の環境変数 `PORTAL_WEBHOOK_SECRET`、ポータル側は `RESERVE_WEBHOOK_SECRET`。
   **同じ文字列**にすること。ヘッダ `x-webhook-secret` で検証する。
 - **受け口を増やしたら、必ず `middleware.ts` の `PUBLIC_PATHS` に追加する。**

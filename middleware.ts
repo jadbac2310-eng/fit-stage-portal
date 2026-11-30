@@ -9,6 +9,7 @@ const PUBLIC_PATHS = [
   "/api/join-webhook",   // HPの入会申し込みフォーム（x-webhook-secret で検証）
   "/api/recruit-webhook", // HPの英語トレーナー応募フォーム（x-webhook-secret で検証・LINE通知のみ）
   "/api/contact-webhook", // HPのお問い合わせフォーム（x-webhook-secret で検証・LINE通知のみ）
+  "/api/consent-webhook", // HPの確認事項のページの「同意する」ボタン（x-webhook-secret で検証・同意の記録とLINE通知）
   "/api/line/webhook",   // LINE Webhook（署名で検証）
   "/api/line/login",     // LINE通知からの自動ログイン（署名トークンで検証）
   "/api/cron/",          // Cron（CRON_SECRET で検証）
