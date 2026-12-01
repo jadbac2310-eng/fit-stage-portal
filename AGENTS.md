@@ -435,6 +435,8 @@ This version has breaking changes — APIs, conventions, and file structure may 
   **差出人は info@fitstage.jp**（2026-12-01 尚樹「違うアドレスから送りたい」→ info@fitstage.jp。それまでは GMAIL_USER の fitstage.000@gmail.com がそのまま出ていた）。
   ログインは今までどおり GMAIL_USER（fitstage.000。info@fitstage.jp を「他のアドレスから送信」に登録済み）で、差出人だけ変える。変えるときは Vercel の `INVOICE_MAIL_FROM`。
   GMAIL_USER を別のアカウントにしたら、そのアカウントにも info@fitstage.jp を別名として登録しないと、Gmail が差出人を GMAIL_USER に書き換える。返信は info@ → ImprovMX → fitstage.000 に届く。
+  **代表の Gmail からも送れる**（同日 尚樹「jadbac.2310 からも送れるように選択したい」）。Vercel に `PERSONAL_GMAIL_USER`（代表の Gmail）・`PERSONAL_GMAIL_APP_PASSWORD`（そのアカウントで新しく作ったアプリパスワード）を入れると、メールの窓に「送信元」の選択（info@fitstage.jp／代表の Gmail）が出る。
+  入れていないあいだは選択が出ず、info@ から送る。選んだ送信元は端末に覚える（localStorage `invoice_mail_from`）。送った控えは、選んだアカウントの「送信済み」に残る。本文の署名の「Mail：info@fitstage.jp」は変えていない。`lib/mailer.ts` の `personal`、`invoices/actions.ts` の `invoiceMailFroms`。
   送信は `lib/mailer.ts`（nodemailer・smtp.gmail.com:465）。PDFは `lib/invoice-render.ts` で作って添付。送ったメールは Gmail の送信済みにも残る。
 - 未設定のときは「Gmailで開く」（mail.google.com の作成画面に本文入り）と「PDFと本文を共有」（iPhoneの共有シート）だけが出る。
 - **二重送信を止める**（2026-11-10、`lib/invoice-mail-guard.ts`）。1回目に「失敗」と出たのに実は送れていて、押し直して同じ請求書が2通届いた。

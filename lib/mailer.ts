@@ -10,6 +10,11 @@ import nodemailer from "nodemailer";
  *   INVOICE_MAIL_FROM   … 差出人のアドレス（省略時 info@fitstage.jp。2026-12-01 尚樹「info@fitstage.jp から送りたい」）。
  *                         GMAIL_USER の Gmail に「他のアドレスから送信」として登録済みの別名でないと、Gmail が GMAIL_USER に書き換える
  *
+ * ■ personal … 請求書を代表の Gmail から送るとき（2026-12-01 尚樹「jadbac からも送れるように選択したい」）。
+ *   PERSONAL_GMAIL_USER          … 代表の Gmail アドレス
+ *   PERSONAL_GMAIL_APP_PASSWORD  … そのアカウントのアプリパスワード
+ *   差出人の表示名は MAIL_FROM_NAME（省略時 "FIT STAGE 坂根尚樹"）。未設定なら請求書の画面に選択肢が出ないだけ。
+ *
  * ■ store … お客様への体験の確定メール（2026-11-14〜、info@fitstage.jp から送るため）。
  *   STORE_GMAIL_USER          … FIT STAGE の Gmail（fitstage.000@gmail.com。info@fitstage.jp を「他のアドレスから送信」に登録済みのアカウント）
  *   STORE_GMAIL_APP_PASSWORD  … そのアカウントのアプリパスワード
@@ -20,11 +25,17 @@ import nodemailer from "nodemailer";
  * 送ったメールは送信元の Gmail の「送信済み」にも残る（SMTP経由なので）。
  * 未設定のときは isMailConfigured() が false になり、画面では「Gmailで開く」だけを出す。
  */
-export type MailAccount = "default" | "store";
+export type MailAccount = "default" | "store" | "personal";
 
 interface AccountConfig { user: string; pass: string; fromAddress: string; fromName: string }
 
 function accountConfig(account: MailAccount): AccountConfig | null {
+  if (account === "personal") {
+    const user = process.env.PERSONAL_GMAIL_USER?.trim();
+    const pass = process.env.PERSONAL_GMAIL_APP_PASSWORD?.trim().replace(/\s+/g, "");
+    if (!user || !pass) return null;
+    return { user, pass, fromAddress: user, fromName: process.env.MAIL_FROM_NAME?.trim() || "FIT STAGE 坂根尚樹" };
+  }
   if (account === "store") {
     const user = process.env.STORE_GMAIL_USER?.trim();
     const pass = process.env.STORE_GMAIL_APP_PASSWORD?.trim().replace(/\s+/g, "");

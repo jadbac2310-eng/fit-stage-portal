@@ -14,7 +14,7 @@ import { billingGroups, buildGroupInvoice, invoiceFeesFromPlans, billingName, mo
 import { tieredLessonPricesAll } from "@/lib/session-tiers";
 import { getInvoiceDueDate, setInvoiceDueDate } from "@/lib/invoice-due-dates";
 import { loadGroupInvoice, renderInvoicePdf, invoiceFilename } from "@/lib/invoice-render";
-import { isMailConfigured, mailFromAddress, sendMail } from "@/lib/mailer";
+import { isMailConfigured, mailFromAddress, sendMail, type MailAccount } from "@/lib/mailer";
 import { setInvoiceDone, FCT_BILL_KEY } from "@/lib/invoice-done";
 import { recentInvoiceMail, markInvoiceMailStart, markInvoiceMailSent, clearInvoiceMailStart } from "@/lib/invoice-mail-guard";
 
@@ -135,11 +135,22 @@ export async function createInvoiceShareAction(
  * 宛名は顧客マスタの「請求メールの宛名」。未設定なら「ご担当者様」。
  * PDFはメールアプリ側で添付する（iPhoneの共有シートなら本文と一緒に渡せる）。
  */
+/** 請求書を送れる送信元（info@fitstage.jp ＝ default、代表の Gmail ＝ personal）。設定のあるものだけ。 */
+export type InvoiceMailFrom = { account: "default" | "personal"; address: string };
+const INVOICE_ACCOUNTS = ["default", "personal"] as const;
+
+function invoiceMailFroms(): InvoiceMailFrom[] {
+  return INVOICE_ACCOUNTS.flatMap((account) => {
+    const address = isMailConfigured(account) ? mailFromAddress(account) : null;
+    return address ? [{ account, address }] : [];
+  });
+}
+
 export async function createInvoiceEmailAction(
   billerId: string,
   month: string,
 ): Promise<
-  | { ok: true; to: string; subject: string; body: string; canSend: boolean; from: string | null }
+  | { ok: true; to: string; subject: string; body: string; froms: InvoiceMailFrom[] }
   | { ok: false; error: string }
 > {
   await requireAdmin();
@@ -184,7 +195,7 @@ export async function createInvoiceEmailAction(
     summary: `請求メール文面を作成: ${billingName(biller)} ${month}`,
   });
 
-  return { ok: true, to: biller.email ?? "", subject, body, canSend: isMailConfigured(), from: mailFromAddress() };
+  return { ok: true, to: biller.email ?? "", subject, body, froms: invoiceMailFroms() };
 }
 
 /**
@@ -198,7 +209,7 @@ export async function sendInvoiceEmailAction(
   billerId: string,
   month: string,
   mail: { to: string; subject: string; body: string },
-  opts?: { force?: boolean },
+  opts?: { force?: boolean; account?: string },
 ): Promise<{ ok: true; to: string } | { ok: false; error: string; duplicate?: boolean }> {
   await requireAdmin();
   if (!billerId || !month) return { ok: false, error: "対象が不正です" };
@@ -206,7 +217,12 @@ export async function sendInvoiceEmailAction(
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return { ok: false, error: "宛先のメールアドレスを確認してください" };
   if (!mail.subject.trim()) return { ok: false, error: "件名が空です" };
   if (!mail.body.trim()) return { ok: false, error: "本文が空です" };
-  if (!isMailConfigured()) return { ok: false, error: "Gmail の送信設定がまだありません（Vercel に GMAIL_USER と GMAIL_APP_PASSWORD を入れてください）" };
+  const account: MailAccount = opts?.account === "personal" ? "personal" : "default";
+  if (!isMailConfigured(account)) {
+    return { ok: false, error: account === "personal"
+      ? "代表の Gmail の送信設定がまだありません（Vercel に PERSONAL_GMAIL_USER と PERSONAL_GMAIL_APP_PASSWORD を入れてください）"
+      : "Gmail の送信設定がまだありません（Vercel に GMAIL_USER と GMAIL_APP_PASSWORD を入れてください）" };
+  }
 
   const loaded = await loadGroupInvoice(billerId, month);
   if (!loaded) return { ok: false, error: "顧客が見つかりません" };
@@ -230,6 +246,7 @@ export async function sendInvoiceEmailAction(
     subject: mail.subject.trim(),
     text: mail.body,
     attachments: [{ filename: invoiceFilename(loaded.invoice, month), content: pdf }],
+    account,
   });
   if (!sent.ok) {
     await clearInvoiceMailStart(logId);

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Download, Share2, Send, Copy, Check, X, Mail } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
-import { createInvoiceShareAction, createInvoiceEmailAction, sendInvoiceEmailAction } from "../actions";
+import { createInvoiceShareAction, createInvoiceEmailAction, sendInvoiceEmailAction, type InvoiceMailFrom } from "../actions";
 
 /**
  * 請求書の送付。
@@ -20,7 +20,9 @@ export function InvoiceActions({
   const [busy, setBusy] = useState<"share" | "download" | "line" | "mail" | "mailshare" | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const [mail, setMail] = useState<{ to: string; subject: string; body: string; canSend: boolean; from: string | null } | null>(null);
+  const [mail, setMail] = useState<{ to: string; subject: string; body: string; canSend: boolean; froms: InvoiceMailFrom[] } | null>(null);
+  // 送信元（info@fitstage.jp か代表の Gmail）。前に選んだものを端末に覚えておく
+  const [fromAccount, setFromAccount] = useState<InvoiceMailFrom["account"]>("default");
   const [mailCopied, setMailCopied] = useState<"subject" | "body" | null>(null);
   const [sent, setSent] = useState<string | null>(null);
   const [sentAt, setSentAt] = useState<string | null>(null);
@@ -94,7 +96,11 @@ export function InvoiceActions({
     try {
       const res = await createInvoiceEmailAction(billerId, month);
       if (res.ok) {
-        setMail({ to: res.to, subject: res.subject, body: res.body, canSend: res.canSend, from: res.from });
+        setMail({ to: res.to, subject: res.subject, body: res.body, canSend: res.froms.length > 0, froms: res.froms });
+        let saved: string | null = null;
+        try { saved = localStorage.getItem("invoice_mail_from"); } catch { /* 読めなくてもよい */ }
+        const pick = res.froms.find((f) => f.account === saved) ?? res.froms[0];
+        if (pick) setFromAccount(pick.account);
         setMailCopied(null);
         setSent(null);
       } else {
@@ -136,14 +142,16 @@ export function InvoiceActions({
   async function sendFromGmail() {
     if (!mail) return;
     if (!mail.body.trim()) { alert("本文が空です。本文を入れてから送ってください。"); return; }
-    if (!confirm(`${mail.to} に請求書PDFを添付して送ります。よろしいですか？`)) return;
+    const from = mail.froms.find((f) => f.account === fromAccount) ?? mail.froms[0];
+    if (!from) return;
+    if (!confirm(`${from.address} から ${mail.to} に請求書PDFを添付して送ります。よろしいですか？`)) return;
     setBusy("mailshare");
     try {
       const payload = { to: mail.to, subject: mail.subject, body: mail.body };
-      let res = await sendInvoiceEmailAction(billerId, month, payload);
+      let res = await sendInvoiceEmailAction(billerId, month, payload, { account: from.account });
       if (!res.ok && res.duplicate) {
         if (!confirm(`${res.error}\n\nそれでも、もう1通送りますか？`)) return;
-        res = await sendInvoiceEmailAction(billerId, month, payload, { force: true });
+        res = await sendInvoiceEmailAction(billerId, month, payload, { force: true, account: from.account });
       }
       if (res.ok) {
         setSent(res.to);
@@ -251,9 +259,33 @@ export function InvoiceActions({
             ) : (
               <p className="text-xs text-gray-500 mb-2">
                 {mail.canSend
-                  ? `「Gmailから送信」で、${mail.from ?? "Gmail"} から請求書PDFを添付して送ります。`
+                  ? `「Gmailから送信」で、${(mail.froms.find((f) => f.account === fromAccount) ?? mail.froms[0])?.address} から請求書PDFを添付して送ります。`
                   : "Gmail の送信設定がまだ無いので、「Gmailで開く」か「PDFと本文を共有」で送ってください。"}
               </p>
+            )}
+            {!sent && mail.froms.length > 1 && (
+              <>
+                <label className="block text-[11px] font-semibold text-gray-500 mb-1">送信元</label>
+                <div className="grid grid-cols-1 gap-1.5 mb-3">
+                  {mail.froms.map((f) => {
+                    const active = f.account === fromAccount;
+                    return (
+                      <button
+                        key={f.account}
+                        type="button"
+                        onClick={() => {
+                          setFromAccount(f.account);
+                          try { localStorage.setItem("invoice_mail_from", f.account); } catch { /* 残せなくてもよい */ }
+                        }}
+                        className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm ${active ? "border-blue-600 bg-blue-50 text-blue-900 font-semibold" : "border-gray-200 text-gray-700"}`}
+                      >
+                        <span className={`inline-block h-3.5 w-3.5 rounded-full border ${active ? "border-blue-600 bg-blue-600" : "border-gray-300"}`} />
+                        <span className="break-all">{f.address}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
             )}
             <label className="block text-[11px] font-semibold text-gray-500 mb-1">宛先</label>
             <input
