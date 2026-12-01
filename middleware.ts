@@ -38,14 +38,19 @@ export async function middleware(request: NextRequest) {
     }
   );
 
-  const { data: { user } } = await supabase.auth.getUser();
+  // ログインしているかの確認。getUser() は毎回 Supabase の認証サーバーへ問い合わせるので、
+  // 画面を開くたびに往復1回ぶん待っていた（2026-12-01 尚樹「スピード感を」）。
+  // getClaims() は、署名の鍵が公開鍵方式なら手元で確かめて終わる（そうでなければ今までどおり getUser() と同じ問い合わせ）。
+  // 期限切れが近いときのセッションの更新は、getClaims() の中でも今までどおり行われる。
+  const { data } = await supabase.auth.getClaims();
+  const user = data?.claims?.sub ? { id: data.claims.sub } : null;
 
   const { pathname } = request.nextUrl;
   if (!user && !PUBLIC_PATHS.some((p) => pathname.startsWith(p))) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     const redirectResponse = NextResponse.redirect(url);
-    // getUser() で更新されたセッションクッキーをリダイレクトにも引き継ぐ。
+    // getClaims() で更新されたセッションクッキーをリダイレクトにも引き継ぐ。
     // これを怠るとブラウザとサーバーのトークンがずれ、セッションが早期終了しうる（＝突然ログアウト）。
     supabaseResponse.cookies.getAll().forEach((cookie) => redirectResponse.cookies.set(cookie));
     return redirectResponse;

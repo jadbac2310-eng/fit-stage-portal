@@ -116,6 +116,10 @@ This version has breaking changes — APIs, conventions, and file structure may 
 - **数分おきのリマインド（`/api/cron/line-reminders`）は、今から30分先までに始まるものだけ読む**（`collectNotifyItems(from, to)`・`get*InRange`）。前は数分おきに全件を読んでいた。
 - **レッスン・体験の開始30分前の LINE はやめた**（2026-11-25 尚樹「トレーナーへの30分前の通知は外していい」）。今は個人予定（通知オンのもの）だけ送る。`lib/schedule-items.ts` の `collectNotifyItems` がレッスン・体験を読まない。戻すときは Vercel に `LINE_REMINDER_LESSONS=on`。担当者マスタの切り替えは「予定のリマインドを受け取る」に名前を変えた（中身は `lesson_reminder` のまま）。
 - 新しく「全件読む」画面や定期処理を作らない。期間で絞れるものは絞る。
+- **画面を開くたびの待ちを減らした（2026-12-01 尚樹「ポータルの動きのスピード感を出すために手入れできるところを」）**：
+  - **ログインの確認を `getUser()` → `getClaims()` に**（`middleware.ts` と `lib/members.ts` の `getCurrentMember`）。`getUser()` は毎回 Supabase の認証サーバーへ問い合わせていて、1回の表示で2往復していた。`getClaims()` は署名の鍵が公開鍵方式なら手元で確かめて終わる（共通鍵方式なら今までと同じ問い合わせになるだけで、遅くはならない）。セッションの更新も中で行われる。ログインしていない・偽のクッキーは今までどおりログイン画面へ（`next start` で確かめた）。
+  - **目次を押した瞬間に骨組みを出す**：`app/(dashboard)/loading.tsx`（自分の loading.tsx を持たない 請求書・やること・単発の仕事・AI部署・AIメール・SEO・今日の一手・アシスタント・営業 のため）。ページを足すとき、中身が重ければそのページ用の loading.tsx を作る。
+  - **一度開いた画面を30秒は端末に置く**：`next.config.ts` の `experimental.staleTimes.dynamic = 30`。行ったり来たりがすぐ出る。保存（`revalidatePath`・`router.refresh`）すれば、その場で読み直される。ほかの人の変更は最大30秒おくれて見えることがある（読み込み直せばすぐ）。困ったら 0 に戻す。
 
 ## 英語の切り替え（2026-11-18 尚樹「英語と日本語を切り替えられるように」）
 

@@ -14,6 +14,12 @@ const nextConfig: NextConfig = {
     serverActions: {
       bodySizeLimit: "10mb",
     },
+    // 一度開いた画面を30秒は端末に置いておき、行ったり来たりしたときにすぐ出す（2026-12-01 尚樹「スピード感を」）。
+    // 保存（サーバーアクションの revalidatePath・router.refresh）をしたら、その場で読み直されるので古いままにはならない。
+    // ほかの人が入れた変更は、最大30秒おくれて見えることがある（読み込み直せばすぐ出る）。
+    staleTimes: {
+      dynamic: 30,
+    },
   },
 };
 

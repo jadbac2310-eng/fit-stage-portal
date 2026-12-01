@@ -232,9 +232,12 @@ export async function getMemberByAuthUserId(authUserId: string): Promise<Member 
 
 async function getCurrentMemberUncached(): Promise<Member | null> {
   const supabase = await createAuthClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return null;
-  return getMemberByAuthUserId(user.id);
+  // getUser() だと毎回 認証サーバーへの往復が1回増える（middleware でも確かめているので2回目）。
+  // getClaims() は鍵が公開鍵方式なら手元で確かめる（違えば getUser() と同じ問い合わせになるだけ）。2026-12-01
+  const { data } = await supabase.auth.getClaims();
+  const userId = data?.claims?.sub;
+  if (!userId) return null;
+  return getMemberByAuthUserId(userId);
 }
 
 export async function getCurrentIsAdmin(): Promise<boolean> {
