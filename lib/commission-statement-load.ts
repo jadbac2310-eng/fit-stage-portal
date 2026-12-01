@@ -22,8 +22,18 @@ import { monthReadStart } from "./recent-months";
  * 同じこの関数を呼ぶ（金額が画面ごとに食い違わないように。2026-11-10 に明細の画面から切り出した）。
  */
 export async function loadTrainerStatements(month: string) {
-  // その月（と締日ずれのための前月）だけ読む
-  const since = monthReadStart(month);
+  const { byMonth, members, hourlyTasks } = await loadTrainerStatementsForMonths([month]);
+  return { statements: byMonth[month] ?? [], members, hourlyTasks };
+}
+
+/**
+ * いくつかの月の明細を、1回の読み込みでまとめて作る（代表の箱で、前の月のやり残しも見るため。2026-12-01）。
+ * 1か月ずつ呼ぶと、顧客・回数券などを月の数だけ読み直すことになる。
+ * 計算は月ごとに buildTrainerStatements を呼ぶだけなので、1か月ずつ作ったときと同じ金額になる。
+ */
+export async function loadTrainerStatementsForMonths(months: string[]) {
+  // いちばん古い月（と締日ずれのための前月）から読む
+  const since = monthReadStart([...months].sort()[0] ?? "");
   const [customers, lessons, trialLessons, hourlyTasks, sessionPasses, customerPlans, members, plansMaster, sessionPassPrices, allRates, fctStores, adjustments] = await Promise.all([
     getCustomers(),
     getLessons(since),
@@ -54,6 +64,9 @@ export async function loadTrainerStatements(month: string) {
   const completedTrialLessons = trialLessons.filter((l) => l.status === "completed");
   const contractedTrialLessons = trialLessons.filter((l) => l.contracted === true);
 
-  const statements = buildTrainerStatements(completedLessons, completedTrialLessons, contractedTrialLessons, hourlyTasks, month, ctx, adjustments);
-  return { statements, members, hourlyTasks };
+  const byMonth: Record<string, ReturnType<typeof buildTrainerStatements>> = {};
+  for (const month of months) {
+    byMonth[month] = buildTrainerStatements(completedLessons, completedTrialLessons, contractedTrialLessons, hourlyTasks, month, ctx, adjustments);
+  }
+  return { byMonth, members, hourlyTasks };
 }

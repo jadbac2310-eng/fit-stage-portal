@@ -177,6 +177,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
   読み込みが重いので本体とは別に読む（`Suspense`）。印を付けられるのは代表と管理者（`commission-todo-actions.ts`）。
   **押すと確認が出る**（2026-11-30 尚樹「押すときは一回確認いれて」）：「○○さんの10月分 ¥1,920 を「振り込んだ」にしますか？」。外すときも聞く。`commission-todo-list.tsx` の `toggle`（ブラウザの確認の窓）。
   **前の月も見られる**（2026-11-25 尚樹「前月の送れてるかも確認したい」）：箱の上の「‹ 9月分｜10月分（先月）｜›」で月を移る（`/dashboard?payout=YYYY-MM`）。12か月前まで。先月より先へは進めない。過去の月でも印を付け直せる。
+  **前の月のやり残しを赤い帯で出す**（2026-12-01 尚樹）：先月より前の3か月のうち、明細・振込の印が付いていない人がいる月を「10月分にまだ済んでいない人がいます（明細1名・振込2名）」と出し、押すとその月へ。印を付け始めた 2026年10月分から見る（`PAYOUT_TRACK_FROM`。それより前は印が無いので全部「まだ」に見えるため）。見ている月は出さない。明細は `loadTrainerStatementsForMonths` で数か月ぶんを1回の読み込みで作る（`loadTrainerStatements` もこれを通す）。
 - 印は `commission_payouts`（`20261110000001_commission_payouts.sql`。対象月×担当者で1行、RLS有効）。**表が無いあいだも箱と知らせは動く**（全員「まだ」として出る。印だけ付けられない）。
 - **金額は明細の画面と同じ関数** `lib/commission-statement-load.ts` の `loadTrainerStatements`（明細の画面・この箱・朝の知らせの3か所が呼ぶ）。
 - **LINEの知らせ**（`lib/commission-reminders.ts`。朝9時の `daily-reminders` に入れた）。代表へ（代表がいなければ管理者へ）：
@@ -411,6 +412,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
   直すのは人。チェックは何も書き換えない。
   **トレーナー本人にも朝9時に1通**（2026-11-25 尚樹「トレーナーに完了通知を足そう」）：自分が担当の完了忘れ（昨日以前なのに予定のまま。体験も）だけを並べる（5件まで＋件数）。無い人には送らない。代表は全員分を見ているので送らない。
   本文は `lib/ops-check.ts` の `buildTrainerPendingMessages`（見出しと最後の一文だけ英語を添える）、送るのは `daily-reminders`（鍵 `trainer-pending:YYYY-MM-DD`）。業務チェックの読み込みは代表あてと1回で使い回す。止めるときは `LINE_NOTIFY_TRAINER_PENDING=off`。
+  **代表のダッシュボードにも「みんなの完了忘れ」**（2026-12-01 尚樹）：昨日より前なのに予定のままのレッスン・体験を、担当者を問わず新しい順に8件まで（担当者ごとの件数つき、ほかは件数だけ。「全部見る」→AI部署）。拾い方は同じ `runOpsChecks`（過去60日）で、ダッシュボードが読んでいるレッスンから計算する（読み込みは増やしていない）。自分が担当の分は上の「完了にしていないレッスン」に出るので除く。無い日は出さない。通常レッスンの完了は担当者本人しか押せないので、見るだけ（押すと詳細）。`dashboard/team-pending-box.tsx`。
 - **HP・集客部**（稼働中・2026-11-16）：`lib/hp-growth.ts`（純粋関数）が `/seo` と同じ `getSearchOverview(28)` から、今週の提案を3つまで（10位以内で押されていない言葉→タイトル・説明文／11〜20位→見出し・本文／クリックが半分以下に減ったページ）。店舗・サービスのページを優先。
   画面では `growth-section.tsx` を `Suspense` で後から出す（サーチコンソールの読み込みで画面全体を待たせない）。毎週月曜9時に社長へ LINE（`daily-reminders`。止めるときは `LINE_NOTIFY_HP_GROWTH=off`）。HP を直すのは社長の OK のあと HP のセッションで。
 - ポータル開発部（稼働中）＝ Claude Code のセッション。

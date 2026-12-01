@@ -42,6 +42,8 @@ import { MenuTiles, QuickLinks } from "./menu-tiles";
 import { SectionBox } from "@/components/ui/section-box";
 import { Suspense } from "react";
 import { CommissionTodoBox, CommissionTodoSkeleton } from "./commission-todo-box";
+import { TeamPendingBox } from "./team-pending-box";
+import { runOpsChecks } from "@/lib/ops-check";
 import { getLang } from "@/lib/i18n-server";
 import { makeT } from "@/lib/i18n";
 import { randomQuoteEn, missionOfTheDayEn, tipOfTheDayEn, fortuneOfTheDayEn, greetingEn, seasonalEn } from "@/lib/daily-cards-en";
@@ -129,6 +131,10 @@ export default async function DashboardPage({
   const now = new Date();
   // 終わったのに「予定」のままのレッスン。完了にすると歩合になる
   const pendingRows = myId ? pendingTrainerLessons(lessons, trialLessons, myId, now, ctx) : [];
+  // 代表だけ：みんなの完了忘れ（業務チェック部と同じ拾い方・過去60日。自分の分は上の pendingRows に出るので除く）
+  const teamPending = currentMember?.isOwner
+    ? runOpsChecks({ now, lessons, trials: trialLessons }).filter((f) => f.kind === "not-completed" && f.trainerId !== myId)
+    : [];
   // 先月の同じ日までと比べる（月の途中でも同じ条件で比べられる）
   const mtd  = monthToDateRange(now);
   const last = lastMonthSameDayRange(now);
@@ -240,6 +246,9 @@ export default async function DashboardPage({
 
           {/* 完了にしていないレッスン（完了＝歩合になる） */}
           {pendingRows.length > 0 && <PendingLessonsCard rows={pendingRows} />}
+
+          {/* 代表だけ：ほかの人が完了にしていないレッスン・体験 */}
+          <TeamPendingBox findings={teamPending} />
 
           {/* 今月のFIT STAGE（全員に見せる。金額は出さない） */}
           <CompanyCard stats={company} lang={lang} />
