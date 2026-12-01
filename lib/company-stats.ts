@@ -57,12 +57,14 @@ export interface CompanyStats {
   revenueGrowthYoY: number | null;
   /** 直近12か月の本数（古い→新しい）。グラフ用。金額は入れない */
   monthlyCounts:    { month: string; label: string; count: number }[];
-  /** 先月まるごとの数字（2026-12-01 尚樹「先月も見たい」。月はじめは今月の数字がほとんど0なので） */
-  lastMonth:        LastMonthStats;
 }
 
-/** 先月まるごと（1日〜月末）。比べる相手は、その前の月まるごと。※金額は持たない */
-export interface LastMonthStats {
+/**
+ * 過ぎた月まるごと（1日〜月末）の数字。比べる相手は、その前の月まるごと。※金額は持たない
+ * 2026-12-01 尚樹「先月も見たい」「左に遡っていく形で。最初に画面を開くのが遅くなるのはやめたい」：
+ * 最初の表示では作らず、「‹」で前の月へ戻ったときに pastMonthStats を呼んで読み込む（company-month-load.ts）。
+ */
+export interface PastMonthStats {
   /** YYYY-MM */
   month:            string;
   lessons:          number;
@@ -169,29 +171,6 @@ export function companyStats(
   const trialHeld = trialsThisMonth.length;
   const trialContracted = trialsThisMonth.filter((t) => t.contracted === true).length;
 
-  // ─── 先月まるごと ───
-  const lastR = fullMonthRange(today, 1);
-  const lastCur = countAndRevenue(lastR);
-  const lastPrev = countAndRevenue(fullMonthRange(today, 2));
-  const lastYoy = countAndRevenue(fullMonthRange(today, 13));
-  const lastJoinedRows = joinedIn(lastR);
-  const lastTrialsDone = doneTrials.filter((t) => inRange(t.scheduledAt, lastR));
-  const lastTrialContracted = lastTrialsDone.filter((t) => t.contracted === true).length;
-  const lastMonth: LastMonthStats = {
-    month:            lastR.from.slice(0, 7),
-    lessons:          lastCur.count,
-    prevLessons:      lastPrev.count,
-    joined:           lastJoinedRows.length,
-    joinedNames:      namesOf(lastJoinedRows),
-    prevJoined:       joinedIn(fullMonthRange(today, 2)).length,
-    trialBooked:      trialLessons.filter((t) => t.status !== "cancelled" && inRange(t.scheduledAt, lastR)).length,
-    trialHeld:        lastTrialsDone.length,
-    trialContracted:  lastTrialContracted,
-    trialRate:        lastTrialsDone.length > 0 ? Math.round((lastTrialContracted / lastTrialsDone.length) * 1000) / 10 : null,
-    revenueGrowth:    growth(lastCur.revenue, lastPrev.revenue),
-    revenueGrowthYoY: growth(lastCur.revenue, lastYoy.revenue),
-  };
-
   // ─── 通算と次の節目 ───
   const totalLessons = done.length + doneTrials.length;
   const nextMilestone = MILESTONES.find((m) => m > totalLessons) ?? null;
@@ -225,6 +204,73 @@ export function companyStats(
     revenueGrowth:    growth(cur.revenue, prev.revenue),
     revenueGrowthYoY: growth(cur.revenue, yoy.revenue),
     monthlyCounts,
-    lastMonth,
+  };
+}
+
+/**
+ * 過ぎた月（YYYY-MM）まるごとの数字。数え方は今月の companyStats と同じ（本数・売上の伸び・入会・体験）。
+ * lessons は、その月の13か月前の1日から先が入っていればよい（去年の同じ月と比べるため）。
+ */
+export function pastMonthStats(
+  customers: Customer[],
+  lessons: Lesson[],
+  trialLessons: TrialLesson[],
+  ctx: CommissionContext,
+  month: string,
+): PastMonthStats {
+  const day = `${month}-01`;
+  const done = lessons.filter((l) => isBillableLessonStatus(l.status));
+  const doneTrials = trialLessons.filter((t) => t.status === "completed");
+  const inRange = (iso: string, r: { from: string; to: string }) => {
+    const d = jstDay(iso);
+    return d >= r.from && d <= r.to;
+  };
+  const countAndRevenue = (r: { from: string; to: string }) => {
+    let count = 0;
+    let revenue = 0;
+    for (const l of done) {
+      if (!inRange(l.scheduledAt, r)) continue;
+      count++;
+      revenue += resolveLessonFee(l, ctx);
+    }
+    for (const t of doneTrials) {
+      if (!inRange(t.scheduledAt, r)) continue;
+      count++;
+      revenue += resolveTrialFee(t, ctx) + enrollmentFeeOf(t, ctx.customers);
+    }
+    return { count, revenue };
+  };
+  const r = fullMonthRange(day, 0);
+  const prevR = fullMonthRange(day, 1);
+  const cur = countAndRevenue(r);
+  const prev = countAndRevenue(prevR);
+  const yoy = countAndRevenue(fullMonthRange(day, 12));
+
+  const joinedAt = joinDates(ctx.sessionPasses, trialLessons);
+  const nameOf = new Map(customers.map((c) => [c.id, c.fullName]));
+  const joinedIn = (x: { from: string; to: string }) =>
+    Array.from(joinedAt.entries()).filter(([id, d]) => nameOf.has(id) && d >= x.from && d <= x.to);
+  const joinedRows = joinedIn(r);
+  const names = joinedRows
+    .slice()
+    .sort((a, b) => (a[1] < b[1] ? 1 : a[1] > b[1] ? -1 : 0))
+    .slice(0, 8)
+    .map(([id]) => nameOf.get(id)!);
+
+  const trialsDone = doneTrials.filter((t) => inRange(t.scheduledAt, r));
+  const contracted = trialsDone.filter((t) => t.contracted === true).length;
+  return {
+    month,
+    lessons:          cur.count,
+    prevLessons:      prev.count,
+    joined:           joinedRows.length,
+    joinedNames:      names,
+    prevJoined:       joinedIn(prevR).length,
+    trialBooked:      trialLessons.filter((t) => t.status !== "cancelled" && inRange(t.scheduledAt, r)).length,
+    trialHeld:        trialsDone.length,
+    trialContracted:  contracted,
+    trialRate:        trialsDone.length > 0 ? Math.round((contracted / trialsDone.length) * 1000) / 10 : null,
+    revenueGrowth:    growth(cur.revenue, prev.revenue),
+    revenueGrowthYoY: growth(cur.revenue, yoy.revenue),
   };
 }
