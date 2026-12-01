@@ -88,6 +88,16 @@ export async function linkConsentRecordToCustomer(id: string, customerId: string
 }
 
 /**
+ * 記録を1件消す（2026-12-01 尚樹「消すボタンたす」。試しで送った記録が一覧に残るため）。
+ * 消えるのは同意の記録だけ。顧客・体験レッスン・入会申込書はそのまま。
+ */
+export async function deleteConsentRecord(id: string): Promise<void> {
+  const client = createAdminClient();
+  const { error } = await client.from("consent_records").delete().eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
+/**
  * 一覧（新しい順）。表がまだ無い（SQL を流す前）ときは ready: false を返して、
  * 画面のほうで「まだ準備ができていません」と出せるようにする。
  */

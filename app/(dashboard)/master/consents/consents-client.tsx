@@ -7,6 +7,7 @@ import { cn } from "@/lib/cn";
 import { PageTitle } from "@/components/ui/page-title";
 import { SendPanel } from "./send-panel";
 import { TrialFromConsent } from "./trial-from-consent";
+import { DeleteConsent } from "./delete-consent";
 
 /** 日本時間で「2026/11/30 14:05」の形にする（見る人の端末の時刻に左右されないように） */
 function fmtDateTime(iso: string) {
@@ -25,7 +26,7 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: "health", label: "持病・ケガなどの申告あり" },
 ];
 
-export function ConsentsClient({ ready, records, trainers }: { ready: boolean; records: ConsentRecord[]; trainers: { id: string; name: string }[] }) {
+export function ConsentsClient({ ready, records, trainers, isAdmin }: { ready: boolean; records: ConsentRecord[]; trainers: { id: string; name: string }[]; isAdmin: boolean }) {
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
 
@@ -149,6 +150,7 @@ export function ConsentsClient({ ready, records, trainers }: { ready: boolean; r
                     </p>
                   )}
                   <TrialFromConsent record={r} trainers={trainers} />
+                  {isAdmin && <DeleteConsent record={r} />}
                 </div>
               ))}
             </div>

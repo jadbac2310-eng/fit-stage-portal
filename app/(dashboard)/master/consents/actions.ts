@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getConsentRecord, linkConsentRecordToCustomer } from "@/lib/consent-records";
+import { getConsentRecord, linkConsentRecordToCustomer, deleteConsentRecord } from "@/lib/consent-records";
 import { addCustomer } from "@/lib/customers";
 import { addTrialLesson } from "@/lib/trial-lessons";
 import { requireAdmin, getCurrentMember } from "@/lib/members";
@@ -106,5 +106,23 @@ export async function createTrialFromConsentAction(
 
     revalidatePath("/master/consents");
     revalidatePath("/lessons/trial");
+  });
+}
+
+/**
+ * 同意の記録を1件消す（管理者だけ）。試しで送った記録を一覧から外すためのもの。
+ * 消えるのは記録だけで、顧客・体験レッスン・入会申込書は消さない。誰の記録を消したかは操作の履歴に残す。
+ */
+export async function deleteConsentRecordAction(recordId: string): Promise<ActionResult> {
+  return runAction(async () => {
+    await requireAdmin();
+    const record = await getConsentRecord(recordId);
+    if (!record) throw new ActionError("同意の記録が見つかりません（もう消されているかもしれません）");
+    await deleteConsentRecord(recordId);
+    await logActivity({
+      action: "delete", entityType: "consent_record", entityId: recordId,
+      summary: `同意の記録を削除: ${record.fullName}（${record.form}）`,
+    });
+    revalidatePath("/master/consents");
   });
 }
