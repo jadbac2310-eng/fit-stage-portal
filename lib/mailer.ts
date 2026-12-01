@@ -7,6 +7,8 @@ import nodemailer from "nodemailer";
  *   GMAIL_USER          … 送信元の Gmail アドレス
  *   GMAIL_APP_PASSWORD  … Google アカウント → セキュリティ → 2段階認証 → アプリパスワード で作る16文字
  *   MAIL_FROM_NAME      … 差出人の表示名（省略時 "FIT STAGE 坂根尚樹"）
+ *   INVOICE_MAIL_FROM   … 差出人のアドレス（省略時 info@fitstage.jp。2026-12-01 尚樹「info@fitstage.jp から送りたい」）。
+ *                         GMAIL_USER の Gmail に「他のアドレスから送信」として登録済みの別名でないと、Gmail が GMAIL_USER に書き換える
  *
  * ■ store … お客様への体験の確定メール（2026-11-14〜、info@fitstage.jp から送るため）。
  *   STORE_GMAIL_USER          … FIT STAGE の Gmail（fitstage.000@gmail.com。info@fitstage.jp を「他のアドレスから送信」に登録済みのアカウント）
@@ -47,7 +49,7 @@ function accountConfig(account: MailAccount): AccountConfig | null {
       fromName: process.env.STORE_MAIL_FROM_NAME?.trim() || process.env.MAIL_FROM_NAME?.trim() || "FIT STAGE",
     };
   }
-  return { user, pass, fromAddress: user, fromName: process.env.MAIL_FROM_NAME?.trim() || "FIT STAGE 坂根尚樹" };
+  return { user, pass, fromAddress: process.env.INVOICE_MAIL_FROM?.trim() || "info@fitstage.jp", fromName: process.env.MAIL_FROM_NAME?.trim() || "FIT STAGE 坂根尚樹" };
 }
 
 export function isMailConfigured(account: MailAccount = "default"): boolean {

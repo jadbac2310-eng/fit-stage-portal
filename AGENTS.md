@@ -432,6 +432,9 @@ This version has breaking changes — APIs, conventions, and file structure may 
 `/invoices/print` の「メール文」で、件名・本文（宛名は顧客マスタの「請求メールの宛名」）を作る。
 - **Gmailから直接送る**には Vercel の環境変数 `GMAIL_USER`（送信元の Gmail）と `GMAIL_APP_PASSWORD`
   （Google アカウント → セキュリティ → 2段階認証 → アプリパスワード の16文字）を入れる。`MAIL_FROM_NAME` で差出人名（省略時 FIT STAGE 坂根尚樹）。
+  **差出人は info@fitstage.jp**（2026-12-01 尚樹「違うアドレスから送りたい」→ info@fitstage.jp。それまでは GMAIL_USER の fitstage.000@gmail.com がそのまま出ていた）。
+  ログインは今までどおり GMAIL_USER（fitstage.000。info@fitstage.jp を「他のアドレスから送信」に登録済み）で、差出人だけ変える。変えるときは Vercel の `INVOICE_MAIL_FROM`。
+  GMAIL_USER を別のアカウントにしたら、そのアカウントにも info@fitstage.jp を別名として登録しないと、Gmail が差出人を GMAIL_USER に書き換える。返信は info@ → ImprovMX → fitstage.000 に届く。
   送信は `lib/mailer.ts`（nodemailer・smtp.gmail.com:465）。PDFは `lib/invoice-render.ts` で作って添付。送ったメールは Gmail の送信済みにも残る。
 - 未設定のときは「Gmailで開く」（mail.google.com の作成画面に本文入り）と「PDFと本文を共有」（iPhoneの共有シート）だけが出る。
 - **二重送信を止める**（2026-11-10、`lib/invoice-mail-guard.ts`）。1回目に「失敗」と出たのに実は送れていて、押し直して同じ請求書が2通届いた。
