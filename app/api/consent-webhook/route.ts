@@ -3,6 +3,7 @@ import { getMembers } from "@/lib/members";
 import { pushLineMessage } from "@/lib/line";
 import { canNotifyByLine } from "@/lib/line-notify";
 import { addConsentRecord } from "@/lib/consent-records";
+import { loginLink } from "@/lib/line-login";
 
 /**
  * HPの確認事項のページ（/consent/?agree=1・/en/consent/?agree=1）の「同意する」ボタンを受け取る。
@@ -13,7 +14,7 @@ import { addConsentRecord } from "@/lib/consent-records";
  *
  * ここでやるのは ①同意の記録（consent_records）に1件残す ②管理者のLINEに知らせる の2つだけ。
  * **顧客・体験は作らない**（体験予約・初回フォームの受け口 reserve-webhook とは別物）。
- * 顧客と体験は、今までどおり手で登録する。
+ * 顧客と体験は、「同意の記録」の画面の「体験レッスンを登録」から作る（通知にその画面へのリンクを付ける）。
  *
  * 呼び出し元は fit-stage サイトの Vercel Function（api/consent.js）。合言葉はほかの受け口と同じ。
  */
@@ -92,6 +93,8 @@ export async function POST(req: NextRequest) {
     if (targets.length === 0) {
       return NextResponse.json({ success: true, notified: 0 });
     }
+    // 2026-12-02 尚樹OK：前は「顧客・体験は作っていません（手で登録してください）」。
+    // 11/30 に「体験レッスンを登録」のボタンを作ったので、その画面へ行けるようにした。
     const text = [
       "✅ 確認事項への同意が届きました",
       `お名前: ${fullName}`,
@@ -100,9 +103,10 @@ export async function POST(req: NextRequest) {
       version ? `確認事項の版: ${version}` : null,
       lang === "en" ? "ページ: 英語" : null,
       "",
-      "※ ポータルの「同意の記録」に入りました。顧客・体験は作っていません（手で登録してください）。",
+      "※ 顧客・体験はまだできていません。ポータルの「同意の記録」の「体験レッスンを登録」から登録できます。",
     ].filter((l) => l !== null).join("\n");
-    const results = await Promise.all(targets.map((m) => pushLineMessage(m.lineUserId!, text)));
+    const results = await Promise.all(targets.map((m) =>
+      pushLineMessage(m.lineUserId!, `${text}\n\n▶ 同意の記録を見る\n${loginLink(m, "/master/consents")}`)));
     return NextResponse.json({ success: true, notified: results.filter((r) => r.ok).length });
   } catch (e) {
     console.error("[consent-webhook] LINE通知に失敗", e);
