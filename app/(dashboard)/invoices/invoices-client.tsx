@@ -82,6 +82,56 @@ export function InvoicesClient({
     });
   }
 
+  // FCT分。請求書は出さないが、FCTから届く明細と突き合わせられるように件数と合計を出す
+  const fctBox = fct && fct.rows.length > 0 && (
+        <div className="mb-5 rounded-2xl border border-gray-200 bg-white p-4">
+          <div className="flex items-center gap-2">
+            <p className="text-sm font-bold text-gray-800">FCT分</p>
+            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-700">請求書なし</span>
+            <span className="ml-auto text-sm text-gray-500">
+              {fct.count}件 ・ <span className="font-bold text-gray-800">{yen(fct.total)}</span>
+            </span>
+            <DoneButton done={isDone(FCT_KEY)} onClick={() => toggleDone(FCT_KEY, "FCT分")} />
+          </div>
+          <p className="text-xs text-gray-400 mt-1">
+            FCT経由のお客さま。請求書は出さず、FCTからまとめて入ります。会場代はかかりません。
+          </p>
+          <div className="mt-2.5 space-y-1">
+            {fct.rows.map((r) => (
+              <div key={r.customerId} className="flex items-center gap-2 text-xs bg-gray-50 rounded-lg px-2.5 py-1.5">
+                <span className="font-semibold text-gray-700 truncate">{r.customerName}</span>
+                <span className="text-gray-400">{r.count}回</span>
+                <span className="ml-auto font-bold text-gray-700">{yen(r.amount)}</span>
+              </div>
+            ))}
+          </div>
+          {/* FCTの支払明細と同じ並び。通帳と突き合わせられるように振込予定額まで出す */}
+          <dl className="mt-3 pt-3 border-t border-gray-100 space-y-1 text-xs">
+            <div className="flex">
+              <dt className="text-gray-500">税抜</dt>
+              <dd className="ml-auto text-gray-700">{yen(fct.net)}</dd>
+            </div>
+            <div className="flex">
+              <dt className="text-gray-500">消費税 10%</dt>
+              <dd className="ml-auto text-gray-700">{yen(fct.tax)}</dd>
+            </div>
+            <div className="flex">
+              <dt className="text-gray-500">源泉＆復興税 {WITHHOLDING_RATE}%</dt>
+              <dd className="ml-auto text-gray-700">−{yen(fct.withholding)}</dd>
+            </div>
+            <div className="flex pt-1 border-t border-gray-100">
+              <dt className="font-bold text-gray-700">振込予定額</dt>
+              <dd className="ml-auto font-bold text-gray-900">{yen(fct.transfer)}</dd>
+            </div>
+          </dl>
+          <p className="text-[11px] text-gray-400 mt-2">
+            FCT直営店のレンタル代や日報遅延ペナルティは含みません（明細ではここからさらに引かれます）。
+          </p>
+        </div>
+      );
+  // 完了していない請求先を上に。同じ側どうしは今までの並びのまま（並べ替えは押したその場で効く）
+  const sortedInvoices = [...invoices].sort((a, b) => Number(isDone(a.customerId)) - Number(isDone(b.customerId)));
+
   return (
     <div className="p-4 md:p-6 max-w-3xl mx-auto">
       <PageTitle
@@ -139,53 +189,8 @@ export function InvoicesClient({
         </div>
       )}
 
-      {/* FCT分。請求書は出さないが、FCTから届く明細と突き合わせられるように件数と合計を出す */}
-      {fct && fct.rows.length > 0 && (
-        <div className="mb-5 rounded-2xl border border-gray-200 bg-white p-4">
-          <div className="flex items-center gap-2">
-            <p className="text-sm font-bold text-gray-800">FCT分</p>
-            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-700">請求書なし</span>
-            <span className="ml-auto text-sm text-gray-500">
-              {fct.count}件 ・ <span className="font-bold text-gray-800">{yen(fct.total)}</span>
-            </span>
-            <DoneButton done={isDone(FCT_KEY)} onClick={() => toggleDone(FCT_KEY, "FCT分")} />
-          </div>
-          <p className="text-xs text-gray-400 mt-1">
-            FCT経由のお客さま。請求書は出さず、FCTからまとめて入ります。会場代はかかりません。
-          </p>
-          <div className="mt-2.5 space-y-1">
-            {fct.rows.map((r) => (
-              <div key={r.customerId} className="flex items-center gap-2 text-xs bg-gray-50 rounded-lg px-2.5 py-1.5">
-                <span className="font-semibold text-gray-700 truncate">{r.customerName}</span>
-                <span className="text-gray-400">{r.count}回</span>
-                <span className="ml-auto font-bold text-gray-700">{yen(r.amount)}</span>
-              </div>
-            ))}
-          </div>
-          {/* FCTの支払明細と同じ並び。通帳と突き合わせられるように振込予定額まで出す */}
-          <dl className="mt-3 pt-3 border-t border-gray-100 space-y-1 text-xs">
-            <div className="flex">
-              <dt className="text-gray-500">税抜</dt>
-              <dd className="ml-auto text-gray-700">{yen(fct.net)}</dd>
-            </div>
-            <div className="flex">
-              <dt className="text-gray-500">消費税 10%</dt>
-              <dd className="ml-auto text-gray-700">{yen(fct.tax)}</dd>
-            </div>
-            <div className="flex">
-              <dt className="text-gray-500">源泉＆復興税 {WITHHOLDING_RATE}%</dt>
-              <dd className="ml-auto text-gray-700">−{yen(fct.withholding)}</dd>
-            </div>
-            <div className="flex pt-1 border-t border-gray-100">
-              <dt className="font-bold text-gray-700">振込予定額</dt>
-              <dd className="ml-auto font-bold text-gray-900">{yen(fct.transfer)}</dd>
-            </div>
-          </dl>
-          <p className="text-[11px] text-gray-400 mt-2">
-            FCT直営店のレンタル代や日報遅延ペナルティは含みません（明細ではここからさらに引かれます）。
-          </p>
-        </div>
-      )}
+      {/* 完了していないものを上に（2026-12-02 尚樹「完了してないのをどんどん上に上げていって」）。FCT分も、完了したら一覧の下へ回す */}
+      {!isDone(FCT_KEY) && fctBox}
 
       {invoices.length === 0 ? (
         <div className="text-center py-16">
@@ -195,7 +200,7 @@ export function InvoicesClient({
         </div>
       ) : (
         <div className="space-y-2">
-          {invoices.map((inv) => {
+          {sortedInvoices.map((inv) => {
             const d = isDone(inv.customerId);
             return (
             <div
@@ -233,6 +238,8 @@ export function InvoicesClient({
           })}
         </div>
       )}
+
+      {isDone(FCT_KEY) && fctBox && <div className="mt-5">{fctBox}</div>}
     </div>
   );
 }
