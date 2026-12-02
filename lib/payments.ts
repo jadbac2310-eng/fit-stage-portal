@@ -10,6 +10,7 @@ import { courseToPaymentType, isBillableLessonStatus, resolveSingleLessonAmount,
 import type { TrialLesson } from "./trial-lessons-types";
 import { trialCourseLabel } from "./trial-lessons-types";
 import { resolveTrialFee } from "./commissions";
+import { enrollmentFeeOf } from "./enrollment-fee";
 import { paymentKey, type Payment, type PaymentSourceType, type Receivable } from "./payments-types";
 export type { Payment, PaymentSourceType, Receivable } from "./payments-types";
 
@@ -150,7 +151,7 @@ function inMonth(iso: string | undefined, month: string): boolean {
 }
 
 /**
- * 対象月に計上される売上項目（回数券・月額プラン・都度払い・体験レッスン）を列挙し、入金記録を紐づける。
+ * 対象月に計上される売上項目（回数券・月額プラン・都度払い・体験レッスン・入会金）を列挙し、入金記録を紐づける。
  * 計上月は invoices と同じ基準（回数券/プランは購入月、都度と体験は実施月）。
  *
  * 請求書に出る項目と、ここに出る項目は必ず同じにすること。
@@ -242,6 +243,22 @@ export function buildReceivables(
       customerName: t.customerName || nameOf.get(t.customerId) || "",
       label: trialCourseLabel(t.course), date: t.scheduledAt.slice(0, 10), amount,
       payment: payMap.get(paymentKey("trial_lesson", t.id)),
+    });
+  }
+
+  // 入会金（店舗の体験で入会したお客様から 5,500円。2026-12-02 尚樹「入会金も別でちゃんと一覧作っといて」）。
+  // 金額とかかる条件は売上と同じ enrollmentFeeOf（店舗・成約・11/3以降・FCT以外）。体験の日の月に出す。
+  // 入金の記録は 体験の id を source_id にして source_type "enrollment_fee" で残す（体験料の記録とは別の行）。
+  for (const t of data.trialLessons ?? []) {
+    if (t.status === "cancelled" || !inMonth(t.scheduledAt, month)) continue;
+    const amount = enrollmentFeeOf(t, data.customers);
+    if (amount <= 0) continue;
+    const name = t.customerName || nameOf.get(t.customerId) || "";
+    items.push({
+      sourceType: "enrollment_fee", sourceId: t.id, customerId: t.customerId,
+      customerName: name,
+      label: `入会金（${name}様）`, date: t.scheduledAt.slice(0, 10), amount,
+      payment: payMap.get(paymentKey("enrollment_fee", t.id)),
     });
   }
 

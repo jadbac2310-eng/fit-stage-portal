@@ -310,6 +310,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 - かからない人：出張・オンライン（店舗のみ）、FCT経由、11/2 以前の体験。
 - DBに列は無い。「契約成功」の体験から自動で数える（入会金を免除したい回が出たら、そのとき列を足す）。
 - 11/3 時点の最初の対象は植木さん（渡辺さんが体験、担当営業は魚さん）。
+- **入金管理に「入会金」の一覧**（2026-12-02 尚樹「店舗のパーソナルは5,500円の入会金もあるから、それも別でちゃんと一覧作っといて」）：`/admin/payments` の上に「入会金（店舗で入会した方）」の箱。対象は売上と同じ `enrollmentFeeOf`（店舗・成約・11/3以降・FCT以外。キャンセルの体験は除く）で、体験の日の月に出る。入金済みの印は体験料とは別の行（`payments.source_type = enrollment_fee`、`source_id` は体験の id。SQL は要らない）。顧客ごとのまとまりには混ぜない。売上合計・入金済・未入金の数字には入る。請求書には入れていない（店頭でいただく前提）。`lib/payments.ts` の `buildReceivables`・`payments-client.tsx` の `EnrollmentFeeBox`。
 
 ## 出張の体験は 9,900円（2026-11-18 尚樹「出張の場合は体験も全部とりあえず9,900円」）
 

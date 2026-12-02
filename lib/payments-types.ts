@@ -1,12 +1,13 @@
 import { CARD_TOUCH, CARD_KEYED, PAYPAY } from "./payment-fees";
 
-export type PaymentSourceType = "session_pass" | "customer_plan" | "single_lesson" | "trial_lesson";
+export type PaymentSourceType = "session_pass" | "customer_plan" | "single_lesson" | "trial_lesson" | "enrollment_fee";
 
 export const SOURCE_TYPE_LABEL: Record<PaymentSourceType, string> = {
   session_pass:  "回数券",
   customer_plan: "月額プラン",
   single_lesson: "都度払い",
   trial_lesson:  "体験レッスン",
+  enrollment_fee: "入会金",
 };
 
 // カードは料率が違うので、タッチとキー入力を分けて選ぶ（手数料は lib/payment-fees.ts で計算する）

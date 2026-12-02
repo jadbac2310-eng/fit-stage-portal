@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, Circle, Ticket, CreditCard, Dumbbell, Sparkles, X, Pencil, ChevronDown, ChevronUp, Layers } from "lucide-react";
+import { CheckCircle2, Circle, Ticket, CreditCard, Dumbbell, Sparkles, X, Pencil, ChevronDown, ChevronUp, Layers, UserPlus } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { useSubmitLock } from "@/lib/use-submit-lock";
 import { Spinner } from "@/components/ui/spinner";
@@ -81,12 +81,14 @@ const TYPE_ICON: Record<PaymentSourceType, React.ReactNode> = {
   customer_plan: <CreditCard size={12} />,
   single_lesson: <Dumbbell size={12} />,
   trial_lesson: <Sparkles size={12} />,
+  enrollment_fee: <UserPlus size={12} />,
 };
 const TYPE_CLS: Record<PaymentSourceType, string> = {
   session_pass: "bg-amber-100 text-amber-700",
   customer_plan: "bg-indigo-100 text-indigo-700",
   single_lesson: "bg-blue-100 text-blue-700",
   trial_lesson: "bg-purple-100 text-purple-700",
+  enrollment_fee: "bg-emerald-100 text-emerald-700",
 };
 
 function PaymentForm({ item, onClose }: { item: Receivable; onClose: () => void }) {
@@ -287,6 +289,30 @@ function Row({ item }: { item: Receivable }) {
   );
 }
 
+// ─── 入会金の一覧（店舗の体験で入会した方。1人 5,500円） ───
+function EnrollmentFeeBox({ items, allCount }: { items: Receivable[]; allCount: number }) {
+  const unpaid = items.filter((r) => !r.payment);
+  const total = items.reduce((s, r) => s + r.amount, 0);
+  return (
+    <div className={cn("rounded-2xl border overflow-hidden", unpaid.length > 0 ? "bg-amber-50/30 border-amber-200" : "bg-white border-gray-200")}>
+      <div className="flex items-center gap-3 px-3.5 py-3 border-b border-gray-100">
+        <UserPlus size={18} className="text-emerald-600 flex-shrink-0" />
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-semibold text-gray-900">入会金（店舗で入会した方）</p>
+          <p className="text-xs text-gray-500 mt-0.5">
+            {items.length}件 ・ {yen(total)}
+            {unpaid.length > 0 && <span className="text-amber-600 font-medium">　未入金 {unpaid.length}件・{yen(unpaid.reduce((s, r) => s + r.amount, 0))}</span>}
+            {items.length < allCount && <span className="text-gray-400">（この月の入会金は全部で{allCount}件）</span>}
+          </p>
+        </div>
+      </div>
+      <div className="px-3 py-2.5 space-y-2 bg-white/60">
+        {items.map((r) => <Row key={`${r.sourceType}-${r.sourceId}`} item={r} />)}
+      </div>
+    </div>
+  );
+}
+
 // ─── 顧客・法人ごとにまとめた1グループ（1レッスンごとに行が並んで埋もれるのを防ぐ） ───
 function CustomerPaymentGroup({ billerName, items }: { billerName: string; items: Receivable[] }) {
   const unpaid = items.filter((r) => !r.payment);
@@ -357,10 +383,15 @@ export function PaymentsClient({
     filter === "all" ? true : filter === "paid" ? !!r.payment : !r.payment,
   );
 
+  // 入会金は顧客ごとのまとまりに混ぜず、別の一覧にする（2026-12-02 尚樹「入会金も別でちゃんと一覧作っといて」）
+  const enrollments = shown.filter((r) => r.sourceType === "enrollment_fee");
+  const allEnrollments = receivables.filter((r) => r.sourceType === "enrollment_fee");
+
   // 同じ会社・人物(billingToCustomerId でまとめ先が同じ顧客)ごとにグルーピングする
   const groups = useMemo(() => {
     const map = new Map<string, { key: string; billerName: string; items: Receivable[] }>();
     for (const r of shown) {
+      if (r.sourceType === "enrollment_fee") continue;
       const biller = billerMap[r.customerId];
       const key = biller?.id ?? r.customerId;
       const name = biller?.name ?? r.customerName;
@@ -380,7 +411,7 @@ export function PaymentsClient({
     <div className="p-4 md:p-6 max-w-2xl mx-auto pb-10">
       <PageTitle
         title="入金管理"
-        sub="売上（回数券・月額プラン・都度払い・体験レッスン）の入金状況を管理します"
+        sub="売上（回数券・月額プラン・都度払い・体験レッスン・入会金）の入金状況を管理します"
       />
 
       <div className="flex items-center gap-3 mb-4">
@@ -452,6 +483,7 @@ export function PaymentsClient({
         </div>
       ) : (
         <div className="space-y-2">
+          {enrollments.length > 0 && <EnrollmentFeeBox items={enrollments} allCount={allEnrollments.length} />}
           {groups.map((g) => (
             <CustomerPaymentGroup key={g.key} billerName={g.billerName} items={g.items} />
           ))}
