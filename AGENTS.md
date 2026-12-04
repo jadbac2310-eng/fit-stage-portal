@@ -435,6 +435,11 @@ This version has breaking changes — APIs, conventions, and file structure may 
   カードは上に部署の色の線、アバターの右下に部署のアイコン、部長のひとこと（今の件数に合わせて変わる。`ai-office-view.tsx` の `lineOf`）、報告・今日・指示の3行。
 - 方針：決めるのは社長。AI は 見つける・下書き・作る まで。お客様へのメール/LINE・料金・お金に関わる変更は社長のOKのあと。
 
+## 経営ダッシュボードの売上の内訳（2026-12-04 尚樹「売上のさらに詳細をここからパッと見れるように。この画面の読み込みは遅くしないで」）
+
+- `/admin/dashboard` の「売上」カードを押した窓に「コース別｜お客さま別」の切り替え。どちらの行も押すと1件ずつ（日付・お客さま or コース・担当・金額）が新しい順に開く（`dashboard-client.tsx` の `RevenueBreakdown`）。
+- 中身は `computeBreakdown` の `revenueByCourse`・`revenueByCustomer` の `items`。**カードを押したときだけ計算する**（前から `openCard` のときだけ）。データはこの画面がすでに読んでいるレッスン・体験・単発の仕事から作るので、読み込みは増やしていない。金額の出し方はカードと同じ（`resolveLessonFee`・`resolveTrialFee`・`enrollmentFeeOf`）。
+
 ## 請求書（メールで送る）
 
 `/invoices/print` の「メール文」で、件名・本文（宛名は顧客マスタの「請求メールの宛名」）を作る。

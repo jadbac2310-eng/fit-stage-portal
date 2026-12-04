@@ -25,7 +25,7 @@ import { trialCourseLabel } from "@/lib/trial-lessons-types";
 import { cn } from "@/lib/cn";
 import { FCT_DEFAULT_RATE } from "@/lib/fct-types";
 import { enrollmentFeeOf } from "@/lib/enrollment-fee";
-import { PageTitle } from "@/components/ui/page-title";
+import { PageTitle, tabsWrap, tabButton } from "@/components/ui/page-title";
 import { joinDates, joinedInMonth } from "@/lib/joined";
 
 function yen(n: number): string {
@@ -197,10 +197,23 @@ interface BreakdownRow {
   label:  string;
   count:  number;
   amount: number;
+  /** 1件ずつの中身（売上の内訳で、行を押すと開く）。日付の新しい順に並べて出す */
+  items?: BreakdownItem[];
+}
+
+interface BreakdownItem {
+  key:    string;
+  /** ISO の日時（並べる・日付を出すのに使う） */
+  at:     string;
+  label:  string;
+  sub:    string;
+  amount: number;
 }
 
 interface MonthBreakdown {
   revenueByCourse: BreakdownRow[];
+  /** 売上をお客さま別に（2026-12-04 尚樹「売上のさらに詳細をここからパッと見れるように」） */
+  revenueByCustomer: BreakdownRow[];
   trainers:        TrainerEntry[];
   sales:           SalesEntry[];
   rentalByGym:     BreakdownRow[];
@@ -237,23 +250,43 @@ function computeBreakdown(
   };
   const sorted = (map: Map<string, BreakdownRow>) => Array.from(map.values()).sort((a, b) => b.amount - a.amount);
 
-  // 売上: コース別
+  // 売上: コース別とお客さま別。どちらの行も、押すと1件ずつ（日付・お客さま・担当・金額）を開ける。
+  // ここはカードを押したときだけ計算する（画面を開いたときには作らない）。読み込みは増えない（すでに手元にあるレッスンから作る）。
   const byCourse = new Map<string, BreakdownRow>();
+  const byCustomer = new Map<string, BreakdownRow>();
+  const addItem = (map: Map<string, BreakdownRow>, key: string, label: string, item: BreakdownItem) => {
+    add(map, key, label, item.amount);
+    const row = map.get(key)!;
+    (row.items ??= []).push(item);
+  };
+  const who = (name?: string) => name || "担当なし";
   for (const l of inMonth) {
     const course = l.course || "コース未設定";
-    add(byCourse, course, course, resolveLessonFee(l, ctx));
+    const amount = resolveLessonFee(l, ctx);
+    const base = { key: `l:${l.id}`, at: l.scheduledAt, amount };
+    addItem(byCourse, course, course, { ...base, label: `${mdLabel(l.scheduledAt)} ${l.customerName}`, sub: who(l.trainerMemberName) });
+    addItem(byCustomer, l.customerId, l.customerName || "（名前なし）", { ...base, label: `${mdLabel(l.scheduledAt)} ${course}`, sub: who(l.trainerMemberName) });
   }
   // 体験レッスンは料金区分（既定=体験レッスン）ごとに計上する
   for (const t of trialsInMonth) {
     const course = trialCourseLabel(t.course);
-    add(byCourse, course, course, resolveTrialFee(t, ctx));
+    const amount = resolveTrialFee(t, ctx);
+    const base = { key: `t:${t.id}`, at: t.scheduledAt, amount };
+    addItem(byCourse, course, course, { ...base, label: `${mdLabel(t.scheduledAt)} ${t.customerName}`, sub: who(t.trainerMemberName) });
+    addItem(byCustomer, t.customerId, t.customerName || "（名前なし）", { ...base, label: `${mdLabel(t.scheduledAt)} ${course}`, sub: who(t.trainerMemberName) });
     const enroll = enrollmentFeeOf(t, ctx.customers);
-    if (enroll > 0) add(byCourse, "入会金", "入会金", enroll);
+    if (enroll > 0) {
+      const e = { key: `e:${t.id}`, at: t.scheduledAt, amount: enroll };
+      addItem(byCourse, "入会金", "入会金", { ...e, label: `${mdLabel(t.scheduledAt)} ${t.customerName}`, sub: "体験で入会" });
+      addItem(byCustomer, t.customerId, t.customerName || "（名前なし）", { ...e, label: `${mdLabel(t.scheduledAt)} 入会金`, sub: "体験で入会" });
+    }
   }
 
   // 単発の仕事（マシン設置など）は内容ごとにまとめて、いただいた金額で計上する
   for (const j of sideJobsInMonth(sideJobs, month)) {
-    add(byCourse, `side:${j.title}`, `単発の仕事／${j.title}`, j.amount);
+    const item = { key: `j:${j.id}`, at: j.doneOn, amount: j.amount, label: `${mdLabel(j.doneOn)} ${j.title}`, sub: j.client || "単発の仕事" };
+    addItem(byCourse, `side:${j.title}`, `単発の仕事／${j.title}`, item);
+    addItem(byCustomer, `side:${j.client ?? j.id}`, j.client ? `${j.client}（単発の仕事）` : "単発の仕事", item);
   }
 
   // 場所利用料: レンタルジム・FCT店舗・アヴニール店舗別（通常レッスン＋体験レッスン）
@@ -279,6 +312,7 @@ function computeBreakdown(
 
   return {
     revenueByCourse: sorted(byCourse),
+    revenueByCustomer: sorted(byCustomer),
     trainers:        buildTrainerEntries(lessons, completedTrialLessons, month, ctx),
     sales:           buildSalesEntries(lessons, trialLessons, month, ctx),
     rentalByGym:     sorted(byGym),
@@ -351,6 +385,42 @@ function GroupedRows({ rows, unit, note }: { rows: BreakdownRow[]; unit: string;
     <div>
       {rows.map((r) => <BreakdownLine key={r.key} label={r.label} sub={`${r.count}${unit}`} amount={r.amount} />)}
       <p className="text-[11px] text-gray-400 mt-3">{note}</p>
+    </div>
+  );
+}
+
+// 売上の内訳：「コース別｜お客さま別」を切り替え、行を押すと1件ずつ（日付・お客さま・担当・金額）を開く
+function RevenueBreakdown({ byCourse, byCustomer }: { byCourse: BreakdownRow[]; byCustomer: BreakdownRow[] }) {
+  const [view, setView] = useState<"course" | "customer">("course");
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const rows = view === "course" ? byCourse : byCustomer;
+  if (byCourse.length === 0) return <EmptyBreakdown />;
+  return (
+    <div>
+      <div className={cn(tabsWrap, "mb-2 w-fit")}>
+        {(["course", "customer"] as const).map((k) => (
+          <button key={k} type="button" onClick={() => { setView(k); setOpenKey(null); }} className={tabButton(view === k, "sm")}>
+            {k === "course" ? "コース別" : "お客さま別"}
+          </button>
+        ))}
+      </div>
+      {rows.map((r) => (
+        <MemberRow
+          key={r.key}
+          label={r.label}
+          sub={`${r.count}件`}
+          amount={r.amount}
+          open={openKey === r.key}
+          onToggle={() => setOpenKey(openKey === r.key ? null : r.key)}
+        >
+          {[...(r.items ?? [])].sort((a, b) => b.at.localeCompare(a.at)).map((it) => (
+            <BreakdownLine key={it.key} compact label={it.label} sub={it.sub} amount={it.amount} />
+          ))}
+        </MemberRow>
+      ))}
+      <p className="text-[11px] text-gray-400 mt-3">
+        行を押すと1件ずつの内訳が開きます（日付・お客さま・担当）。回数券・月プランは入金額を回数で割った1回あたりの単価で計上しています。単発の仕事（マシン設置など）はいただいた金額で入っています。
+      </p>
     </div>
   );
 }
@@ -466,10 +536,7 @@ function BreakdownModal({ kind, monthLabel, figures, prevFigures, compareLabel, 
             <X size={18} />
           </button>
         </div>
-        {kind === "revenue" && (
-          <GroupedRows rows={breakdown.revenueByCourse} unit="件"
-            note="コース別の合計です。回数券・月プランは入金額を回数で割った1回あたりの単価で計上しています。単発の仕事（マシン設置など）はいただいた金額で入っています。" />
-        )}
+        {kind === "revenue" && <RevenueBreakdown byCourse={breakdown.revenueByCourse} byCustomer={breakdown.revenueByCustomer} />}
         {kind === "trainer" && <TrainerBreakdown entries={breakdown.trainers} />}
         {kind === "sales" && <SalesBreakdown entries={breakdown.sales} />}
         {kind === "rental" && (
