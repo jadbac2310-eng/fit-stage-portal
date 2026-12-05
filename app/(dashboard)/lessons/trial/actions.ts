@@ -5,7 +5,7 @@ import { toDeliveryMode } from "@/lib/lessons-types";
 import { revalidatePath } from "next/cache";
 import { addTrialLesson, updateTrialLesson, deleteTrialLesson, getTrialLesson, saveTrialHandoverNote } from "@/lib/trial-lessons";
 import type { TrialLessonStatus } from "@/lib/trial-lessons-types";
-import { updateCustomer, getCustomer } from "@/lib/customers";
+import { updateCustomer, getCustomer, addCustomer } from "@/lib/customers";
 import { isFctCustomer } from "@/lib/customers-types";
 import { requireAdmin, getCurrentMember } from "@/lib/members";
 import { logActivity, getTrialConfirmMailSent, TRIAL_CONFIRM_MAIL_ENTITY } from "@/lib/activity-logs";
@@ -14,7 +14,7 @@ import { confirmMailHtml } from "@/lib/trial-confirm-mail";
 import { isMailConfigured, sendMail } from "@/lib/mailer";
 import { parseTrialNote } from "@/lib/trial-note";
 import { writePersonalNote } from "@/lib/trial-personal-note";
-import { notifyLessonAdded, notifyContracted } from "@/lib/lesson-notify";
+import { notifyLessonAdded, notifyContracted, notifyOwnerCustomerCreated } from "@/lib/lesson-notify";
 import { TRIAL_LESSON_COURSE_NAME } from "@/lib/commissions-types";
 import { runAction, ActionError, type ActionResult } from "@/lib/action-result";
 
@@ -67,6 +67,40 @@ async function assignPairSales(pairCustomerId: string | null, salesMemberId: str
     await updateCustomer(pairCustomerId, { salesMemberId });
   } catch {
     // 担当営業を入れられなくても体験の保存は止めない（歩合は体験の2人目からも拾う）
+  }
+}
+
+/**
+ * 体験レッスンの「追加」の中から、新しいお客様を登録する（スタッフ全員が使える。2026-12-05 尚樹「2にしようか」）。
+ * 入れるのは名前・電話・メールだけ。料金・請求まわりは入れられない（金額は尚樹に相談してから、管理者が顧客の画面で決める）。
+ * 作ったらオーナーの LINE に知らせる（尚樹「顧客がつくられたりしたら俺に通知来るように」）。
+ */
+export async function createQuickCustomerAction(input: { fullName: string; phoneNumber?: string; email?: string }): Promise<{ ok: true; id: string; name: string } | { ok: false; error: string }> {
+  try {
+    const me = await getCurrentMember();
+    if (!me) return { ok: false, error: "ログインし直してください" };
+    const fullName = (input.fullName ?? "").trim().slice(0, 100);
+    const phoneNumber = (input.phoneNumber ?? "").trim().slice(0, 40);
+    const email = (input.email ?? "").trim().slice(0, 200);
+    if (!fullName) return { ok: false, error: "お名前を入れてください" };
+    if (!phoneNumber && !email) return { ok: false, error: "電話番号かメールのどちらかを入れてください" };
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: "メールの形を確かめてください" };
+
+    const customer = await addCustomer({
+      fullName,
+      phoneNumber: phoneNumber || undefined,
+      email: email || undefined,
+      status: "trial",
+      customerType: "individual",
+      agreedToTerms: false,
+    });
+    await logActivity({ action: "create", entityType: "customer", entityId: customer.id, summary: `顧客を追加（体験レッスンの画面から）: ${fullName}` });
+    await notifyOwnerCustomerCreated({ customerName: fullName, by: me, via: "体験レッスンの「追加」" });
+    revalidatePath("/lessons/trial");
+    return { ok: true, id: customer.id, name: customer.fullName };
+  } catch (e) {
+    console.error("[trial] createQuickCustomerAction", e);
+    return { ok: false, error: "顧客を登録できませんでした。時間をおいて試すか、管理者に連絡してください" };
   }
 }
 

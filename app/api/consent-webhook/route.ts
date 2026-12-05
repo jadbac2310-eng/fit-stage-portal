@@ -12,7 +12,7 @@ import { loginLink } from "@/lib/line-login";
  * LINE・WhatsApp で日程も健康状態も聞き終わっているお客様に、フォームをもう一度書いてもらうのは重複が多い。
  * そういう方には確認事項のリンクだけを送り、お名前と電話番号を書いて「同意する」を押してもらう。
  *
- * ここでやるのは ①同意の記録（consent_records）に1件残す ②管理者のLINEに知らせる の2つだけ。
+ * ここでやるのは ①同意の記録（consent_records）に1件残す ②LINEに知らせる（2026-12-05 から管理者だけでなくスタッフ全員）の2つだけ。
  * **顧客・体験は作らない**（体験予約・初回フォームの受け口 reserve-webhook とは別物）。
  * 顧客と体験は、「同意の記録」の画面の「体験レッスンを登録」から作る（通知にその画面へのリンクを付ける）。
  *
@@ -89,7 +89,9 @@ export async function POST(req: NextRequest) {
 
   try {
     const members = await getMembers();
-    const targets = members.filter((m) => canNotifyByLine(m) && m.isAdmin);
+    // 2026-12-05 から、管理者だけでなくスタッフ全員に送る（尚樹「体験レッスンが入れられるようになったら皆に通知行くように」）。
+    // スタッフへの文には電話番号を入れない（ポータルの「同意の記録」で見られる）。止めたいときは LINE_NOTIFY_CONSENT=off。
+    const targets = members.filter((m) => canNotifyByLine(m));
     if (targets.length === 0) {
       return NextResponse.json({ success: true, notified: 0 });
     }
@@ -105,8 +107,16 @@ export async function POST(req: NextRequest) {
       "",
       "※ 顧客・体験はまだできていません。ポータルの「同意の記録」の「体験レッスンを登録」から登録できます。",
     ].filter((l) => l !== null).join("\n");
+    const staffText = [
+      "✅ 確認事項への同意が届きました（体験レッスンを登録できます）",
+      `お名前: ${fullName}`,
+      byProxy ? `ご記入者: ${signer}` : null,
+      lang === "en" ? "ページ: 英語" : null,
+      "",
+      "担当の人は、ポータルの「同意の記録」の「体験レッスンを登録」で、日時と担当を入れてください。",
+    ].filter((l) => l !== null).join("\n");
     const results = await Promise.all(targets.map((m) =>
-      pushLineMessage(m.lineUserId!, `${text}\n\n▶ 同意の記録を見る\n${loginLink(m, "/master/consents")}`)));
+      pushLineMessage(m.lineUserId!, `${m.isAdmin ? text : staffText}\n\n▶ 同意の記録を見る\n${loginLink(m, "/master/consents")}`)));
     return NextResponse.json({ success: true, notified: results.filter((r) => r.ok).length });
   } catch (e) {
     console.error("[consent-webhook] LINE通知に失敗", e);

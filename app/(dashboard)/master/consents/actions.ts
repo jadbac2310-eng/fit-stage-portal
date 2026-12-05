@@ -6,7 +6,7 @@ import { addCustomer } from "@/lib/customers";
 import { addTrialLesson } from "@/lib/trial-lessons";
 import { requireAdmin, getCurrentMember } from "@/lib/members";
 import { logActivity } from "@/lib/activity-logs";
-import { notifyLessonAdded } from "@/lib/lesson-notify";
+import { notifyLessonAdded, notifyOwnerCustomerCreated } from "@/lib/lesson-notify";
 import { runAction, ActionError, type ActionResult } from "@/lib/action-result";
 
 /** 画面の日時（日本時間の「2026-12-04T17:30」）を ISO にする */
@@ -24,7 +24,7 @@ function jstShort(iso: string): string {
 }
 
 /**
- * 同意ボタンで届いた記録から、顧客と体験レッスン（出張）を作る
+ * 同意ボタンで届いた記録から、顧客と体験レッスン（出張）を作る。スタッフ全員が使える（2026-12-05 から。前は管理者だけ）
  * （2026-11-30 尚樹「それ送ってもらったら、そこから体験レッスン簡単に登録できる？」）。
  *
  * 同意ボタンは顧客・体験を作らない（LINE で日程まで決まっている方に送るもので、日時を聞かないため）。
@@ -37,7 +37,9 @@ export async function createTrialFromConsentAction(
   input: { scheduledAt: string; trainerMemberId?: string; people?: string; location?: string },
 ): Promise<ActionResult> {
   return runAction(async () => {
-    await requireAdmin();
+    // 2026-12-05 からスタッフ全員が登録できる（尚樹「皆が体験を入れられるように」）。金額はここでは決めない（体験の決まった料金のまま）
+    const me = await getCurrentMember();
+    if (!me) throw new ActionError("ログインし直してください");
 
     const record = await getConsentRecord(recordId);
     if (!record) throw new ActionError("同意の記録が見つかりません");
@@ -93,7 +95,10 @@ export async function createTrialFromConsentAction(
       summary: `体験レッスンを追加（同意の記録から）: ${fullName}`,
     });
 
-    const member = await getCurrentMember();
+    // 顧客ができたことをオーナーへ（オーナー本人が登録したときは送らない）
+    await notifyOwnerCustomerCreated({ customerName: fullName, by: me, via: "同意の記録の「体験レッスンを登録」" });
+
+    const member = me;
     if (member) {
       await notifyLessonAdded(member, "体験レッスン", [{
         customerName: trial.customerName,

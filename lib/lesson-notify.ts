@@ -1,6 +1,6 @@
 import type { Member } from "./members";
 import { getMembers } from "./members";
-import { scheduleLink } from "./line-login";
+import { scheduleLink, loginLink } from "./line-login";
 import { jstDateLabel, jstTimeStr, notifyAdminsByLine, notifyMembersByLine, portalUrl } from "./line-notify";
 
 /**
@@ -84,4 +84,32 @@ export async function notifyContracted(input: {
   ].filter(Boolean).join("\n");
 
   await notifyMembersByLine(members.map((m) => m.id), lines, members, "celebrate");
+}
+
+/**
+ * 顧客が作られたことをオーナー（尚樹）の LINE へ知らせる（2026-12-05 尚樹「顧客がつくられたりしたら俺に通知来るように」）。
+ *
+ * スタッフも体験レッスンの画面・同意の記録から顧客を作れるようにしたため。オーナー本人が作ったときは送らない。
+ * HPのフォームから自動でできる顧客は、今までどおり体験予約・入会の通知が管理者に届くので、ここでは送らない。
+ * 止めたいときは LINE_NOTIFY_LESSON=off（レッスン登録の通知と同じ扱い）。
+ */
+export async function notifyOwnerCustomerCreated(input: {
+  customerName: string;
+  by?: Member | null;
+  via: string;
+}): Promise<void> {
+  try {
+    const members = await getMembers();
+    const ids = members.filter((m) => m.isOwner && m.id !== input.by?.id).map((m) => m.id);
+    if (ids.length === 0) return;
+    const body = [
+      "👤 顧客が登録されました",
+      `${input.customerName} 様`,
+      `どこから: ${input.via}`,
+      input.by ? `登録: ${input.by.name}` : null,
+    ].filter(Boolean).join("\n");
+    await notifyMembersByLine(ids, (m) => `${body}\n\n▶ 顧客を見る\n${loginLink(m, "/master/customers")}`, members, "lesson");
+  } catch (e) {
+    console.error("[line] notifyOwnerCustomerCreated 失敗", e);
+  }
 }

@@ -21,6 +21,7 @@ import type { CustomerVenueFee } from "@/lib/customer-venue-fees-types";
 import { resolveVenueFee } from "@/lib/customer-venue-fees-types";
 import {
   createTrialLessonAction,
+  createQuickCustomerAction,
   updateTrialLessonAction,
   saveContractResultAction,
   deleteTrialLessonAction,
@@ -213,6 +214,70 @@ function VenueFeeField({
   );
 }
 
+// ─── 新しいお客様をその場で登録（体験の「追加」の中） ──────────
+/**
+ * 名前・電話・メールだけで顧客を作る（2026-12-05 尚樹「2にしようか」。スタッフも新しいお客様の体験を入れられるように）。
+ * 料金・請求まわりは入れない。作るとオーナーの LINE に知らせが行く（actions.ts の createQuickCustomerAction）。
+ */
+function QuickCustomer({ onCreated }: { onCreated: (c: Customer) => void }) {
+  const lang = useLang();
+  const tt = makeT(lang);
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const field = "w-full px-3 py-2 rounded-xl border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white";
+  // 外側の体験のフォームが Enter で送られないように（ここでの Enter は「登録」）
+  const onEnter = (e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === "Enter") { e.preventDefault(); void save(); } };
+
+  if (!open) {
+    return (
+      <button type="button" onClick={() => setOpen(true)} className="mt-1.5 text-xs font-semibold text-blue-600 hover:underline">
+        {tt("＋ リストにいない新しいお客様を登録する", "+ Register a new client (not in the list)")}
+      </button>
+    );
+  }
+  async function save() {
+    if (busy) return;
+    setError("");
+    setBusy(true);
+    try {
+      const r = await createQuickCustomerAction({ fullName: name, phoneNumber: phone, email });
+      if (!r.ok) { setError(r.error); return; }
+      const now = new Date().toISOString();
+      onCreated({
+        id: r.id, fullName: r.name, phoneNumber: phone || undefined, email: email || undefined,
+        status: "trial", customerType: "individual", agreedToTerms: false,
+        paymentDueMonth: "next", invoiceTaxExcluded: false, createdAt: now, updatedAt: now,
+      } as Customer);
+      setOpen(false); setName(""); setPhone(""); setEmail("");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="mt-2 rounded-xl border border-blue-200 bg-blue-50/60 p-3 space-y-2">
+      <p className="text-[11px] text-gray-600">{tt("お名前と、電話かメールを入れて登録すると、上で選んだ状態になります。料金は決まった体験料金のままです。", "Enter the name and a phone or email. The new client will be selected above. The trial price stays as set.")}</p>
+      <input className={field} value={name} onChange={(e) => setName(e.target.value)} placeholder={tt("お名前（必須）", "Name (required)")} onKeyDown={onEnter} />
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <input className={field} value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder={tt("電話番号", "Phone")} onKeyDown={onEnter} />
+        <input className={field} value={email} onChange={(e) => setEmail(e.target.value)} inputMode="email" placeholder={tt("メール", "Email")} onKeyDown={onEnter} />
+      </div>
+      {error && <p className="text-xs text-red-600">{error}</p>}
+      <div className="flex gap-2">
+        <button type="button" onClick={save} disabled={busy} className="px-3 py-2 rounded-xl text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-60">
+          {busy ? tt("登録中…", "Saving…") : tt("このお客様を登録", "Register client")}
+        </button>
+        <button type="button" onClick={() => { setOpen(false); setError(""); }} className="px-3 py-2 rounded-xl text-xs font-semibold text-gray-600 hover:bg-gray-100">
+          {tt("やめる", "Cancel")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 // ─── 体験レッスン作成・編集フォーム ──────────────────
 function LessonForm({
   defaultValues, customers, members, rentalGyms = [], stores = [], fctStores = [], avenirStores = [], venueFees = [], isAdmin = false, onClose, action, submitLabel,
@@ -241,6 +306,9 @@ function LessonForm({
   // 場所（通常レッスンと同じ挙動）: レンタルジム/店舗を選ぶと場所名を自動入力し、手入力は不可にする。
   // レンタルジムと店舗は排他（どちらか一方だけ）。
   const [customerId, setCustomerId] = useState(defaultValues?.customerId ?? "");
+  // 体験の「追加」の中で新しく登録したお客様（画面を読み直す前でも選べるように、ここで足しておく）
+  const [addedCustomers, setAddedCustomers] = useState<Customer[]>([]);
+  const pickerCustomers = addedCustomers.length ? [...addedCustomers, ...customers.filter((c) => !addedCustomers.some((a) => a.id === c.id))] : customers;
   // 2名で受ける体験の2人目（2026-11-23〜）。入会後はそれぞれのお客さまとして引き継ぎを書けるようにするため
   const [pairCustomerId, setPairCustomerId] = useState(defaultValues?.pairCustomerId ?? "");
   const [location, setLocation] = useState(defaultValues?.location ?? "");
@@ -415,15 +483,19 @@ function LessonForm({
       <div>
         <label className={labelClass}><User size={12} /> {tt("顧客", "Client")} <span className="text-red-500">*</span></label>
         <CustomerPicker
-          customers={customers} name="customerId" required value={customerId}
+          customers={pickerCustomers} name="customerId" required value={customerId}
           onChange={(id) => { setCustomerId(id); syncVenueFeeFor(id); }}
         />
+        {/* 新しいお客様は、ここで登録してから選ぶ（スタッフ全員。2026-12-05） */}
+        {!defaultValues && (
+          <QuickCustomer onCreated={(c) => { setAddedCustomers((xs) => [c, ...xs]); setCustomerId(c.id); router.refresh(); }} />
+        )}
       </div>
 
       <div>
         <label className={labelClass}><User size={12} /> {tt("一緒に受ける方（2名のとき）", "Second person (for 2-person trials)")}</label>
         <CustomerPicker
-          customers={customers} name="pairCustomerId" value={pairCustomerId}
+          customers={pickerCustomers} name="pairCustomerId" value={pairCustomerId}
           emptyOption={{ value: "", label: tt("なし（1名）", "None (1 person)") }}
           excludeIds={customerId ? [customerId] : undefined}
           onChange={setPairCustomerId}

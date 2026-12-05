@@ -29,7 +29,7 @@ export function TrialEntryGuide({ lang = "ja", pendingConsents = 0, compact = fa
     {
       icon: PenLine,
       title: t("③ 電話・紹介・その場で決まった", "③ Decided by phone, referral or in person"),
-      how: t("この画面の「体験レッスンを追加」で入れる。同意の記録は残らないので、できれば同意のリンクも送る。", "Use \"Add trial lesson\" on this screen. No consent is recorded, so send the consent link too if you can."),
+      how: t("この画面の「体験レッスンを追加」で入れる。リストにいない新しいお客様は、その中の「＋ 新しいお客様を登録する」で。同意の記録は残らないので、できれば同意のリンクも送る。", "Use \"Add trial lesson\" on this screen. For a new client, use \"+ Register a new client\" inside it. No consent is recorded, so send the consent link too if you can."),
       link: { href: "/send?type=agree", label: t("同意のリンクを送る", "Send consent link") },
     },
   ];
