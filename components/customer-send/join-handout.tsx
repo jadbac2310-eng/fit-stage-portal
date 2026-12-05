@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import NextImage from "next/image";
-import { QrCode, Copy, Check, ExternalLink, ChevronDown, MessageCircle } from "lucide-react";
+import { Copy, Check, ExternalLink, MessageCircle } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 /**
@@ -84,8 +84,7 @@ function CopyButton({ text, label, className }: { text: string; label: string; c
   );
 }
 
-export function HandoutPanel() {
-  const [open, setOpen] = useState(false);
+export function JoinHandoutBody() {
   const [kind, setKind] = useState<Kind>("store");
   const [lang, setLang] = useState<Lang>("ja");
   const form = FORMS[kind][lang];
@@ -97,23 +96,7 @@ export function HandoutPanel() {
   const ghost = "inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-white border border-gray-200 text-gray-700 hover:border-gray-300 transition";
 
   return (
-    <div className="bg-white rounded-2xl border border-gray-200 mb-3 overflow-hidden">
-      <button
-        onClick={() => setOpen(!open)}
-        className="w-full flex items-center gap-3 p-4 text-left hover:bg-gray-50 transition"
-      >
-        <div className="w-9 h-9 bg-amber-100 rounded-xl flex items-center justify-center flex-shrink-0">
-          <QrCode size={18} className="text-amber-600" />
-        </div>
-        <div className="flex-1 min-w-0">
-          <p className="font-semibold text-gray-900 text-sm">お客様にお渡しする</p>
-          <p className="text-xs text-gray-500 mt-0.5">入会フォームのQR・リンク・文面（店舗用／出張用・日本語／English）</p>
-        </div>
-        <ChevronDown size={16} className={cn("text-gray-400 transition flex-shrink-0", open && "rotate-180")} />
-      </button>
-
-      {open && (
-        <div className="border-t border-gray-100 p-4 bg-gray-50/60">
+        <div>
           {/* どのフォームを渡すか。店舗と出張で規約が違うので、まずここを選ぶ */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-4">
             <div className="flex gap-1.5" role="group" aria-label="店舗か出張か">
@@ -188,7 +171,5 @@ export function HandoutPanel() {
             </div>
           </div>
         </div>
-      )}
-    </div>
   );
 }

@@ -36,6 +36,7 @@ import { Confetti } from "@/components/ui/confetti";
 import { CustomerPicker } from "@/components/ui/customer-picker";
 
 import { PageTitle } from "@/components/ui/page-title";
+import { CustomerSendPanel } from "@/components/customer-send/customer-send-panel";
 import { useLang } from "@/components/i18n/lang-provider";
 import { makeT, courseLabel, dateLocale, DELIVERY_MODE_EN, VENUE_KIND_EN } from "@/lib/i18n";
 // ─── バッジ ───────────────────────────────────────────
@@ -1043,6 +1044,9 @@ export function TrialLessonsClient({ lessons, customers, members, rentalGyms = [
           </button>
         }
       />
+
+      {/* 体験の前に送るリンク（日程が決まっている人／まだの人）・入会フォーム */}
+      <div className="mb-4"><CustomerSendPanel /></div>
 
       <div className="flex flex-col sm:flex-row gap-2 mb-4">
         <div className="relative flex-1">

@@ -56,6 +56,8 @@ export function QuickLinks({ isAdmin, lang = "ja" }: { isAdmin: boolean; lang?: 
     { label: t("体験を追加", "Add a trial"), href: "/lessons/trial" },
     { label: t("自分の歩合を見る", "See my commission"), href: "/commissions" },
     { label: t("入会申し込みを見る", "See applications"), href: "/master/applications" },
+    { label: t("届いた同意を見る", "See consents"), href: "/master/consents" },
+    { label: t("回数券の残りを見る", "See session passes"), href: "/plans" },
   ];
   return (
     <SectionBox title={t("目的別で探す", "Quick links")}>

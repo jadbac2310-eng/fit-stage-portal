@@ -1,39 +1,41 @@
 import Link from "next/link";
-import { Users, Image, Tag, ArrowRight, UserCheck, CreditCard, Building2, Store, Landmark, Receipt, Dumbbell, Repeat, Coins, FileSignature, Hammer, ClipboardCheck } from "lucide-react";
+import { Users, Image, Tag, ArrowRight, CreditCard, Building2, Store, Landmark, Receipt, Dumbbell, Repeat, Coins, Hammer } from "lucide-react";
 import { getMembers } from "@/lib/members";
 import { getMaterialsCount } from "@/lib/materials";
 import { getKeywordsCount } from "@/lib/keywords";
-import { getCustomersCount } from "@/lib/customers";
 import { getAllPlans } from "@/lib/plans-master";
 import { getRentalGymsCount } from "@/lib/rental-gyms";
 import { getStoresCount } from "@/lib/stores";
 import { getFctStoresCount } from "@/lib/fct-stores";
 import { getAvenirStoresCount } from "@/lib/avenir-stores";
-import { getNewMembershipApplicationsCount } from "@/lib/membership-applications";
 import { PageTitle } from "@/components/ui/page-title";
 
 export const dynamic = "force-dynamic";
 
+/**
+ * マスタ管理は、設定にあたるもの（担当者・素材・回数券の種類・店舗・レンタルジムなど）だけを並べる。
+ * 「顧客」「入会申し込み」「同意の記録」は左のメニュー「お客さま・営業」から入る
+ * （2026-12-05 尚樹「ポータルの整理、ぜんぶ」。同じ画面への入口が2か所あって迷うため、ここからは外した）。
+ */
 export default async function MasterPage() {
-  const [members, materialsCount, keywordsCount, customersCount, plans, rentalGymsCount, storesCount, fctStoresCount, avenirStoresCount, newApplicationsCount] = await Promise.all([
+  const [members, materialsCount, keywordsCount, plans, rentalGymsCount, storesCount, fctStoresCount, avenirStoresCount] = await Promise.all([
     getMembers(),
     getMaterialsCount(),
     getKeywordsCount(),
-    getCustomersCount(),
     getAllPlans(),
     getRentalGymsCount(),
     getStoresCount(),
     getFctStoresCount(),
     getAvenirStoresCount(),
-    getNewMembershipApplicationsCount(),
   ]);
 
   return (
     <div className="p-4 md:p-6 max-w-2xl mx-auto">
       <PageTitle
         title="マスタ管理"
-        sub="各種マスタデータの管理"
+        sub="店舗・回数券の種類・担当者などの設定"
       />
+      <p className="text-xs text-gray-500 mb-3">顧客・入会申し込み・同意の記録は、左のメニューの「お客さま・営業」にあります。</p>
 
       <div className="space-y-2">
         <Link
@@ -69,60 +71,6 @@ export default async function MasterPage() {
             <ArrowRight size={16} className="text-gray-400 group-hover:text-purple-500 transition" />
           </div>
         </Link>
-        <Link
-          href="/master/applications"
-          className="flex items-center gap-3 bg-white rounded-2xl border border-gray-200 p-4 hover:border-blue-300 hover:shadow-sm transition group"
-        >
-          <div className="w-10 h-10 bg-amber-100 rounded-xl flex items-center justify-center flex-shrink-0">
-            <FileSignature size={20} className="text-amber-600" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="font-semibold text-gray-900 text-sm">入会申し込み</p>
-            <p className="text-xs text-gray-500 mt-0.5">HPのフォームから届いた申込書</p>
-          </div>
-          <div className="flex items-center gap-2 flex-shrink-0">
-            {newApplicationsCount > 0 && (
-              <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-yellow-100 text-yellow-700">
-                未対応 {newApplicationsCount}
-              </span>
-            )}
-            <ArrowRight size={16} className="text-gray-400 group-hover:text-amber-500 transition" />
-          </div>
-        </Link>
-
-        <Link
-          href="/master/consents"
-          className="flex items-center gap-3 bg-white rounded-2xl border border-gray-200 p-4 hover:border-blue-300 hover:shadow-sm transition group"
-        >
-          <div className="w-10 h-10 bg-emerald-100 rounded-xl flex items-center justify-center flex-shrink-0">
-            <ClipboardCheck size={20} className="text-emerald-600" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="font-semibold text-gray-900 text-sm">同意の記録</p>
-            <p className="text-xs text-gray-500 mt-0.5">HPのフォームで確認事項に同意した記録</p>
-          </div>
-          <div className="flex items-center gap-2 flex-shrink-0">
-            <ArrowRight size={16} className="text-gray-400 group-hover:text-emerald-500 transition" />
-          </div>
-        </Link>
-
-        <Link
-          href="/master/customers"
-          className="flex items-center gap-3 bg-white rounded-2xl border border-gray-200 p-4 hover:border-blue-300 hover:shadow-sm transition group"
-        >
-          <div className="w-10 h-10 bg-orange-100 rounded-xl flex items-center justify-center flex-shrink-0">
-            <UserCheck size={20} className="text-orange-600" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="font-semibold text-gray-900 text-sm">顧客マスタ</p>
-            <p className="text-xs text-gray-500 mt-0.5">会員・顧客情報の管理</p>
-          </div>
-          <div className="flex items-center gap-2 flex-shrink-0">
-            <span className="text-xs text-gray-400">{customersCount}名</span>
-            <ArrowRight size={16} className="text-gray-400 group-hover:text-orange-500 transition" />
-          </div>
-        </Link>
-
         <Link
           href="/master/plans"
           className="flex items-center gap-3 bg-white rounded-2xl border border-gray-200 p-4 hover:border-blue-300 hover:shadow-sm transition group"

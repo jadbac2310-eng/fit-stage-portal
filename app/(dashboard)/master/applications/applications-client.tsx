@@ -12,7 +12,7 @@ import {
   APPLICATION_STATUS_LABEL, hasHealthFlag,
 } from "@/lib/membership-applications-types";
 import { setApplicationStatusAction, deleteApplicationAction } from "./actions";
-import { HandoutPanel } from "./handout-panel";
+import { CustomerSendPanel } from "@/components/customer-send/customer-send-panel";
 import { cn } from "@/lib/cn";
 import { useSubmitLock } from "@/lib/use-submit-lock";
 import { Spinner } from "@/components/ui/spinner";
@@ -305,7 +305,7 @@ export function ApplicationsClient({
         }
       />
 
-      <HandoutPanel />
+      <div className="mb-3"><CustomerSendPanel initial="join" /></div>
 
       <div className="flex items-center gap-2 mb-3">
         <div className="relative flex-1">

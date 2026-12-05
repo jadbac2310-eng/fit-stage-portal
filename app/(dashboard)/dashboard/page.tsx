@@ -39,6 +39,7 @@ import { tieredLessonPricesAll } from "@/lib/session-tiers";
 import { companyStats } from "@/lib/company-stats";
 import { CompanyCard } from "./company-card";
 import { MenuTiles, QuickLinks } from "./menu-tiles";
+import { CustomerSendPanel } from "@/components/customer-send/customer-send-panel";
 import { SectionBox } from "@/components/ui/section-box";
 import { Suspense } from "react";
 import { CommissionTodoBox, CommissionTodoSkeleton } from "./commission-todo-box";
@@ -234,6 +235,9 @@ export default async function DashboardPage({
       {/* 会社のポータルらしい2列（スマホは1列）。左＝今日と今月、右＝メニューと自分のこと */}
       <div className="grid gap-3 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] md:items-start">
         <div className="space-y-3 min-w-0">
+          {/* お客様に送るリンク（体験の前・入会）。全員がいちばん使う道具なので、いちばん上に（2026-12-05） */}
+          <CustomerSendPanel />
+
           {/* 日替わりの1枚・本日の予定・節目 */}
           <TodayCard rows={rows} teamCount={teamCount} milestones={milestones} quote={quote} mission={mission} tip={tip} fortune={fortune} lang={lang} />
 
@@ -255,6 +259,9 @@ export default async function DashboardPage({
         </div>
 
         <div className="space-y-3 min-w-0">
+          {/* 目的別で探す（トレーナーだけ。よくやる作業へ1回で行くので、メニューより上に。2026-12-05） */}
+          <QuickLinks isAdmin={currentMember?.isAdmin ?? false} lang={lang} />
+
           {/* メニュー（目次と同じ行き先をタイルで） */}
           <MenuTiles isAdmin={currentMember?.isAdmin ?? false} lang={lang} />
 
@@ -337,9 +344,6 @@ export default async function DashboardPage({
 
           {/* 営業の自分。声をかけたい人もこの中の一番下に */}
           <SalesCard coverage={coverage} month={sMonth} follows={follows} unassigned={unassigned} lang={lang} />
-
-          {/* 目的別で探す */}
-          <QuickLinks isAdmin={currentMember?.isAdmin ?? false} lang={lang} />
 
           {lineEnabled && (
             <LineLinkCard linked={lineLinked} code={lineCode} oaUrl={process.env.LINE_OA_URL} />

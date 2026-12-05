@@ -5,7 +5,7 @@ import { Search, AlertTriangle, ExternalLink } from "lucide-react";
 import type { ConsentRecord } from "@/lib/consent-records-types";
 import { cn } from "@/lib/cn";
 import { PageTitle } from "@/components/ui/page-title";
-import { SendPanel } from "./send-panel";
+import { CustomerSendPanel } from "@/components/customer-send/customer-send-panel";
 import { TrialFromConsent } from "./trial-from-consent";
 import { DeleteConsent } from "./delete-consent";
 
@@ -60,7 +60,7 @@ export function ConsentsClient({ ready, records, trainers, isAdmin }: { ready: b
         }
       />
 
-      <SendPanel />
+      <div className="mb-3"><CustomerSendPanel initial="agree" /></div>
 
       {!ready ? (
         <div className="bg-white rounded-2xl border border-amber-200 p-6">
