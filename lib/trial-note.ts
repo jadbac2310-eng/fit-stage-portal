@@ -1,7 +1,7 @@
 /**
  * 体験レッスンの備考の整形。
  *
- * カウンセリング申込フォーム（consultation-webhook）から入る備考は
+ * 前のカウンセリング申込フォーム（consultation-webhook。使っていなかったので 2026-12-05 に受け口を消した。前に入った備考を読むために残す）から入った備考は
  *   フリガナ: カクシ　ハルナ
  *   目的・お悩み: 健康維持・運動不足解消 / Health maintenance, 姿勢改善（猫背・反り腰など） / Posture improvement
  *   医師の運動制限: いいえ（制限なし） / No (No restrictions)

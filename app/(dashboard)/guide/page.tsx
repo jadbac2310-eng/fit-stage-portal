@@ -6,6 +6,8 @@ import { makeT } from "@/lib/i18n";
 import { visibleNavGroups, navLabel, navGroupTitle, navDesc } from "@/components/layout/nav-config";
 import { PageTitle } from "@/components/ui/page-title";
 import { SectionBox } from "@/components/ui/section-box";
+import { TrialEntryGuide, countPendingConsents } from "@/components/trial-entry/trial-entry-guide";
+import { getConsentRecords } from "@/lib/consent-records";
 
 export const dynamic = "force-dynamic";
 
@@ -67,7 +69,7 @@ const MASTER: { ja: string; en: string; desc: string; descEn: string; href: stri
 ];
 
 export default async function GuidePage() {
-  const [me, lang] = await Promise.all([getCurrentMember(), getLang()]);
+  const [me, lang, consents] = await Promise.all([getCurrentMember(), getLang(), getConsentRecords()]);
   const isAdmin = me?.isAdmin ?? false;
   const t = makeT(lang);
   const en = lang === "en";
@@ -79,6 +81,9 @@ export default async function GuidePage() {
         title={t("ポータルの地図", "Portal map")}
         sub={t("どこに何があるか。左のメニュー（スマホは左上の ≡）は5つのまとまりに分けてあります。", "Where everything is. The menu on the left (≡ at the top left on a phone) has 5 groups.")}
       />
+
+      {/* 体験の入れ方（3つ）。体験は入れ忘れると、スケジュールにも歩合にも出ない */}
+      <TrialEntryGuide lang={lang} pendingConsents={countPendingConsents(consents.records)} />
 
       <SectionBox title={t("こんなときは、ここ", "I want to…")}>
         <div className="divide-y divide-[var(--portal-line)]">

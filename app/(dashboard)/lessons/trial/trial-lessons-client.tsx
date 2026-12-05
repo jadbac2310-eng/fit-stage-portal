@@ -37,6 +37,7 @@ import { CustomerPicker } from "@/components/ui/customer-picker";
 
 import { PageTitle } from "@/components/ui/page-title";
 import { CustomerSendPanel } from "@/components/customer-send/customer-send-panel";
+import { TrialEntryGuide } from "@/components/trial-entry/trial-entry-guide";
 import { useLang } from "@/components/i18n/lang-provider";
 import { makeT, courseLabel, dateLocale, DELIVERY_MODE_EN, VENUE_KIND_EN } from "@/lib/i18n";
 // ─── バッジ ───────────────────────────────────────────
@@ -1010,7 +1011,7 @@ function LessonCard({ lesson, customers, members, rentalGyms, stores, fctStores,
 }
 
 // ─── メインコンポーネント ─────────────────────────────
-export function TrialLessonsClient({ lessons, customers, members, rentalGyms = [], stores = [], fctStores = [], avenirStores = [], venueFees = [], isAdmin, currentMemberId, initialSearch = "", openReportId, mailFrom = null, mailSent = {}, confirmInfo = {} }: {
+export function TrialLessonsClient({ lessons, customers, members, rentalGyms = [], stores = [], fctStores = [], avenirStores = [], venueFees = [], isAdmin, currentMemberId, initialSearch = "", openReportId, mailFrom = null, mailSent = {}, confirmInfo = {}, pendingConsents = 0 }: {
   lessons: TrialLesson[]; customers: Customer[]; members: Member[];
   rentalGyms?: RentalGym[]; stores?: Store[]; fctStores?: FctStore[];
   avenirStores?: AvenirStore[];
@@ -1018,6 +1019,8 @@ export function TrialLessonsClient({ lessons, customers, members, rentalGyms = [
   isAdmin: boolean; currentMemberId?: string;
   initialSearch?: string; openReportId?: string;
   mailFrom?: string | null; mailSent?: Record<string, { at: string; by?: string }>; confirmInfo?: Record<string, TrialConfirmInfo>;
+  /** 同意は届いたのに体験がまだ登録されていない件数 */
+  pendingConsents?: number;
 }) {
   const lang = useLang();
   const tt = makeT(lang);
@@ -1044,6 +1047,9 @@ export function TrialLessonsClient({ lessons, customers, members, rentalGyms = [
           </button>
         }
       />
+
+      {/* 体験の入れ方（3つ）と、同意は届いたのに体験がまだの件数（2026-12-05） */}
+      <div className="mb-3"><TrialEntryGuide lang={lang} pendingConsents={pendingConsents} /></div>
 
       {/* 体験の前に送るリンク（日程が決まっている人／まだの人）・入会フォーム */}
       <div className="mb-4"><CustomerSendPanel /></div>

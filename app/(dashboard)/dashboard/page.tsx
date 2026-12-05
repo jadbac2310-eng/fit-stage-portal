@@ -21,6 +21,8 @@ import {
   trainerLessonCountInRange, trialConversionInRange, lastMonthFullRange,
 } from "@/lib/trainer-stats";
 import { PendingLessonsCard } from "./pending-lessons-card";
+import { getConsentRecords } from "@/lib/consent-records";
+import { countPendingConsents } from "@/components/trial-entry/trial-entry-guide";
 import { todayRows, todayTeamLessonCount, todayMilestones, followUps, myCustomerIds, jstDay } from "@/lib/highlights-types";
 import { getPersonalEventsAround } from "@/lib/personal-events";
 import { randomQuote } from "@/lib/daily-quote";
@@ -75,7 +77,7 @@ export default async function DashboardPage({
   // ここで取ったデータから計算するだけなので、読み込みは1件も増えていない。
   const [
     currentMember, lessons, trialLessons, customers,
-    sessionPasses, customerPlans, members, plansMaster, allRates, fctStores, todayEvents,
+    sessionPasses, customerPlans, members, plansMaster, allRates, fctStores, todayEvents, consents,
   ] = await Promise.all([
     getCurrentMember(),
     getLessons(),
@@ -89,6 +91,8 @@ export default async function DashboardPage({
     getFctStores(),
     // 本日の予定に出す個人予定（面談・訪問など）。今日にかかるぶんだけ読む
     getPersonalEventsAround(jstDay(new Date().getTime())),
+    // 同意は届いたのに体験がまだ登録されていない件数（入れ忘れを防ぐ。2026-12-05）
+    getConsentRecords(),
   ]);
   const ctx: CommissionContext = {
     customers, sessionPasses, customerPlans,
@@ -178,6 +182,7 @@ export default async function DashboardPage({
   // 英語に切り替えている人には、日替わりの中身も英語版を出す（lib/daily-cards-en.ts）
   const lang = await getLang();
   const en = lang === "en";
+  const pendingConsentCount = countPendingConsents(consents.records);
   const t = makeT(lang);
   // 格言は開くたびに変える（1日1つだと、だんだん見なくなるため）
   const quote      = en ? randomQuoteEn() : randomQuote();
@@ -246,6 +251,14 @@ export default async function DashboardPage({
 
           {/* 完了にしていないレッスン（完了＝歩合になる） */}
           {pendingRows.length > 0 && <PendingLessonsCard rows={pendingRows} />}
+
+          {/* 同意は届いたのに、体験がまだ登録されていない（入れ忘れを防ぐ。2026-12-05 尚樹「体験いれるの忘れないように」） */}
+          {pendingConsentCount > 0 && (
+            <Link href="/master/consents" className="flex items-start gap-2 border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs font-bold text-amber-800 hover:bg-amber-100 transition">
+              <span aria-hidden>⚠️</span>
+              <span>{t(`同意は届いたのに、体験がまだ登録されていない人が ${pendingConsentCount}件 → 同意の記録で「体験レッスンを登録」`, `${pendingConsentCount} consent(s) with no trial registered yet → "Register trial" in Consent records`)}</span>
+            </Link>
+          )}
 
           {/* 代表だけ：ほかの人が完了にしていないレッスン・体験 */}
           <TeamPendingBox findings={teamPending} />

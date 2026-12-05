@@ -11,6 +11,8 @@ import { trialConfirmUrl } from "@/lib/trial-confirm-token";
 import type { TrialConfirmInfo } from "./confirm-mail-sheet";
 import { isMailConfigured, mailFromAddress } from "@/lib/mailer";
 import { TrialLessonsClient } from "./trial-lessons-client";
+import { getConsentRecords } from "@/lib/consent-records";
+import { countPendingConsents } from "@/components/trial-entry/trial-entry-guide";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +21,7 @@ export default async function TrialLessonsPage({
 }: {
   searchParams: Promise<{ q?: string; report?: string }>;
 }) {
-  const [{ q, report }, lessons, customers, members, rentalGyms, stores, fctStores, avenirStores, venueFees, currentMember, mailSent, confirmations] = await Promise.all([
+  const [{ q, report }, lessons, customers, members, rentalGyms, stores, fctStores, avenirStores, venueFees, currentMember, mailSent, confirmations, consents] = await Promise.all([
     searchParams,
     getTrialLessons(),
     getCustomers(),
@@ -32,6 +34,7 @@ export default async function TrialLessonsPage({
     getCurrentMember(),
     getTrialConfirmMailSent(),
     getTrialConfirmations(),
+    getConsentRecords(),
   ]);
   // 予定の体験ごとに、メールに入れる確認ボタンのリンクと、お客様が押したかどうか
   const confirmInfo: Record<string, TrialConfirmInfo> = {};
@@ -61,6 +64,7 @@ export default async function TrialLessonsPage({
       mailFrom={isMailConfigured("store") ? mailFromAddress("store") : null}
       mailSent={mailSent}
       confirmInfo={confirmInfo}
+      pendingConsents={countPendingConsents(consents.records)}
     />
   );
 }

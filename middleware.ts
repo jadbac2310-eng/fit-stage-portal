@@ -4,7 +4,6 @@ import { NextResponse, type NextRequest } from "next/server";
 const PUBLIC_PATHS = [
   "/login",
   "/api/auth/login",
-  "/api/consultation-webhook",
   "/api/reserve-webhook", // HPの体験予約フォーム（x-webhook-secret で検証）
   "/api/join-webhook",   // HPの入会申し込みフォーム（x-webhook-secret で検証）
   "/api/recruit-webhook", // HPの英語トレーナー応募フォーム（x-webhook-secret で検証・LINE通知のみ）
