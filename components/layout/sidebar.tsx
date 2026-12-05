@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ExternalLink, LogOut, X } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { visibleNavGroups, getActiveHref, navLabel, navGroupTitle } from "./nav-config";
+import { visibleNavGroups, getActiveHref, navLabel, navGroupTitle, navDesc } from "./nav-config";
 import { useLang, useT } from "@/components/i18n/lang-provider";
 import { LangSwitch } from "./lang-switch";
 import { Avatar } from "@/components/ui/avatar";
@@ -87,11 +87,11 @@ export function Sidebar({
                 return (
                   <li key={node.href}>
                     {node.external ? (
-                      <a href={node.href} target="_blank" rel="noopener noreferrer" className={className}>
+                      <a href={node.href} target="_blank" rel="noopener noreferrer" className={className} title={navDesc(node, lang) || undefined}>
                         {inner}
                       </a>
                     ) : (
-                      <Link href={node.href} className={className}>
+                      <Link href={node.href} className={className} title={navDesc(node, lang) || undefined}>
                         {inner}
                       </Link>
                     )}

@@ -1,0 +1,160 @@
+import Link from "next/link";
+import { ChevronRight, Send } from "lucide-react";
+import { getCurrentMember } from "@/lib/members";
+import { getLang } from "@/lib/i18n-server";
+import { makeT } from "@/lib/i18n";
+import { visibleNavGroups, navLabel, navGroupTitle, navDesc } from "@/components/layout/nav-config";
+import { PageTitle } from "@/components/ui/page-title";
+import { SectionBox } from "@/components/ui/section-box";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * 「ポータルの地図」。どこに何があるかを1枚で見せる（2026-12-05 尚樹「皆にわかるようにしてよ。どこに何があるかとかカテゴリーとか」）。
+ *
+ * ① こんなときは、ここ … やりたいこと → 行き先（メニューのどこにあるか）
+ * ② メニューの全体 … 左のメニューのまとまりごとに、各画面のひとこと説明（nav-config.ts の desc をそのまま使う）
+ * ③ マスタ管理の中 … 設定の画面の一覧
+ * 画面を足したり名前を変えたら、nav-config.ts の desc と、下の TASKS・MASTER を直す。
+ * 管理者だけの画面は、管理者にしか出さない。
+ */
+
+type Task = { ja: string; en: string; where: string; whereEn: string; href: string; adminOnly?: boolean; staffOnly?: boolean; send?: boolean };
+
+const TASKS: { group: string; groupEn: string; items: Task[] }[] = [
+  { group: "毎日のこと", groupEn: "Every day", items: [
+    { ja: "今日・今週の予定を見る", en: "See today's or this week's sessions", where: "スケジュール", whereEn: "Schedule", href: "/schedule" },
+    { ja: "レッスンを追加する・完了にする（完了にすると歩合になる）", en: "Add a session or mark it done (done = commission)", where: "レッスン ＞ 通常レッスン（ダッシュボードの「完了にしていないレッスン」からも）", whereEn: "Lessons > Regular (also from \"unfinished sessions\" on the dashboard)", href: "/lessons/regular" },
+    { ja: "やることを確かめる", en: "Check your to-do list", where: "やること", whereEn: "To-do", href: "/tasks" },
+  ] },
+  { group: "体験・入会", groupEn: "Trials and joining", items: [
+    { ja: "体験の前に、お客様にリンクを送る（日程が決まっている人／まだの人）", en: "Send a link to a customer before the trial (date decided / not decided)", where: "レッスン ＞ 体験レッスンの上「お客様に送る」", whereEn: "Lessons > Trial lessons, \"Send to customer\" at the top", href: "/lessons/trial", send: true },
+    { ja: "体験レッスンを入れる", en: "Add a trial session", where: "レッスン ＞ 体験レッスン", whereEn: "Lessons > Trial lessons", href: "/lessons/trial" },
+    { ja: "届いた同意を見る・同意から体験を登録する", en: "See consents received / register a trial from one", where: "同意の記録", whereEn: "Consent records", href: "/master/consents" },
+    { ja: "入会フォームをお客様に渡す（QR・リンク）", en: "Give a customer the membership form (QR / link)", where: "入会申し込みの上「お客様に送る」", whereEn: "Applications, \"Send to customer\" at the top", href: "/master/applications", send: true },
+    { ja: "届いた入会申し込みを見る", en: "See membership forms received", where: "入会申し込み", whereEn: "Applications", href: "/master/applications" },
+  ] },
+  { group: "お客様・回数券", groupEn: "Customers and passes", items: [
+    { ja: "お客様の連絡先・メモを見る、直す", en: "See or edit a customer's contact and notes", where: "顧客", whereEn: "Customers", href: "/master/customers" },
+    { ja: "回数券の残りを見る・回数券を追加する", en: "See sessions left / add a session pass", where: "回数券", whereEn: "Session passes", href: "/plans" },
+  ] },
+  { group: "お金・決まり", groupEn: "Money and rules", items: [
+    { ja: "自分の歩合を見る", en: "See your commission", where: "歩合", whereEn: "Commission", href: "/commissions" },
+    { ja: "料金・キャンセルの決まり、会社の考え方を確かめる", en: "Check prices, cancellation rules and company vision", where: "ビジョン・ルール", whereEn: "Vision & rules", href: "/wiki" },
+    { ja: "お客様の月の請求書を出す", en: "Issue a monthly invoice", where: "請求書", whereEn: "Invoices", href: "/invoices", adminOnly: true },
+    { ja: "入金が済んだか確かめる", en: "Check payments", where: "入金", whereEn: "Payments", href: "/admin/payments", adminOnly: true },
+    { ja: "トレーナーの月の明細を出す", en: "Issue trainer statements", where: "歩合 ＞ コミッション明細", whereEn: "Commission > Statements", href: "/commissions/statement", adminOnly: true },
+    { ja: "全体の売上・利益を見る", en: "See total sales and profit", where: "経営の数字", whereEn: "Business numbers", href: "/admin/dashboard", adminOnly: true },
+  ] },
+  { group: "設定", groupEn: "Settings", items: [
+    { ja: "店舗・回数券の種類・担当者・レンタルジムの設定を見る（足す・直すのは管理者）", en: "See settings: stores, pass types, staff, rental gyms (admins edit them)", where: "マスタ管理", whereEn: "Master data", href: "/master", staffOnly: true },
+    { ja: "店舗・回数券の種類・担当者・レンタルジムを足す、直す", en: "Add or edit stores, pass types, staff, rental gyms", where: "マスタ管理", whereEn: "Master data", href: "/master", adminOnly: true },
+  ] },
+];
+
+const MASTER: { ja: string; en: string; desc: string; descEn: string; href: string }[] = [
+  { ja: "担当者マスタ", en: "Staff", desc: "スタッフ・担当者", descEn: "Staff members", href: "/master/members" },
+  { ja: "店舗マスタ", en: "Stores", desc: "店舗の名前・住所", descEn: "Store names and addresses", href: "/master/stores" },
+  { ja: "プランマスタ", en: "Plans", desc: "各コースの標準金額", descEn: "Standard price of each course", href: "/master/plans" },
+  { ja: "レンタルジムマスタ", en: "Rental gyms", desc: "レンタルジムの名前・住所・料金", descEn: "Rental gym names, addresses, fees", href: "/master/rental-gyms" },
+  { ja: "FCT店舗マスタ", en: "FCT stores", desc: "FCT店舗の名前・住所・利用料", descEn: "FCT store names, addresses, fees", href: "/master/fct-stores" },
+  { ja: "アヴニール店舗マスタ", en: "Avenir stores", desc: "アヴニール店舗の名前・住所・利用料", descEn: "Avenir store names, addresses, fees", href: "/master/avenir-stores" },
+  { ja: "顧客ごとの会場料金", en: "Venue fees per customer", desc: "同じ会場でもお客様によって料金が違うとき", descEn: "When the same venue costs differently per customer", href: "/master/venue-fees" },
+  { ja: "毎月の請求項目", en: "Monthly items", desc: "レッスン料とは別に毎月つける項目", descEn: "Items billed monthly besides sessions", href: "/master/monthly-items" },
+  { ja: "経費マスタ", en: "Expenses", desc: "家賃・広告費など", descEn: "Rent, ads and other costs", href: "/master/expenses" },
+  { ja: "素材マスタ", en: "Materials", desc: "ロゴ・画像素材", descEn: "Logos and images", href: "/master/materials" },
+  { ja: "キーワードマスタ", en: "Keywords", desc: "HPの検索キーワード", descEn: "Website search keywords", href: "/master/keywords" },
+];
+
+export default async function GuidePage() {
+  const [me, lang] = await Promise.all([getCurrentMember(), getLang()]);
+  const isAdmin = me?.isAdmin ?? false;
+  const t = makeT(lang);
+  const en = lang === "en";
+  const groups = visibleNavGroups(isAdmin).map((g) => ({ ...g, items: g.items.filter((n) => n.href !== "/guide") }));
+
+  return (
+    <div className="p-4 md:p-6 max-w-3xl mx-auto pb-10 space-y-4">
+      <PageTitle
+        title={t("ポータルの地図", "Portal map")}
+        sub={t("どこに何があるか。左のメニュー（スマホは左上の ≡）は5つのまとまりに分けてあります。", "Where everything is. The menu on the left (≡ at the top left on a phone) has 5 groups.")}
+      />
+
+      <SectionBox title={t("こんなときは、ここ", "I want to…")}>
+        <div className="divide-y divide-[var(--portal-line)]">
+          {TASKS.map((g) => {
+            const items = g.items.filter((i) => (!i.adminOnly || isAdmin) && (!i.staffOnly || !isAdmin));
+            if (items.length === 0) return null;
+            return (
+              <div key={g.group} className="px-3 py-2.5">
+                <p className="text-[11px] font-bold text-gray-500 mb-1.5">{en ? g.groupEn : g.group}</p>
+                <ul className="space-y-1.5">
+                  {items.map((i) => (
+                    <li key={i.ja + i.href}>
+                      <Link href={i.href} className="flex items-center gap-2 bg-blue-50 border border-[var(--portal-line)] px-2.5 py-2 hover:bg-blue-100 transition">
+                        <span className="flex-1 min-w-0">
+                          <span className="block text-xs font-bold text-gray-900">{en ? i.en : i.ja}</span>
+                          <span className="block text-[11px] text-blue-700 mt-0.5">
+                            {i.send && <Send size={11} className="inline mr-1 -mt-0.5" />}→ {en ? i.whereEn : i.where}
+                          </span>
+                        </span>
+                        <ChevronRight size={15} className="text-blue-700 flex-shrink-0" />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
+        </div>
+      </SectionBox>
+
+      <SectionBox title={t("メニューの全体（まとまりごと）", "The whole menu, by group")}>
+        <div className="divide-y divide-[var(--portal-line)]">
+          {groups.map((g) => (
+            <div key={g.title} className="px-3 py-2.5">
+              <p className="text-xs font-bold text-gray-900 mb-1.5 flex items-center gap-1.5">
+                <span aria-hidden className="w-1.5 h-1.5 bg-[var(--portal-gold)]" />{navGroupTitle(g, lang)}
+              </p>
+              <ul className="grid gap-1.5 sm:grid-cols-2">
+                {g.items.map((n) => {
+                  const Icon = n.icon;
+                  const inner = (
+                    <>
+                      {Icon && <Icon size={16} className="text-[var(--portal-navy)] flex-shrink-0 mt-0.5" />}
+                      <span className="min-w-0">
+                        <span className="block text-xs font-bold text-gray-900">{navLabel(n, lang)}</span>
+                        <span className="block text-[11px] text-gray-500 mt-0.5">{navDesc(n, lang)}</span>
+                      </span>
+                    </>
+                  );
+                  const cls = "flex items-start gap-2 border border-[var(--portal-line)] bg-white px-2.5 py-2 hover:bg-gray-50 transition h-full";
+                  return (
+                    <li key={n.href}>
+                      {n.external
+                        ? <a href={n.href} target="_blank" rel="noopener noreferrer" className={cls}>{inner}</a>
+                        : <Link href={n.href} className={cls}>{inner}</Link>}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </SectionBox>
+
+      <SectionBox title={t("マスタ管理の中（設定）", "Inside Master data (settings)")} action={{ label: t("マスタ管理へ", "Open"), href: "/master" }}>
+        <ul className="grid gap-1.5 sm:grid-cols-2 p-3">
+          {MASTER.map((m) => (
+            <li key={m.href}>
+              <Link href={m.href} className="block border border-[var(--portal-line)] bg-white px-2.5 py-2 hover:bg-gray-50 transition h-full">
+                <span className="block text-xs font-bold text-gray-900">{en ? m.en : m.ja}</span>
+                <span className="block text-[11px] text-gray-500 mt-0.5">{en ? m.descEn : m.desc}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </SectionBox>
+    </div>
+  );
+}

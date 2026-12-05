@@ -22,6 +22,7 @@ import {
   Wallet,
   LineChart,
   Mail,
+  Map,
   type LucideIcon,
 } from "lucide-react";
 
@@ -34,6 +35,9 @@ export type NavNode = {
   adminOnly?: boolean;
   /** 外部サイト（別タブで開く。目次の選択中・パンくずには使わない） */
   external?:  boolean;
+  /** 何がある画面か（ひとこと）。目次のマウスを乗せたときと「ポータルの地図」（/guide）に出す */
+  desc?:      string;
+  descEn?:    string;
 };
 
 export type NavGroup = { title: string; /** 英語の見出し */ en?: string; items: NavNode[] };
@@ -41,6 +45,9 @@ export type NavGroup = { title: string; /** 英語の見出し */ en?: string; i
 /** 目次・パンくずの名前（英語に切り替えているときは英語） */
 export function navLabel(node: { label: string; en?: string }, lang: "ja" | "en"): string {
   return lang === "en" && node.en ? node.en : node.label;
+}
+export function navDesc(node: { desc?: string; descEn?: string }, lang: "ja" | "en"): string {
+  return (lang === "en" && node.descEn ? node.descEn : node.desc) ?? "";
 }
 export function navGroupTitle(group: NavGroup, lang: "ja" | "en"): string {
   return lang === "en" && group.en ? group.en : group.title;
@@ -53,38 +60,39 @@ export function navGroupTitle(group: NavGroup, lang: "ja" | "en"): string {
  */
 export const NAV_GROUPS: NavGroup[] = [
   { title: "毎日つかう", en: "Daily", items: [
-    { label: "ダッシュボード", en: "Dashboard", href: "/dashboard",  icon: LayoutDashboard },
-    { label: "スケジュール", en: "Schedule",   href: "/schedule",    icon: CalendarDays },
-    { label: "レッスン", en: "Lessons",       href: "/lessons",     icon: Dumbbell },
-    { label: "回数券", en: "Session passes",         href: "/plans",       icon: Ticket },
-    { label: "やること", en: "To-do",       href: "/tasks",       icon: ListChecks },
+    { label: "ダッシュボード", en: "Dashboard", href: "/dashboard",  icon: LayoutDashboard, desc: "最初の画面。今日の予定・完了にしていないレッスン・今月の自分", descEn: "Start screen: today's sessions, unfinished sessions, your month" },
+    { label: "ポータルの地図", en: "Portal map", href: "/guide", icon: Map, desc: "どこに何があるか。迷ったらここ", descEn: "Where everything is. Start here if you're lost" },
+    { label: "スケジュール", en: "Schedule",   href: "/schedule",    icon: CalendarDays, desc: "誰がいつレッスンするかのカレンダー", descEn: "Calendar of who trains when" },
+    { label: "レッスン", en: "Lessons",       href: "/lessons",     icon: Dumbbell, desc: "通常レッスン・体験レッスンの追加と記録", descEn: "Add and record regular and trial sessions" },
+    { label: "回数券", en: "Session passes",         href: "/plans",       icon: Ticket, desc: "回数券の販売と、残りの回数", descEn: "Session passes sold and sessions left" },
+    { label: "やること", en: "To-do",       href: "/tasks",       icon: ListChecks, desc: "自分と全体のやることリスト", descEn: "Your to-do list and the team's" },
   ] },
   { title: "お客さま・営業", en: "Customers & sales", items: [
-    { label: "顧客", en: "Customers",           href: "/master/customers",    icon: Users },
-    { label: "入会申し込み", en: "Applications",   href: "/master/applications", icon: FileSignature },
-    { label: "同意の記録", en: "Consent records", href: "/master/consents",     icon: ClipboardCheck },
-    { label: "ホテル営業", en: "Hotel sales",     href: "/sales",               icon: Building2 },
+    { label: "顧客", en: "Customers",           href: "/master/customers",    icon: Users, desc: "お客様の名前・連絡先・メモ", descEn: "Customer names, contacts and notes" },
+    { label: "入会申し込み", en: "Applications",   href: "/master/applications", icon: FileSignature, desc: "HPの入会フォームから届いた申込書。入会フォームのQR・リンクもここ", descEn: "Membership forms sent from the website. QR codes and links for the forms are here too" },
+    { label: "同意の記録", en: "Consent records", href: "/master/consents",     icon: ClipboardCheck, desc: "届いた確認事項への同意。ここから体験レッスンを登録できる", descEn: "Consents received. You can register a trial from here" },
+    { label: "ホテル営業", en: "Hotel sales",     href: "/sales",               icon: Building2, desc: "大阪・京都のホテルへの営業先の記録", descEn: "Hotel sales targets in Osaka and Kyoto" },
   ] },
   { title: "お金", en: "Money", items: [
-    { label: "歩合", en: "Commission",           href: "/commissions",     icon: PiggyBank },
-    { label: "請求書", en: "Invoices",         href: "/invoices",        icon: Receipt,   adminOnly: true },
-    { label: "入金", en: "Payments",           href: "/admin/payments",  icon: Wallet,    adminOnly: true },
-    { label: "単発の仕事", en: "One-off jobs",     href: "/side-jobs",       icon: Hammer,    adminOnly: true },
-    { label: "経営の数字", en: "Business numbers",     href: "/admin/dashboard", icon: LineChart, adminOnly: true },
+    { label: "歩合", en: "Commission",           href: "/commissions",     icon: PiggyBank, desc: "トレーナーごとの歩合（報酬）と明細", descEn: "Trainer commission and statements" },
+    { label: "請求書", en: "Invoices",         href: "/invoices",        icon: Receipt,   adminOnly: true, desc: "お客様ごとの月の請求書を出す" },
+    { label: "入金", en: "Payments",           href: "/admin/payments",  icon: Wallet,    adminOnly: true, desc: "売上の入金が済んだかを確かめる" },
+    { label: "単発の仕事", en: "One-off jobs",     href: "/side-jobs",       icon: Hammer,    adminOnly: true, desc: "マシン設置など、レッスン以外の仕事" },
+    { label: "経営の数字", en: "Business numbers",     href: "/admin/dashboard", icon: LineChart, adminOnly: true, desc: "全体の売上・支払い・利益" },
   ] },
   { title: "会社", en: "Company", items: [
-    { label: "ビジョン・ルール", en: "Vision & rules", href: "/wiki",      icon: BookOpen },
-    { label: "今日の一手", en: "Today's move",     href: "/fortune",     icon: MoonStar },
-    { label: "アシスタント", en: "Assistant",   href: "/assistant",   icon: Sparkles },
-    { label: "AI部署", en: "AI office",         href: "/ai-office",   icon: Bot,         adminOnly: true },
-    { label: "AIメール担当", en: "AI mail",     href: "/ai-mail",     icon: Mail,        adminOnly: true },
+    { label: "ビジョン・ルール", en: "Vision & rules", href: "/wiki",      icon: BookOpen, desc: "会社の考え方・ハンドブック・料金やキャンセルの決まり", descEn: "Company vision, handbook, prices and cancellation rules" },
+    { label: "今日の一手", en: "Today's move",     href: "/fortune",     icon: MoonStar, desc: "今日の運気と、今日やることを1つ", descEn: "Today's luck and one thing to do today" },
+    { label: "アシスタント", en: "Assistant",   href: "/assistant",   icon: Sparkles, desc: "ポータルのデータについて AI に聞ける", descEn: "Ask AI about the portal's data" },
+    { label: "AI部署", en: "AI office",         href: "/ai-office",   icon: Bot,         adminOnly: true, desc: "AI の担当と、今日の報告" },
+    { label: "AIメール担当", en: "AI mail",     href: "/ai-mail",     icon: Mail,        adminOnly: true, desc: "届いたメール・お問い合わせの AI の仕分け" },
   ] },
   { title: "設定", en: "Settings", items: [
-    { label: "マスタ管理", en: "Master data",     href: "/master",      icon: Database },
-    { label: "SEO", en: "SEO",            href: "/seo",         icon: Search,      adminOnly: true },
-    { label: "管理者機能", en: "Admin",     href: "/admin",       icon: ShieldCheck, adminOnly: true },
+    { label: "マスタ管理", en: "Master data",     href: "/master",      icon: Database, desc: "店舗・回数券の種類・担当者・レンタルジムなどの設定", descEn: "Settings: stores, pass types, staff, rental gyms" },
+    { label: "SEO", en: "SEO",            href: "/seo",         icon: Search,      adminOnly: true, desc: "HPのページごとの検索順位とクリック" },
+    { label: "管理者機能", en: "Admin",     href: "/admin",       icon: ShieldCheck, adminOnly: true, desc: "管理者向け（操作の記録など）" },
     // 代表個人の米国株ポータル（別リポジトリ invest-portal / Vercel）。事業データとは分離、管理者のみ表示
-    { label: "米国株ポータル", en: "US stocks", href: "https://invest-portal-ten.vercel.app", icon: TrendingUp, adminOnly: true, external: true },
+    { label: "米国株ポータル", en: "US stocks", href: "https://invest-portal-ten.vercel.app", icon: TrendingUp, adminOnly: true, external: true, desc: "代表個人用の別サイト" },
   ] },
 ];
 

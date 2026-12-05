@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { visibleNavGroups, navLabel, navGroupTitle } from "@/components/layout/nav-config";
+import { visibleNavGroups, navLabel, navGroupTitle, navDesc } from "@/components/layout/nav-config";
 import { makeT, type Lang } from "@/lib/i18n";
 import { SectionBox } from "@/components/ui/section-box";
 import { cn } from "@/lib/cn";
@@ -16,7 +16,7 @@ export function MenuTiles({ isAdmin, lang = "ja" }: { isAdmin: boolean; lang?: L
     .map((g) => ({ ...g, items: g.items.filter((n) => n.href !== "/dashboard") }))
     .filter((g) => g.items.length > 0);
   return (
-    <SectionBox title={t("メニュー", "Menu")}>
+    <SectionBox title={t("メニュー", "Menu")} action={{ label: t("どこに何があるか", "Where is what"), href: "/guide" }}>
       <div className="p-2.5 space-y-2.5">
         {groups.map((g) => (
           <div key={g.title}>
@@ -34,8 +34,8 @@ export function MenuTiles({ isAdmin, lang = "ja" }: { isAdmin: boolean; lang?: L
                 );
                 const inner = (<>{Icon && <Icon size={22} strokeWidth={1.7} />}<span>{navLabel(n, lang)}</span></>);
                 return n.external
-                  ? <a key={n.href} href={n.href} target="_blank" rel="noopener noreferrer" className={cls}>{inner}</a>
-                  : <Link key={n.href} href={n.href} className={cls}>{inner}</Link>;
+                  ? <a key={n.href} href={n.href} target="_blank" rel="noopener noreferrer" className={cls} title={navDesc(n, lang) || undefined}>{inner}</a>
+                  : <Link key={n.href} href={n.href} className={cls} title={navDesc(n, lang) || undefined}>{inner}</Link>;
               })}
             </div>
           </div>
