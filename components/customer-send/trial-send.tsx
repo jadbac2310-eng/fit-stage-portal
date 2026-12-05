@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { getMySendCode } from "./actions";
 import { Copy, Check, ExternalLink, MessageCircle } from "lucide-react";
 import { cn } from "@/lib/cn";
 
@@ -87,7 +88,16 @@ export function TrialSendBody({ kind }: { kind: Case }) {
   const [lang, setLang] = useState<Lang>("ja");
   const [place, setPlace] = useState<Place>("onsite");
 
-  const url = kind === "agree" ? CONSENT[lang] : RESERVE[place];
+  // 同意のリンクには、送った人の印（&s=…）を付ける。届いたら、その人と管理者にだけ LINE が行く（2026-12-05）
+  const [code, setCode] = useState<string | null>(null);
+  useEffect(() => {
+    if (kind !== "agree") return;
+    let alive = true;
+    getMySendCode().then((c) => { if (alive) setCode(c); }).catch(() => {});
+    return () => { alive = false; };
+  }, [kind]);
+
+  const url = kind === "agree" ? (code ? `${CONSENT[lang]}&s=${code}` : CONSENT[lang]) : RESERVE[place];
   const text = kind === "agree" ? consentMessage(lang, url) : reserveMessage(url);
   const useWhatsApp = kind === "agree" && lang === "en";
 

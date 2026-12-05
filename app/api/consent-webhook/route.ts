@@ -12,7 +12,7 @@ import { loginLink } from "@/lib/line-login";
  * LINE・WhatsApp で日程も健康状態も聞き終わっているお客様に、フォームをもう一度書いてもらうのは重複が多い。
  * そういう方には確認事項のリンクだけを送り、お名前と電話番号を書いて「同意する」を押してもらう。
  *
- * ここでやるのは ①同意の記録（consent_records）に1件残す ②LINEに知らせる（2026-12-05 から管理者だけでなくスタッフ全員）の2つだけ。
+ * ここでやるのは ①同意の記録（consent_records）に1件残す ②LINEに知らせる（管理者と、リンクを送った担当。2026-12-05）の2つだけ。
  * **顧客・体験は作らない**（体験予約・初回フォームの受け口 reserve-webhook とは別物）。
  * 顧客と体験は、「同意の記録」の画面の「体験レッスンを登録」から作る（通知にその画面へのリンクを付ける）。
  *
@@ -29,6 +29,8 @@ type Body = {
   consent_version?: string;
   consent_lang?: string;
   consent_form?: string;
+  /** リンクを送ったスタッフの印（担当者 id の先頭8文字） */
+  staff_code?: string;
 };
 
 function clip(value: string | undefined, max: number): string {
@@ -62,6 +64,8 @@ export async function POST(req: NextRequest) {
   const version = clip(body.consent_version, 40);
   const form = clip(body.consent_form, 60) || "確認事項のページ（同意ボタン）";
   const lang = clip(body.consent_lang, 10);
+  // リンクを送ったスタッフの印（担当者 id の先頭8文字。ポータルの「お客様に送る」が付ける）
+  const staffCode = clip(body.staff_code, 16).toLowerCase().replace(/[^a-z0-9]/g, "");
 
   // 一覧の「お名前」には、受ける方の名前を出す。代わりに書いた方がいれば、かっこで添える（表の列は増やさない）。
   // 空白の有無だけが違う同じ名前（自動入力などで本人の名前が両方に入ったとき）は、代わりの記入とは見ない。
@@ -89,9 +93,13 @@ export async function POST(req: NextRequest) {
 
   try {
     const members = await getMembers();
-    // 2026-12-05 から、管理者だけでなくスタッフ全員に送る（尚樹「体験レッスンが入れられるようになったら皆に通知行くように」）。
-    // スタッフへの文には電話番号を入れない（ポータルの「同意の記録」で見られる）。止めたいときは LINE_NOTIFY_CONSENT=off。
-    const targets = members.filter((m) => canNotifyByLine(m));
+    // 宛先は「管理者」と「このリンクを送った担当」だけ（2026-12-05 尚樹「同意は担当だけでいいな」。同じ日の昼は全員に送っていた）。
+    // 担当は、リンクに付いた印（担当者 id の先頭8文字）で探す。印の無い古いリンク・HPから直接は、管理者だけ。
+    // 担当への文には電話番号を入れない（ポータルの「同意の記録」で見られる）。止めたいときは LINE_NOTIFY_CONSENT=off。
+    const sender = staffCode.length >= 6
+      ? members.find((m) => m.id.replace(/[^a-z0-9]/gi, "").toLowerCase().startsWith(staffCode))
+      : undefined;
+    const targets = members.filter((m) => canNotifyByLine(m) && (m.isAdmin || m.id === sender?.id));
     if (targets.length === 0) {
       return NextResponse.json({ success: true, notified: 0 });
     }
@@ -113,7 +121,7 @@ export async function POST(req: NextRequest) {
       byProxy ? `ご記入者: ${signer}` : null,
       lang === "en" ? "ページ: 英語" : null,
       "",
-      "担当の人は、ポータルの「同意の記録」の「体験レッスンを登録」で、日時と担当を入れてください。",
+      "あなたが送ったリンクからの同意です。ポータルの「同意の記録」の「体験レッスンを登録」で、日時と担当を入れてください。",
     ].filter((l) => l !== null).join("\n");
     const results = await Promise.all(targets.map((m) =>
       pushLineMessage(m.lineUserId!, `${m.isAdmin ? text : staffText}\n\n▶ 同意の記録を見る\n${loginLink(m, "/master/consents")}`)));
