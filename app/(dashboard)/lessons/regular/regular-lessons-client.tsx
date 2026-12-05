@@ -569,7 +569,7 @@ export function LessonForm({
     if (isCreate && pendingCount > 0) {
       if (!confirm(tt(
         `${pendingCount === plannedCount ? "回数券がありません。" : "回数券が足りません。"}\n${pendingCount === plannedCount ? `${plannedCount > 1 ? `${plannedCount}件とも` : "このレッスンは"}` : `${plannedCount}件のうち${pendingCount}件は`}「仮押さえ」として登録します（回数券はまだ使われません）。\n${isAdmin ? "回数券を追加すると、日付の早い順に自動で使われます。" : "管理者に回数券の追加を頼んでください。"}\nこのまま登録しますか？`,
-        `There is no session pass.\n${pendingCount === plannedCount ? "This will be" : `${pendingCount} of ${plannedCount} will be`} saved as a hold (no session is used yet).\n${isAdmin ? "When a pass is added, it is used from the earliest date." : "Ask an admin to add a pass."}\nSave anyway?`,
+        `${pendingCount === plannedCount ? "There is no session pass." : "Not enough session passes."}\n${pendingCount === plannedCount ? "This will be" : `${pendingCount} of ${plannedCount} will be`} saved as a hold (no session is used yet).\n${isAdmin ? "When a pass is added, it is used from the earliest date." : "Ask an admin to add a pass."}\nSave anyway?`,
       ))) return;
     }
     // 担当が空のまま作ると、本人のダッシュボードの「完了待ち」に出ず、スケジュールで完了も押せない
@@ -842,7 +842,7 @@ export function LessonForm({
         {fctCustomer && (fctStoreId ? (
           <p className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 mb-2 leading-relaxed">
             {tt("FCTのお客さま。この会場の歩合は ", "FCT client. The rate at this venue is ")}<span className="font-semibold">{fctRate}%</span>{tt(" です（会場代は0円）。", " (no venue fee).")}
-            {isAdmin && fctPay > 0 && <> FCTから入るのは <span className="font-semibold">¥{fctPay.toLocaleString("ja-JP")}</span> / 回。</>}
+            {isAdmin && fctPay > 0 && <>{tt(" FCTから入るのは ", " FCT pays ")}<span className="font-semibold">¥{fctPay.toLocaleString("ja-JP")}</span>{tt(" / 回。", " per session.")}</>}
           </p>
         ) : (
           <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 mb-2 leading-relaxed">
@@ -920,22 +920,22 @@ export function LessonForm({
         <input type="hidden" name="avenirStoreId" value={avenirStoreId} />
         {storeId && (
           <VenueFeeField label={tt("店舗の利用料（税込）", "Studio fee (incl. tax)")} name="storeFee" value={storeFee}
-            onChange={setStoreFee} isAdmin={isAdmin} note={"マスタの料金が初期値です。利益の計算でこの額を差し引きます（歩合は差し引きません）。"} />
+            onChange={setStoreFee} isAdmin={isAdmin} note={tt("マスタの料金が初期値です。利益の計算でこの額を差し引きます（歩合は差し引きません）。", "Defaults to the master price. Deducted when calculating profit (not from the commission).")} />
         )}
         {rentalGymId && (
           <VenueFeeField label={tt("レンタルジム代（税込）", "Rental gym fee (incl. tax)")} name="rentalGymFee" value={rentalGymFee}
-            onChange={setRentalGymFee} isAdmin={isAdmin} note={"マスタの料金が初期値です。利益の計算でこの額を差し引きます（歩合は差し引きません）。"} />
+            onChange={setRentalGymFee} isAdmin={isAdmin} note={tt("マスタの料金が初期値です。利益の計算でこの額を差し引きます（歩合は差し引きません）。", "Defaults to the master price. Deducted when calculating profit (not from the commission).")} />
         )}
         {fctStoreId && (
           <VenueFeeField label={tt("FCT店舗の利用料（税込）", "FCT venue fee (incl. tax)")} name="fctStoreFee" value={fctStoreFee}
             onChange={setFctStoreFee} isAdmin={isAdmin}
             note={fctCustomer
-              ? "FCTのお客さまなので0円です（場所はFCTが用意してくれるため）。"
-              : "マスタの料金が初期値です。利益の計算でこの額を差し引きます（歩合は差し引きません）。"} />
+              ? tt("FCTのお客さまなので0円です（場所はFCTが用意してくれるため）。", "¥0 for FCT clients (FCT provides the venue).")
+              : tt("マスタの料金が初期値です。利益の計算でこの額を差し引きます（歩合は差し引きません）。", "Defaults to the master price. Deducted when calculating profit (not from the commission).")} />
         )}
         {avenirStoreId && (
           <VenueFeeField label={tt("アヴニール店舗の利用料（税込）", "Avenir venue fee (incl. tax)")} name="avenirStoreFee" value={avenirStoreFee}
-            onChange={setAvenirStoreFee} isAdmin={isAdmin} note={"マスタの料金が初期値です。利益の計算でこの額を差し引きます（歩合は差し引きません）。"} />
+            onChange={setAvenirStoreFee} isAdmin={isAdmin} note={tt("マスタの料金が初期値です。利益の計算でこの額を差し引きます（歩合は差し引きません）。", "Defaults to the master price. Deducted when calculating profit (not from the commission).")} />
         )}
       </div>
 
@@ -1087,23 +1087,26 @@ export function LessonForm({
         if (!isAdmin) return <input type="hidden" name="amount" defaultValue={defaultValues?.amount ?? ""} />;
         return (
           <div>
-            <label className={labelClass}>金額（単価）</label>
+            <label className={labelClass}>{tt("金額（単価）", "Price (per session)")}</label>
             <input
               name="amount"
               type="number"
               min="0"
               inputMode="numeric"
               defaultValue={defaultValues?.amount ?? ""}
-              placeholder={customerPrice != null ? `空欄なら ¥${customerPrice.toLocaleString("ja-JP")}` : "例: 8000"}
+              placeholder={customerPrice != null ? tt(`空欄なら ¥${customerPrice.toLocaleString("ja-JP")}`, `Blank = ¥${customerPrice.toLocaleString("ja-JP")}`) : tt("例: 8000", "e.g. 8000")}
               className={inputClass}
             />
             <p className="text-xs text-gray-400 mt-1">
               {fctCustomer && customerPrice != null
-                ? `空欄のままならFCTから入る額（¥${fctPay.toLocaleString("ja-JP")}）を使います。`
-                  + `お客さまの単価¥${customerPrice.toLocaleString("ja-JP")}の税抜に歩合${fctRate}%をかけた額です。`
+                ? tt(`空欄のままならFCTから入る額（¥${fctPay.toLocaleString("ja-JP")}）を使います。`
+                  + `お客さまの単価¥${customerPrice.toLocaleString("ja-JP")}の税抜に歩合${fctRate}%をかけた額です。`,
+                  `If blank, the FCT payout (¥${fctPay.toLocaleString("ja-JP")}) is used: `
+                  + `${fctRate}% of the client's price ¥${customerPrice.toLocaleString("ja-JP")} before tax.`)
                 : customerPrice != null
-                  ? `空欄のままなら顧客の都度単価（¥${customerPrice.toLocaleString("ja-JP")}）を使います。この回だけ違う金額のときに入力してください。`
-                  : "この回の金額。空欄なら顧客の都度単価を使用します。"}
+                  ? tt(`空欄のままなら顧客の都度単価（¥${customerPrice.toLocaleString("ja-JP")}）を使います。この回だけ違う金額のときに入力してください。`,
+                      `If blank, the client's per-session price (¥${customerPrice.toLocaleString("ja-JP")}) is used. Enter a price only if this session is different.`)
+                  : tt("この回の金額。空欄なら顧客の都度単価を使用します。", "Price for this session. If blank, the client's per-session price is used.")}
             </p>
           </div>
         );

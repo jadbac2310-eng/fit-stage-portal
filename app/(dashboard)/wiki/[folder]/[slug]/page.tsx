@@ -11,6 +11,8 @@ import { wikiAgent, wikiFolder, wikiPage } from "@/lib/paths";
 import { cn } from "@/lib/cn";
 import { CHAPTERS, chapterOf } from "../../handbook";
 import { serif } from "../../fonts";
+import { getLang } from "@/lib/i18n-server";
+import { makeT, dateLocale } from "@/lib/i18n";
 
 const SERIF = { fontFamily: "var(--font-handbook-serif), 'Noto Serif JP', serif" };
 
@@ -27,12 +29,14 @@ export default async function WikiDetailPage({
 }) {
   const { folder, slug } = await params;
   const decodedFolder = decodeURIComponent(folder);
-  const [page, siblings, isAdmin] = await Promise.all([
+  const [page, siblings, isAdmin, lang] = await Promise.all([
     getWikiPage(slug),
     getWikiPagesByFolder(decodedFolder),
     getCurrentIsAdmin(),
+    getLang(),
   ]);
   if (!page) notFound();
+  const t = makeT(lang);
 
   const ch = chapterOf(decodedFolder);
   const idx = CHAPTERS.findIndex((c) => c.folder === decodedFolder);
@@ -66,10 +70,11 @@ export default async function WikiDetailPage({
           )}
           <span className="flex items-center gap-1 text-xs text-gray-400">
             <Clock size={11} />
-            {new Date(page.updatedAt).toLocaleDateString("ja-JP", {
-              year: "numeric", month: "long", day: "numeric",
+            {lang === "en" && "Updated "}
+            {new Date(page.updatedAt).toLocaleDateString(dateLocale(lang), {
+              year: "numeric", month: lang === "en" ? "short" : "long", day: "numeric",
             })}
-            更新
+            {lang === "en" ? "" : "更新"}
           </span>
         </div>
 
@@ -79,7 +84,7 @@ export default async function WikiDetailPage({
               href={wikiAgent({ edit: page.slug, folder: decodedFolder })}
               className="flex items-center gap-1.5 text-xs text-gray-700 hover:text-gray-900 font-medium bg-white hover:bg-gray-50 border border-gray-300 hover:border-[#C9A84C] px-3 py-1.5 rounded-lg transition"
             >
-              <Bot size={13} /> エージェントで編集
+              <Bot size={13} /> {t("エージェントで編集", "Edit with the agent")}
             </Link>
           )}
           {isAdmin && <DeleteButton slug={page.slug} folder={decodedFolder} title={page.title} />}
@@ -92,14 +97,14 @@ export default async function WikiDetailPage({
       </article>
 
       {(prev || next) && (
-        <nav className="mt-6 grid grid-cols-2 gap-3" aria-label="前後のページ">
+        <nav className="mt-6 grid grid-cols-2 gap-3" aria-label={t("前後のページ", "Previous and next pages")}>
           {prev ? (
             <Link
               href={wikiPage(decodedFolder, prev.slug)}
               className="group bg-white rounded-2xl border border-gray-200 hover:border-[#C9A84C] px-4 py-3 transition"
             >
               <p className="flex items-center gap-1 text-[10px] tracking-widest text-gray-400">
-                <ArrowLeft size={11} /> 前のページ
+                <ArrowLeft size={11} /> {t("前のページ", "Previous")}
               </p>
               <p className="text-sm text-gray-800 mt-1 line-clamp-2 leading-snug" style={SERIF}>{prev.title}</p>
             </Link>
@@ -110,7 +115,7 @@ export default async function WikiDetailPage({
               className="group bg-white rounded-2xl border border-gray-200 hover:border-[#C9A84C] px-4 py-3 text-right transition"
             >
               <p className="flex items-center justify-end gap-1 text-[10px] tracking-widest text-gray-400">
-                次のページ <ArrowRight size={11} />
+                {t("次のページ", "Next")} <ArrowRight size={11} />
               </p>
               <p className="text-sm text-gray-800 mt-1 line-clamp-2 leading-snug" style={SERIF}>{next.title}</p>
             </Link>

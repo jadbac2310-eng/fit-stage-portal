@@ -18,6 +18,11 @@ import { makeT, weekdayLabel, type Lang } from "@/lib/i18n";
 
 /** 状況の英語（データは日本語のまま） */
 const STATUS_EN: Record<string, string> = { "未着手": "To do", "進行中": "In progress", "完了": "Done" };
+/** ジャンルの英語（データは日本語のまま。知らないジャンルはそのまま出す） */
+const CATEGORY_EN: Record<string, string> = {
+  "ホテル営業": "Hotel sales", "サイト・SEO": "Website / SEO", "経理": "Accounting", "採用": "Hiring", "法人": "Corporate", "新店舗": "New studio", "その他": "Other",
+};
+const categoryLabel = (c: string, lang: Lang) => (lang === "en" ? CATEGORY_EN[c] ?? c : c);
 
 type MemberLite = { id: string; name: string; avatarUrl?: string };
 
@@ -80,20 +85,20 @@ function TaskFields({ task, members, idPrefix, personal }: { task?: Task; member
     <>
       <div>
         <label className={labelClass} htmlFor={`${idPrefix}-title`}>{tt("やること", "Task")}<span className="text-red-500"> *</span></label>
-        <input id={`${idPrefix}-title`} name="title" defaultValue={task?.title} required placeholder={personal ? tt("例: お客さまの声を1件もらう", "e.g. Get one client review") : "例: 企画書を作る"} className={inputClass} />
+        <input id={`${idPrefix}-title`} name="title" defaultValue={task?.title} required placeholder={personal ? tt("例: お客さまの声を1件もらう", "e.g. Get one client review") : tt("例: 企画書を作る", "e.g. Write a proposal")} className={inputClass} />
       </div>
       {/* 自分のやることは、ジャンルと担当を聞かない（担当は本人に決まる） */}
       {!personal && <div className="grid grid-cols-2 gap-2">
         <div>
-          <label className={labelClass} htmlFor={`${idPrefix}-category`}>ジャンル</label>
+          <label className={labelClass} htmlFor={`${idPrefix}-category`}>{tt("ジャンル", "Category")}</label>
           <select id={`${idPrefix}-category`} name="category" defaultValue={task?.category ?? "その他"} className={inputClass}>
-            {TASK_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+            {TASK_CATEGORIES.map((c) => <option key={c} value={c}>{categoryLabel(c, lang)}</option>)}
           </select>
         </div>
         <div>
-          <label className={labelClass} htmlFor={`${idPrefix}-assignee`}>担当</label>
+          <label className={labelClass} htmlFor={`${idPrefix}-assignee`}>{tt("担当", "Assignee")}</label>
           <select id={`${idPrefix}-assignee`} name="assigneeId" defaultValue={task?.assigneeId ?? ""} className={inputClass}>
-            <option value="">未割当</option>
+            <option value="">{tt("未割当", "Unassigned")}</option>
             {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
           </select>
         </div>
@@ -101,7 +106,7 @@ function TaskFields({ task, members, idPrefix, personal }: { task?: Task; member
       <div>
         <label className={labelClass} htmlFor={`${idPrefix}-due`}>{tt("期限（任意）", "Due date (optional)")}</label>
         <input id={`${idPrefix}-due`} name="dueOn" type="date" defaultValue={task?.dueOn} className={inputClass} />
-        <p className="text-[11px] text-gray-500 mt-1 flex items-center gap-1"><CalendarCheck size={11} />{personal ? tt("期限を入れると、自分のスケジュールに入ります", "With a due date, it goes on your schedule") : "期限と担当があれば、担当者のスケジュールに入ります（担当者にLINEでもお知らせ）"}</p>
+        <p className="text-[11px] text-gray-500 mt-1 flex items-center gap-1"><CalendarCheck size={11} />{personal ? tt("期限を入れると、自分のスケジュールに入ります", "With a due date, it goes on your schedule") : tt("期限と担当があれば、担当者のスケジュールに入ります（担当者にLINEでもお知らせ）", "With a due date and assignee, it goes on their schedule (they also get a LINE message)")}</p>
       </div>
       <div>
         <label className={labelClass} htmlFor={`${idPrefix}-memo`}>{tt("メモ（任意）", "Memo (optional)")}</label>
@@ -158,11 +163,11 @@ function TaskCard({ task, members, meId, isAdmin, today, personal }: { task: Tas
         <button onClick={() => setOpen(!open)} className="flex-1 min-w-0 text-left" aria-expanded={open}>
           <p className={cn("text-[15px] font-bold leading-snug", done ? "text-gray-400 line-through" : "text-gray-900")}>{task.title}</p>
           <div className="flex items-center gap-2 mt-1.5 flex-wrap text-xs text-gray-500">
-            {!personal && <Badge text={task.category} className={TASK_CATEGORY_CLASS[task.category] ?? TASK_CATEGORY_CLASS["その他"]} />}
+            {!personal && <Badge text={categoryLabel(task.category, lang)} className={TASK_CATEGORY_CLASS[task.category] ?? TASK_CATEGORY_CLASS["その他"]} />}
             {status === "進行中" && <Badge text={tt("進行中", "In progress")} className={TASK_STATUS_CLASS["進行中"]} />}
             {!personal && (assignee
               ? <MemberLabel name={assignee.name} avatarUrl={assignee.avatarUrl} textClassName="text-xs text-gray-600" />
-              : !done && <span className="inline-flex items-center gap-1 text-amber-600"><UserRound size={12} />未割当</span>)}
+              : !done && <span className="inline-flex items-center gap-1 text-amber-600"><UserRound size={12} />{tt("未割当", "Unassigned")}</span>)}
             {task.dueOn && (
               <span className={cn("inline-flex items-center gap-1 tabular-nums", overdue ? "text-red-600 font-semibold" : "")}>
                 <CalendarClock size={12} />{dueLabel(task.dueOn, lang)}{overdue ? tt("（期限切れ）", " (overdue)") : ""}
@@ -275,10 +280,10 @@ export function TasksClient({ tasks, members, meId, isAdmin, personal = false }:
   return (
     <div className="p-4 md:p-6 max-w-2xl mx-auto pb-10">
       <PageTitle
-        title={tt("やること", "Tasks")}
+        title={tt("やること", "To-do")}
         sub={
           <>
-            {locked ? tt("会社のやること", "Company tasks") : personal ? tt("自分だけのやること（ほかの人には見えません）", "Your own tasks (only you can see them)") : "会社のやること（代表・管理者だけに見えます）"}{!locked && tt(` 残り${openTasks.length}件`, ` · ${openTasks.length} open`)}{!locked && overdueCount > 0 && <span className="text-red-600 font-semibold">{tt(`・期限切れ${overdueCount}件`, ` · ${overdueCount} overdue`)}</span>}
+            {locked ? tt("会社のやること", "Company to-dos") : personal ? tt("自分だけのやること（ほかの人には見えません）", "Your own to-dos (only you can see them)") : tt("会社のやること（代表・管理者だけに見えます）", "Company to-dos (only the owner and admins can see them)")}{!locked && tt(` 残り${openTasks.length}件`, ` · ${openTasks.length} open`)}{!locked && overdueCount > 0 && <span className="text-red-600 font-semibold">{tt(`・期限切れ${overdueCount}件`, ` · ${overdueCount} overdue`)}</span>}
           </>
         }
         right={
@@ -292,9 +297,9 @@ export function TasksClient({ tasks, members, meId, isAdmin, personal = false }:
 
       {personal && (
         <div className={cn(tabsWrap, "mb-3")}>
-          <button className={tabButton(area === "mine")} onClick={() => setArea("mine")}>{tt("自分のやること", "My tasks")}</button>
+          <button className={tabButton(area === "mine")} onClick={() => setArea("mine")}>{tt("自分のやること", "My to-dos")}</button>
           <button className={tabButton(area === "company")} onClick={() => { setArea("company"); setShowAdd(false); }}>
-            <Lock size={13} /> {tt("会社のやること", "Company tasks")}
+            <Lock size={13} /> {tt("会社のやること", "Company to-dos")}
           </button>
         </div>
       )}
@@ -302,9 +307,9 @@ export function TasksClient({ tasks, members, meId, isAdmin, personal = false }:
       {locked ? (
         <div className="bg-white border border-[var(--portal-line)] px-4 py-12 text-center">
           <Lock size={28} className="mx-auto text-gray-400" />
-          <p className="mt-3 text-sm font-bold text-gray-800">{tt("会社のやることは、管理者のみ見られます", "Only admins can see company tasks")}</p>
-          <p className="mt-1 text-xs text-gray-500">{tt("自分のやることは「自分のやること」に書いておけます", "You can keep your own list under \"My tasks\"")}</p>
-          <button onClick={() => setArea("mine")} className="mt-4 text-xs font-bold text-blue-700 underline underline-offset-2">{tt("自分のやることへ戻る", "Back to my tasks")}</button>
+          <p className="mt-3 text-sm font-bold text-gray-800">{tt("会社のやることは、管理者のみ見られます", "Only admins can see company to-dos")}</p>
+          <p className="mt-1 text-xs text-gray-500">{tt("自分のやることは「自分のやること」に書いておけます", "You can keep your own list under \"My to-dos\"")}</p>
+          <button onClick={() => setArea("mine")} className="mt-4 text-xs font-bold text-blue-700 underline underline-offset-2">{tt("自分のやることへ戻る", "Back to my to-dos")}</button>
         </div>
       ) : (<>
       {showAdd && <AddTaskForm members={members} onClose={() => setShowAdd(false)} personal={personal} />}
@@ -321,25 +326,25 @@ export function TasksClient({ tasks, members, meId, isAdmin, personal = false }:
 
       {!personal && <div className="space-y-2 mb-4">
         <div className="flex gap-2 overflow-x-auto pb-1">
-          <button className={chip(assigneeFilter === "all")} onClick={() => setAssigneeFilter("all")}>全員</button>
-          {meId && <button className={chip(assigneeFilter === "me")} onClick={() => setAssigneeFilter("me")}>自分の担当</button>}
-          <button className={chip(assigneeFilter === "none")} onClick={() => setAssigneeFilter("none")}>未割当 {unassigned}</button>
+          <button className={chip(assigneeFilter === "all")} onClick={() => setAssigneeFilter("all")}>{tt("全員", "Everyone")}</button>
+          {meId && <button className={chip(assigneeFilter === "me")} onClick={() => setAssigneeFilter("me")}>{tt("自分の担当", "Mine")}</button>}
+          <button className={chip(assigneeFilter === "none")} onClick={() => setAssigneeFilter("none")}>{tt("未割当", "Unassigned")} {unassigned}</button>
           {assignedMembers.map((m) => (
             <button key={m.id} className={chip(assigneeFilter === m.id)} onClick={() => setAssigneeFilter(m.id)}>{m.name}</button>
           ))}
         </div>
         <div className="flex gap-2 overflow-x-auto pb-1">
-          <button className={chip(categoryFilter === "all")} onClick={() => setCategoryFilter("all")}>すべて <span className="opacity-60 tabular-nums">{byAssignee.length}</span></button>
+          <button className={chip(categoryFilter === "all")} onClick={() => setCategoryFilter("all")}>{tt("すべて", "All")} <span className="opacity-60 tabular-nums">{byAssignee.length}</span></button>
           {categories.map((c) => {
             const n = byAssignee.filter((t) => t.category === c).length;
             if (n === 0 && categoryFilter !== c) return null;
-            return <button key={c} className={chip(categoryFilter === c)} onClick={() => setCategoryFilter(c)}>{c} <span className="opacity-60 tabular-nums">{n}</span></button>;
+            return <button key={c} className={chip(categoryFilter === c)} onClick={() => setCategoryFilter(c)}>{categoryLabel(c, lang)} <span className="opacity-60 tabular-nums">{n}</span></button>;
           })}
         </div>
       </div>}
 
       {tasks.length === 0 ? (
-        <p className="text-center text-sm text-gray-500 py-16">{personal ? tt("自分のやることを書いておく場所です。右上の「追加」から入れてください", "Keep your own to-do list here. Tap \"Add\" at the top right.") : "やることがまだありません"}</p>
+        <p className="text-center text-sm text-gray-500 py-16">{personal ? tt("自分のやることを書いておく場所です。右上の「追加」から入れてください", "Keep your own to-do list here. Tap \"Add\" at the top right.") : tt("やることがまだありません", "No tasks yet")}</p>
       ) : filtered.length === 0 ? (
         <p className="text-center text-sm text-gray-500 py-12">{view === "done" ? tt("完了したものはまだありません", "Nothing done yet") : tt("条件に合うやることはありません", "No matching tasks")}</p>
       ) : view === "done" || personal ? (
@@ -354,7 +359,7 @@ export function TasksClient({ tasks, members, meId, isAdmin, personal = false }:
             return (
               <section key={c}>
                 <h2 className="text-sm font-bold text-gray-900 mb-2">
-                  {c}<span className="ml-1.5 text-xs font-normal text-gray-400">{rows.length}件</span>
+                  {categoryLabel(c, lang)}<span className="ml-1.5 text-xs font-normal text-gray-400">{tt(`${rows.length}件`, `${rows.length}`)}</span>
                 </h2>
                 <div className="space-y-2">
                   {rows.map((t) => <TaskCard key={t.id} task={t} members={members} meId={meId} isAdmin={isAdmin} today={today} />)}

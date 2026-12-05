@@ -15,6 +15,21 @@ import { cn } from "@/lib/cn";
 import { Spinner } from "@/components/ui/spinner";
 import { useSubmitLock } from "@/lib/use-submit-lock";
 import { PASS_MENUS, PASS_MENU_GROUP_LABEL, passMenuName, type PassMenuGroup } from "@/lib/session-pass-menus";
+import { useLang } from "@/components/i18n/lang-provider";
+import { makeT, type Lang } from "@/lib/i18n";
+
+/** メニューのボタンの英語（メモ欄に入る名前 passMenuName は日本語のまま） */
+const PASS_MENU_GROUP_EN: Record<PassMenuGroup, string> = { store: "Studio", outcall: "On-site" };
+function menuLabel(label: string, lang: Lang): string {
+  if (lang !== "en") return label;
+  const m = label.match(/^(\d+)名(\d+)分$/);
+  if (!m) return label;
+  return `${m[1]} ${m[1] === "1" ? "person" : "people"} · ${m[2]} min`;
+}
+const VALIDITY_EN: Record<string, string> = {
+  "2回・4回券は1か月、8回券は2か月": "2 & 4 sessions: 1 month, 8 sessions: 2 months",
+  "8回は3か月、16回は4か月、32回は6か月": "8 sessions: 3 months, 16: 4 months, 32: 6 months",
+};
 
 /** 今日の日付（端末の時刻で YYYY-MM-DD） */
 function todayLocal(): string {
@@ -32,6 +47,8 @@ export function SessionPassForm({
   onCreated?: (passId: string) => void;
 }) {
   const router = useRouter();
+  const lang = useLang();
+  const tt = makeT(lang);
   const { locked: loading, run } = useSubmitLock();
   const [group, setGroup] = useState<PassMenuGroup | "custom">("store");
   const [menuIdx, setMenuIdx] = useState<number | null>(null);
@@ -61,8 +78,8 @@ export function SessionPassForm({
 
   async function handleSubmit() {
     setError("");
-    if (!(parseInt(totalCount, 10) > 0) || price.trim() === "") { setError("回数と金額を入れてください"); return; }
-    if (!purchasedAt) { setError("購入日を入れてください"); return; }
+    if (!(parseInt(totalCount, 10) > 0) || price.trim() === "") { setError(tt("回数と金額を入れてください", "Please enter the sessions and amount")); return; }
+    if (!purchasedAt) { setError(tt("購入日を入れてください", "Please enter the purchase date")); return; }
     const fd = new FormData();
     fd.set("customerId", customerId);
     fd.set("personCount", String(personCount));
@@ -78,7 +95,7 @@ export function SessionPassForm({
         if (result.passId) onCreated?.(result.passId);
         onClose();
         router.refresh();
-      } catch (e) { setError(e instanceof Error ? e.message : "保存できませんでした"); }
+      } catch (e) { setError(e instanceof Error ? e.message : tt("保存できませんでした", "Couldn't save")); }
     });
   }
 
@@ -94,7 +111,7 @@ export function SessionPassForm({
       <div className="grid grid-cols-3 gap-1.5">
         {(["store", "outcall", "custom"] as const).map((g) => (
           <button key={g} type="button" onClick={() => pickGroup(g)} className={chip(group === g)}>
-            {g === "custom" ? "その他" : PASS_MENU_GROUP_LABEL[g]}
+            {g === "custom" ? tt("その他", "Other") : lang === "en" ? PASS_MENU_GROUP_EN[g] : PASS_MENU_GROUP_LABEL[g]}
           </button>
         ))}
       </div>
@@ -102,28 +119,28 @@ export function SessionPassForm({
       {group !== "custom" && (
         <>
           <div>
-            <p className="text-xs font-medium text-gray-600 mb-1">メニュー</p>
+            <p className="text-xs font-medium text-gray-600 mb-1">{tt("メニュー", "Menu")}</p>
             <div className="grid grid-cols-2 gap-1.5">
               {menus.map(({ m, i }) => (
-                <button key={i} type="button" onClick={() => pickMenu(i)} className={chip(menuIdx === i)}>{m.label}</button>
+                <button key={i} type="button" onClick={() => pickMenu(i)} className={chip(menuIdx === i)}>{menuLabel(m.label, lang)}</button>
               ))}
             </div>
           </div>
           {menu && (
             <div>
-              <p className="text-xs font-medium text-gray-600 mb-1">回数をえらぶ</p>
+              <p className="text-xs font-medium text-gray-600 mb-1">{tt("回数をえらぶ", "Choose sessions")}</p>
               <div className="grid grid-cols-3 gap-1.5">
                 {menu.prices.map((p) => (
                   <button key={p.count} type="button" onClick={() => pickCount(p.count, p.amount)}
                     className={cn(chip(totalCount === String(p.count)), "flex flex-col items-center leading-tight py-1.5")}>
-                    <span>{p.count}回</span>
+                    <span>{tt(`${p.count}回`, `${p.count}x`)}</span>
                     <span className={cn("text-[10px] font-normal tabular-nums", totalCount === String(p.count) ? "text-white/90" : "text-gray-400")}>
                       ¥{p.amount.toLocaleString("ja-JP")}
                     </span>
                   </button>
                 ))}
               </div>
-              <p className="text-[11px] text-gray-400 mt-1">有効期限の目安：初回利用日から {menu.validity}</p>
+              <p className="text-[11px] text-gray-400 mt-1">{lang === "en" ? `Usual expiry from first use: ${VALIDITY_EN[menu.validity] ?? menu.validity}` : `有効期限の目安：初回利用日から ${menu.validity}`}</p>
             </div>
           )}
         </>
@@ -131,10 +148,10 @@ export function SessionPassForm({
 
       {group === "custom" && (
         <div>
-          <p className="text-xs font-medium text-gray-600 mb-1">人数</p>
+          <p className="text-xs font-medium text-gray-600 mb-1">{tt("人数", "People")}</p>
           <div className="flex gap-2">
             {[1, 2].map((n) => (
-              <button key={n} type="button" onClick={() => setPersonCount(n)} className={cn(chip(personCount === n), "flex-1")}>{n}名様</button>
+              <button key={n} type="button" onClick={() => setPersonCount(n)} className={cn(chip(personCount === n), "flex-1")}>{tt(`${n}名様`, n === 1 ? "1 person" : `${n} people`)}</button>
             ))}
           </div>
         </div>
@@ -146,44 +163,44 @@ export function SessionPassForm({
       <div>
         <div className="flex gap-2">
           <div className="flex-1 min-w-0">
-            <p className="text-xs font-medium text-gray-600 mb-1">回数</p>
-            <input type="number" min="1" inputMode="numeric" placeholder="例: 8" value={totalCount} aria-label="回数"
+            <p className="text-xs font-medium text-gray-600 mb-1">{tt("回数", "Sessions")}</p>
+            <input type="number" min="1" inputMode="numeric" placeholder={tt("例: 8", "e.g. 8")} value={totalCount} aria-label={tt("回数", "Sessions")}
               onChange={(e) => setTotalCount(e.target.value)} className={inputClass} />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-xs font-medium text-gray-600 mb-1">金額（税込）</p>
-            <input type="number" min="0" step="1" inputMode="numeric" placeholder="例: 72000" value={price} aria-label="金額（税込）"
+            <p className="text-xs font-medium text-gray-600 mb-1">{tt("金額（税込）", "Amount (incl. tax)")}</p>
+            <input type="number" min="0" step="1" inputMode="numeric" placeholder={tt("例: 72000", "e.g. 72000")} value={price} aria-label={tt("金額（税込）", "Amount (incl. tax)")}
               onChange={(e) => setPrice(e.target.value)} className={inputClass} />
           </div>
         </div>
         {group !== "custom" && (
-          <p className="text-[11px] text-gray-400 mt-1">上のボタンで選ぶと入ります。手で入れる・直すこともできます。</p>
+          <p className="text-[11px] text-gray-400 mt-1">{tt("上のボタンで選ぶと入ります。手で入れる・直すこともできます。", "Filled in when you tap a button above. You can also type or change it.")}</p>
         )}
       </div>
 
       <div className="flex gap-2">
         <div className="flex-1 min-w-0">
-          <p className="text-xs font-medium text-gray-600 mb-1">購入日</p>
-          <input type="date" value={purchasedAt} aria-label="購入日" onChange={(e) => setPurchasedAt(e.target.value)} className={inputClass} />
+          <p className="text-xs font-medium text-gray-600 mb-1">{tt("購入日", "Purchase date")}</p>
+          <input type="date" value={purchasedAt} aria-label={tt("購入日", "Purchase date")} onChange={(e) => setPurchasedAt(e.target.value)} className={inputClass} />
         </div>
         <div className="flex-1 min-w-0">
-          <p className="text-xs font-medium text-gray-600 mb-1">有効期限（任意）</p>
-          <input type="date" value={expiredAt} aria-label="有効期限" onChange={(e) => setExpiredAt(e.target.value)} className={inputClass} />
+          <p className="text-xs font-medium text-gray-600 mb-1">{tt("有効期限（任意）", "Expiry date (optional)")}</p>
+          <input type="date" value={expiredAt} aria-label={tt("有効期限", "Expiry date")} onChange={(e) => setExpiredAt(e.target.value)} className={inputClass} />
         </div>
       </div>
       <div>
-        <p className="text-xs font-medium text-gray-600 mb-1">メモ</p>
-        <input value={note} aria-label="メモ" onChange={(e) => setNote(e.target.value)} placeholder="備考など" className={inputClass} />
+        <p className="text-xs font-medium text-gray-600 mb-1">{tt("メモ", "Notes")}</p>
+        <input value={note} aria-label={tt("メモ", "Notes")} onChange={(e) => setNote(e.target.value)} placeholder={tt("備考など", "Any notes")} className={inputClass} />
       </div>
       {error && <p className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-2 py-1.5">{error}</p>}
       <div className="flex gap-2 pt-1">
         <button type="button" onClick={onClose}
           className="flex-1 py-2 rounded-xl border border-gray-200 text-xs font-medium text-gray-600 hover:bg-gray-50">
-          キャンセル
+          {tt("キャンセル", "Cancel")}
         </button>
         <button type="button" onClick={handleSubmit} disabled={loading}
           className="flex-1 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:bg-amber-300 text-white text-xs font-semibold flex items-center justify-center gap-1">
-          {loading && <Spinner size={12} />}{loading ? "追加中..." : "回数券を追加"}
+          {loading && <Spinner size={12} />}{loading ? tt("追加中...", "Adding...") : tt("回数券を追加", "Add session pass")}
         </button>
       </div>
     </div>

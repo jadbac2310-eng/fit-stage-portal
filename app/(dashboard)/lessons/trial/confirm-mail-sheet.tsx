@@ -7,6 +7,7 @@ import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Spinner } from "@/components/ui/spinner";
 import { useSubmitLock } from "@/lib/use-submit-lock";
 import { useLang } from "@/components/i18n/lang-provider";
+import { makeT, type Lang } from "@/lib/i18n";
 import { parseTrialNote } from "@/lib/trial-note";
 import type { TrialLesson } from "@/lib/trial-lessons-types";
 import { buildConfirmMail, storeForTrial, hintsFromApplication, isPair } from "@/lib/trial-confirm-mail";
@@ -20,15 +21,15 @@ export interface TrialConfirmInfo {
   staleConfirmedAt?: string;  // 日時を変える前に押されていた（いまの日時は未確認）
 }
 
-const fmt = (iso: string) =>
-  new Date(iso).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Tokyo" });
+const fmt = (iso: string, lang: Lang = "ja") =>
+  new Date(iso).toLocaleString(lang === "en" ? "en-GB" : "ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Tokyo" });
 
 /** 一覧の「✓ 確認済」「未確認」の札。確定メールを送ったのに押されていない人は、前日に電話で確かめる */
 export function ConfirmedBadge({ confirmState, sent }: { confirmState?: TrialConfirmInfo; sent: boolean }) {
   const en = useLang() === "en";
   if (confirmState?.confirmedAt) {
     return (
-      <span title={`お客様が ${fmt(confirmState.confirmedAt)} に「予約を確認しました」を押しました`}
+      <span title={en ? `The client tapped "I've confirmed my booking" on ${fmt(confirmState.confirmedAt, "en")}` : `お客様が ${fmt(confirmState.confirmedAt)} に「予約を確認しました」を押しました`}
         className="flex items-center gap-1 text-xs font-semibold px-2 py-1.5 rounded-lg border text-green-700 bg-green-50 border-green-300 whitespace-nowrap">
         <CircleCheck size={11} />{en ? "Confirmed" : "確認済"}
       </span>
@@ -36,7 +37,9 @@ export function ConfirmedBadge({ confirmState, sent }: { confirmState?: TrialCon
   }
   if (!sent || !confirmState?.url) return null;
   return (
-    <span title={confirmState.staleConfirmedAt ? "日時を変える前に確認されていました。いまの日時はまだ確認されていません" : "確定メールの「予約を確認しました」がまだ押されていません。前日に電話で確かめます"}
+    <span title={confirmState.staleConfirmedAt
+      ? (en ? "Confirmed before the date/time was changed. The new date/time is not confirmed yet" : "日時を変える前に確認されていました。いまの日時はまだ確認されていません")
+      : (en ? "The client hasn't tapped \"I've confirmed my booking\" in the email yet. Call them the day before" : "確定メールの「予約を確認しました」がまだ押されていません。前日に電話で確かめます")}
       className="flex items-center gap-1 text-xs font-medium px-2 py-1.5 rounded-lg border text-amber-700 bg-amber-50 border-amber-300 whitespace-nowrap">
       <Phone size={11} />{en ? "Not confirmed" : "未確認"}
     </span>
@@ -59,6 +62,8 @@ export function ConfirmMailSheet({ lesson, email, storeName, mailFrom, sent, con
   onClose: () => void;
 }) {
   const router = useRouter();
+  const lang = useLang();
+  const tt = makeT(lang);
   const { locked, run } = useSubmitLock();
   const items = useMemo(() => parseTrialNote(lesson.note).items, [lesson.note]);
   const get = (l: string) => items.find((x) => x.label === l)?.value;
@@ -103,11 +108,11 @@ export function ConfirmMailSheet({ lesson, email, storeName, mailFrom, sent, con
   const [done, setDone] = useState<string | null>(null);
 
   const warnings: string[] = [];
-  if (!lesson.trainerMemberName) warnings.push("担当トレーナーが未設定です（本文に担当の行が入りません）");
-  if (!store && !lesson.location) warnings.push("店舗・場所が分かりません。本文の「場所」を書き換えてください");
-  if (new Date(lesson.scheduledAt).getTime() < openedAt) warnings.push("日時が過去になっています。予約の日時を確認してください");
-  if (!confirmState?.url) warnings.push("「予約を確認しました」ボタンのリンクが作れません（Vercel に CRON_SECRET がありません）。ボタン無しで送ります");
-  else if (editedBody !== null && !editedBody.includes(confirmState.url)) warnings.push("本文から「予約を確認しました」のリンクが消えています。お客様が確認ボタンを押せません");
+  if (!lesson.trainerMemberName) warnings.push(tt("担当トレーナーが未設定です（本文に担当の行が入りません）", "No trainer set (the trainer line won't be in the email)"));
+  if (!store && !lesson.location) warnings.push(tt("店舗・場所が分かりません。本文の「場所」を書き換えてください", "Studio / location unknown. Please edit the 場所 (location) line in the email"));
+  if (new Date(lesson.scheduledAt).getTime() < openedAt) warnings.push(tt("日時が過去になっています。予約の日時を確認してください", "The date/time is in the past. Please check the booking"));
+  if (!confirmState?.url) warnings.push(tt("「予約を確認しました」ボタンのリンクが作れません（Vercel に CRON_SECRET がありません）。ボタン無しで送ります", "Can't make the \"confirm booking\" button link (CRON_SECRET missing on Vercel). The email will be sent without it"));
+  else if (editedBody !== null && !editedBody.includes(confirmState.url)) warnings.push(tt("本文から「予約を確認しました」のリンクが消えています。お客様が確認ボタンを押せません", "The \"confirm booking\" link was removed from the email. The client can't confirm"));
 
   async function send() {
     setError(null);
@@ -127,27 +132,33 @@ export function ConfirmMailSheet({ lesson, email, storeName, mailFrom, sent, con
   const input = "w-full rounded-xl border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-blue-400";
 
   if (done) return (
-    <BottomSheet title="確定メールを送りました" onClose={onClose}>
+    <BottomSheet title={tt("確定メールを送りました", "Confirmation email sent")} onClose={onClose}>
       <div className="flex items-start gap-2 text-sm text-gray-700">
         <Check size={18} className="text-green-600 flex-shrink-0 mt-0.5" />
-        <p>{lesson.customerName} 様（{done}）へ送りました。Gmail の「送信済み」にも残っています。</p>
+        <p>{lang === "en" ? `Sent to ${lesson.customerName} (${done}). It is also in Gmail's Sent folder.` : `${lesson.customerName} 様（${done}）へ送りました。Gmail の「送信済み」にも残っています。`}</p>
       </div>
-      <button onClick={onClose} className="mt-4 w-full rounded-xl bg-gray-900 text-white text-sm font-semibold py-2.5">閉じる</button>
+      <button onClick={onClose} className="mt-4 w-full rounded-xl bg-gray-900 text-white text-sm font-semibold py-2.5">{tt("閉じる", "Close")}</button>
     </BottomSheet>
   );
 
   return (
-    <BottomSheet title={`確定メール — ${lesson.customerName}`} onClose={onClose} scrollable>
+    <BottomSheet title={`${tt("確定メール", "Confirmation email")} — ${lesson.customerName}`} onClose={onClose} scrollable>
       <div className="space-y-4">
         {sent && (
           <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+            {lang === "en" ? (
+              <>Already sent{sent.by ? ` by ${sent.by}` : ""} on {fmt(sent.at, "en")}. You can send it again, e.g. after changing the date.</>
+            ) : (
+              <>
             {new Date(sent.at).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Tokyo" })}
             {sent.by ? `に${sent.by}さんが` : "に"}送信済みです。日時を変えたときなどは、もう一度送れます。
+              </>
+            )}
           </p>
         )}
         {confirmState?.confirmedAt && (
           <p className="flex items-center gap-1.5 text-xs text-green-700 bg-green-50 border border-green-200 rounded-lg px-3 py-2">
-            <CircleCheck size={13} />お客様が {fmt(confirmState.confirmedAt)} に「予約を確認しました」を押しています。
+            <CircleCheck size={13} />{lang === "en" ? `The client confirmed the booking on ${fmt(confirmState.confirmedAt, "en")}.` : `お客様が ${fmt(confirmState.confirmedAt)} に「予約を確認しました」を押しています。`}
           </p>
         )}
         {warnings.map((w) => (
@@ -155,13 +166,13 @@ export function ConfirmMailSheet({ lesson, email, storeName, mailFrom, sent, con
         ))}
 
         <div>
-          <label className={label}>宛先</label>
-          <input type="email" value={to} onChange={(e) => setTo(e.target.value)} className={input} placeholder="お客様のメールアドレス" />
+          <label className={label}>{tt("宛先", "To")}</label>
+          <input type="email" value={to} onChange={(e) => setTo(e.target.value)} className={input} placeholder={tt("お客様のメールアドレス", "Client's email")} />
         </div>
 
         {hints.length > 0 && (
           <div className="rounded-xl bg-blue-50 border border-blue-200 px-3 py-2.5">
-            <p className="flex items-center gap-1 text-xs font-semibold text-blue-700 mb-1"><Lightbulb size={13} />申込内容から、一言足すとよさそうなこと</p>
+            <p className="flex items-center gap-1 text-xs font-semibold text-blue-700 mb-1"><Lightbulb size={13} />{tt("申込内容から、一言足すとよさそうなこと", "Ideas for a personal line, based on the booking")}</p>
             <ul className="space-y-1">
               {hints.map((h) => <li key={h} className="text-xs text-blue-900 leading-relaxed">・{h}</li>)}
             </ul>
@@ -170,11 +181,11 @@ export function ConfirmMailSheet({ lesson, email, storeName, mailFrom, sent, con
 
         <div>
           <div className="flex items-center justify-between mb-1">
-            <label className="text-xs font-semibold text-gray-500">ひとこと（お客様に合わせた下書き・直せます）</label>
+            <label className="text-xs font-semibold text-gray-500">{tt("ひとこと（お客様に合わせた下書き・直せます）", "Personal line (draft for this client, editable)")}</label>
             <button type="button" disabled={noteLoading || editedBody !== null}
-              onClick={() => { if (!typedRef.current || confirm("書いた内容を消して、下書きを作り直しますか？")) void suggest.current(true); }}
+              onClick={() => { if (!typedRef.current || confirm(tt("書いた内容を消して、下書きを作り直しますか？", "Clear what you wrote and make a new draft?"))) void suggest.current(true); }}
               className="flex items-center gap-1 text-xs text-blue-600 disabled:text-gray-300">
-              {noteLoading ? <Spinner size={11} /> : <RotateCcw size={11} />}{noteLoading ? "作成中..." : "作り直す"}
+              {noteLoading ? <Spinner size={11} /> : <RotateCcw size={11} />}{noteLoading ? tt("作成中...", "Writing...") : tt("作り直す", "Redo")}
             </button>
           </div>
           <textarea
@@ -183,28 +194,28 @@ export function ConfirmMailSheet({ lesson, email, storeName, mailFrom, sent, con
             disabled={editedBody !== null}
             rows={3}
             className={input}
-            placeholder={noteLoading ? "お客様の申込内容から下書きを作っています…" : "例：来年6月の結婚式に向けて、ドレスを綺麗に着こなせるお身体づくりを、一緒に考えさせていただきます。"}
+            placeholder={noteLoading ? tt("お客様の申込内容から下書きを作っています…", "Making a draft from the booking…") : tt("例：来年6月の結婚式に向けて、ドレスを綺麗に着こなせるお身体づくりを、一緒に考えさせていただきます。", "e.g. a short line in Japanese about the client's goal")}
           />
           {noteBy && !noteLoading && (
             <p className="flex items-center gap-1 text-xs text-gray-400 mt-1">
-              <Sparkles size={11} />{noteBy === "ai" ? "申込内容からAIが作った下書きです。読んでから送ってください。" : "決まった言い回しの下書きです。必要なら直してください。"}
+              <Sparkles size={11} />{noteBy === "ai" ? tt("申込内容からAIが作った下書きです。読んでから送ってください。", "AI draft based on the booking. Please read it before sending.") : tt("決まった言い回しの下書きです。必要なら直してください。", "Standard wording. Edit if needed.")}
             </p>
           )}
           {editedBody !== null && (
             <p className="text-xs text-gray-400 mt-1">
-              本文を直接直したので、ひとことは本文の中で直してください。
-              <button type="button" onClick={() => setEditedBody(null)} className="text-blue-600 underline ml-1">本文を元に戻す</button>
+              {tt("本文を直接直したので、ひとことは本文の中で直してください。", "You edited the email text, so change the personal line there.")}
+              <button type="button" onClick={() => setEditedBody(null)} className="text-blue-600 underline ml-1">{tt("本文を元に戻す", "Reset email text")}</button>
             </p>
           )}
         </div>
 
         <div>
-          <label className={label}>件名</label>
+          <label className={label}>{tt("件名", "Subject")}</label>
           <input value={subject} onChange={(e) => setSubject(e.target.value)} className={input} />
         </div>
 
         <div>
-          <label className={label}>本文（そのまま直せます）</label>
+          <label className={label}>{tt("本文（そのまま直せます）", "Email text (editable)")}</label>
           <textarea value={body} onChange={(e) => setEditedBody(e.target.value)} rows={16} className={`${input} font-mono text-[13px] leading-relaxed`} />
         </div>
 
@@ -214,17 +225,17 @@ export function ConfirmMailSheet({ lesson, email, storeName, mailFrom, sent, con
           <>
             <button onClick={send} disabled={locked}
               className="w-full flex items-center justify-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold py-3 disabled:opacity-60">
-              {locked ? <Spinner size={14} /> : <Mail size={15} />}{locked ? "送信中..." : "この内容で送信する"}
+              {locked ? <Spinner size={14} /> : <Mail size={15} />}{locked ? tt("送信中...", "Sending...") : tt("この内容で送信する", "Send this email")}
             </button>
-            <p className="text-xs text-gray-400 text-center">送信元：{mailFrom}</p>
+            <p className="text-xs text-gray-400 text-center">{tt("送信元：", "From: ")}{mailFrom}</p>
           </>
         ) : (
           <>
             <a href={gmailUrl} target="_blank" rel="noopener noreferrer"
               className="w-full flex items-center justify-center gap-2 rounded-xl bg-blue-600 text-white text-sm font-semibold py-3">
-              <ExternalLink size={15} />Gmail で開いて送る
+              <ExternalLink size={15} />{tt("Gmail で開いて送る", "Open in Gmail to send")}
             </a>
-            <p className="text-xs text-gray-400 text-center">ポータルからの送信設定がまだないため、Gmail の作成画面に内容を入れて開きます。</p>
+            <p className="text-xs text-gray-400 text-center">{tt("ポータルからの送信設定がまだないため、Gmail の作成画面に内容を入れて開きます。", "Sending from the portal isn't set up yet, so this opens Gmail with the email filled in.")}</p>
           </>
         )}
       </div>

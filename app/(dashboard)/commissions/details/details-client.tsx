@@ -23,15 +23,19 @@ import { trialCourseLabel } from "@/lib/trial-lessons-types";
 import { cn } from "@/lib/cn";
 import { FCT_DEFAULT_RATE } from "@/lib/fct-types";
 import { PageTitle } from "@/components/ui/page-title";
+import { useLang } from "@/components/i18n/lang-provider";
+import { makeT, monthLabel, weekdayLabel, courseLabel, type Lang } from "@/lib/i18n";
+
+const CUSTOMER_TYPE_EN: Record<string, string> = { "個人": "Individual", "法人": "Corporate" };
 
 // ─── 月選択肢生成（直近12か月） ─────────────────────────
-function getMonthOptions(): { value: string; label: string }[] {
+function getMonthOptions(lang: Lang): { value: string; label: string }[] {
   const options: { value: string; label: string }[] = [];
   const now = new Date();
   for (let i = 0; i < 12; i++) {
     const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
     const value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-    const label = `${d.getFullYear()}年${d.getMonth() + 1}月`;
+    const label = monthLabel(lang, d.getFullYear(), d.getMonth() + 1);
     options.push({ value, label });
   }
   return options;
@@ -42,9 +46,9 @@ function currentMonth(): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 }
 
-function formatDate(iso: string): string {
+function formatDate(iso: string, lang: Lang): string {
   const d = new Date(iso);
-  const weekday = "日月火水木金土"[d.getDay()];
+  const weekday = weekdayLabel(lang, d.getDay());
   return `${d.getMonth() + 1}/${d.getDate()}(${weekday})`;
 }
 
@@ -111,7 +115,9 @@ export function DetailsClient({
   fctStores?:    { id: string; name: string; fee?: number; rate?: number }[];
   avenirStores?: { id: string; name: string; fee?: number }[];
 }) {
-  const monthOptions = useMemo(() => getMonthOptions(), []);
+  const lang = useLang();
+  const tt = makeT(lang);
+  const monthOptions = useMemo(() => getMonthOptions(lang), [lang]);
   const [month, setMonth] = useState(currentMonth);
 
   // FCT経由のお客さまの売上は「単価の税抜 × 店舗の歩合率」で出すので、歩合率を渡す
@@ -158,7 +164,10 @@ export function DetailsClient({
       if (l.sessionPassId) {
         const pass = sessionPasses.find((p) => p.id === l.sessionPassId);
         if (pass) {
-          sessionPassNote = `残${pass.remainingCount}/${pass.totalCount}回・${pass.personCount}名様${pass.price != null ? `・${yen(pass.price)}` : ""}`;
+          sessionPassNote = tt(
+            `残${pass.remainingCount}/${pass.totalCount}回・${pass.personCount}名様${pass.price != null ? `・${yen(pass.price)}` : ""}`,
+            `${pass.remainingCount}/${pass.totalCount} left · ${pass.personCount} ${pass.personCount === 1 ? "person" : "people"}${pass.price != null ? ` · ${yen(pass.price)}` : ""}`,
+          );
         }
       }
 
@@ -172,7 +181,7 @@ export function DetailsClient({
                  p.startedAt <= date && (!p.endedAt || p.endedAt >= date)
         );
         if (plan) {
-          planNote = `${plan.startedAt}〜${plan.endedAt ?? ""}${plan.price != null ? `・${yen(plan.price)}/月` : ""}`;
+          planNote = `${plan.startedAt}〜${plan.endedAt ?? ""}${plan.price != null ? tt(`・${yen(plan.price)}/月`, ` · ${yen(plan.price)}/mo`) : ""}`;
         }
       }
 
@@ -181,24 +190,24 @@ export function DetailsClient({
       if (l.rentalGymId) {
         const gym = rentalGymMap.get(l.rentalGymId);
         const gymFee = l.rentalGymFee ?? gym?.fee;
-        rentalGymNote = `${gym?.name ?? "不明なジム"}${gymFee != null ? `・${yen(gymFee)}` : ""}`;
+        rentalGymNote = `${gym?.name ?? tt("不明なジム", "Unknown gym")}${gymFee != null ? `・${yen(gymFee)}` : ""}`;
       }
       let storeNote: string | undefined;
       if (l.storeId) {
-        storeNote = storeMap.get(l.storeId)?.name ?? "不明な店舗";
+        storeNote = storeMap.get(l.storeId)?.name ?? tt("不明な店舗", "Unknown studio");
       }
       // FCT店舗（レンタルジムと同じく利用料を併記する）
       let fctStoreNote: string | undefined;
       if (l.fctStoreId || l.fctStoreFee != null) {
         const fct = l.fctStoreId ? fctStoreMap.get(l.fctStoreId) : undefined;
         const fee = l.fctStoreFee ?? fct?.fee;
-        fctStoreNote = `${fct?.name ?? "不明なFCT店舗"}${fee != null ? `・${yen(fee)}` : ""}`;
+        fctStoreNote = `${fct?.name ?? tt("不明なFCT店舗", "Unknown FCT venue")}${fee != null ? `・${yen(fee)}` : ""}`;
       }
       let avenirStoreNote: string | undefined;
       if (l.avenirStoreId || l.avenirStoreFee != null) {
         const av = l.avenirStoreId ? avenirStoreMap.get(l.avenirStoreId) : undefined;
         const fee = l.avenirStoreFee ?? av?.fee;
-        avenirStoreNote = `${av?.name ?? "不明なアヴニール店舗"}${fee != null ? `・${yen(fee)}` : ""}`;
+        avenirStoreNote = `${av?.name ?? tt("不明なアヴニール店舗", "Unknown Avenir venue")}${fee != null ? `・${yen(fee)}` : ""}`;
       }
 
       const ensureGroup = (id: string, name: string, avatarUrl?: string) => {
@@ -238,20 +247,20 @@ export function DetailsClient({
       if (t.rentalGymId) {
         const gym = rentalGymMap.get(t.rentalGymId);
         const gymFee = t.rentalGymFee ?? gym?.fee;
-        trialGymNote = `${gym?.name ?? "不明なジム"}${gymFee != null ? `・${yen(gymFee)}` : ""}`;
+        trialGymNote = `${gym?.name ?? tt("不明なジム", "Unknown gym")}${gymFee != null ? `・${yen(gymFee)}` : ""}`;
       }
-      const trialStoreNote = t.storeId ? (storeMap.get(t.storeId)?.name ?? "不明な店舗") : undefined;
+      const trialStoreNote = t.storeId ? (storeMap.get(t.storeId)?.name ?? tt("不明な店舗", "Unknown studio")) : undefined;
       let trialFctNote: string | undefined;
       if (t.fctStoreId || t.fctStoreFee != null) {
         const fct = t.fctStoreId ? fctStoreMap.get(t.fctStoreId) : undefined;
         const fee = t.fctStoreFee ?? fct?.fee;
-        trialFctNote = `${fct?.name ?? "不明なFCT店舗"}${fee != null ? `・${yen(fee)}` : ""}`;
+        trialFctNote = `${fct?.name ?? tt("不明なFCT店舗", "Unknown FCT venue")}${fee != null ? `・${yen(fee)}` : ""}`;
       }
       let trialAvenirNote: string | undefined;
       if (t.avenirStoreId || t.avenirStoreFee != null) {
         const av = t.avenirStoreId ? avenirStoreMap.get(t.avenirStoreId) : undefined;
         const fee = t.avenirStoreFee ?? av?.fee;
-        trialAvenirNote = `${av?.name ?? "不明なアヴニール店舗"}${fee != null ? `・${yen(fee)}` : ""}`;
+        trialAvenirNote = `${av?.name ?? tt("不明なアヴニール店舗", "Unknown Avenir venue")}${fee != null ? `・${yen(fee)}` : ""}`;
       }
 
       if (!map.has(tid)) {
@@ -272,7 +281,8 @@ export function DetailsClient({
 
     for (const g of map.values()) g.rows.sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt));
     return Array.from(map.values()).sort((a, b) => b.commissionTotal - a.commissionTotal);
-  }, [lessons, trialLessons, month, ctx, members, sessionPasses, customerPlans, customerTypeMap, rentalGymMap, storeMap, fctStoreMap, avenirStoreMap]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- tt は lang から作るので lang だけを見る
+  }, [lessons, trialLessons, month, ctx, members, sessionPasses, customerPlans, customerTypeMap, rentalGymMap, storeMap, fctStoreMap, avenirStoreMap, lang]);
 
   const grandTotalCommission = groups.reduce((s, g) => s + g.commissionTotal, 0);
   const grandTotalLessons    = groups.reduce((s, g) => s + g.rows.length, 0);
@@ -280,13 +290,13 @@ export function DetailsClient({
   return (
     <div className="p-4 md:p-6 max-w-5xl mx-auto">
       <PageTitle
-        title="月次レッスン明細（歩合確認用）"
-        sub="誰がいつ誰にレッスンし、歩合がいくらになるかを1件ずつ確認できます"
+        title={tt("月次レッスン明細（歩合確認用）", "Monthly lesson details (commission check)")}
+        sub={tt("誰がいつ誰にレッスンし、歩合がいくらになるかを1件ずつ確認できます", "Who taught whom and when, and the commission for each lesson")}
       />
 
       {/* 月選択・合計 */}
       <div className="flex flex-wrap items-center gap-3 mb-5">
-        <label className="text-sm font-semibold text-gray-600">対象月</label>
+        <label className="text-sm font-semibold text-gray-600">{tt("対象月", "Month")}</label>
         <select
           value={month}
           onChange={(e) => setMonth(e.target.value)}
@@ -297,13 +307,13 @@ export function DetailsClient({
           ))}
         </select>
         <div className="ml-auto flex items-center gap-4 bg-blue-50 border border-blue-100 rounded-2xl px-4 py-2.5">
-          <p className="text-xs text-blue-500">対象件数 {grandTotalLessons}件</p>
-          <p className="text-sm font-bold text-blue-700">歩合合計 {yen(grandTotalCommission)}</p>
+          <p className="text-xs text-blue-500">{tt(`対象件数 ${grandTotalLessons}件`, `${grandTotalLessons} lessons`)}</p>
+          <p className="text-sm font-bold text-blue-700">{tt("歩合合計", "Total commission")} {yen(grandTotalCommission)}</p>
         </div>
       </div>
 
       {groups.length === 0 && (
-        <p className="text-sm text-gray-400 text-center py-16">この月の対象レッスンはありません</p>
+        <p className="text-sm text-gray-400 text-center py-16">{tt("この月の対象レッスンはありません", "No lessons this month")}</p>
       )}
 
       <div className="space-y-4">
@@ -312,42 +322,42 @@ export function DetailsClient({
             <div className="flex items-center justify-between gap-3 px-4 py-3 bg-gray-50 border-b border-gray-200">
               <MemberLabel name={group.memberName} avatarUrl={group.avatarUrl} size="sm" textClassName="text-sm font-bold text-gray-900" />
               <div className="text-right flex-shrink-0">
-                <p className="text-xs text-gray-400">{group.rows.length}件・売上{yen(group.feeTotal)}</p>
-                <p className="text-base font-bold text-blue-600">歩合合計 {yen(group.commissionTotal)}</p>
+                <p className="text-xs text-gray-400">{tt(`${group.rows.length}件・売上${yen(group.feeTotal)}`, `${group.rows.length} lessons · sales ${yen(group.feeTotal)}`)}</p>
+                <p className="text-base font-bold text-blue-600">{tt("歩合合計", "Total commission")} {yen(group.commissionTotal)}</p>
               </div>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead>
                   <tr className="text-gray-400 border-b border-gray-100">
-                    <th className="text-left py-2 px-3 font-medium whitespace-nowrap">日付</th>
-                    <th className="text-left py-2 px-3 font-medium whitespace-nowrap">顧客</th>
-                    <th className="text-left py-2 px-3 font-medium whitespace-nowrap">コース・内訳</th>
-                    <th className="text-left py-2 px-3 font-medium whitespace-nowrap">場所</th>
-                    <th className="text-right py-2 px-3 font-medium whitespace-nowrap">単価</th>
-                    <th className="text-right py-2 px-3 font-medium whitespace-nowrap">歩合率</th>
-                    <th className="text-right py-2 px-3 font-medium whitespace-nowrap">歩合額</th>
+                    <th className="text-left py-2 px-3 font-medium whitespace-nowrap">{tt("日付", "Date")}</th>
+                    <th className="text-left py-2 px-3 font-medium whitespace-nowrap">{tt("顧客", "Client")}</th>
+                    <th className="text-left py-2 px-3 font-medium whitespace-nowrap">{tt("コース・内訳", "Course / details")}</th>
+                    <th className="text-left py-2 px-3 font-medium whitespace-nowrap">{tt("場所", "Location")}</th>
+                    <th className="text-right py-2 px-3 font-medium whitespace-nowrap">{tt("単価", "Price")}</th>
+                    <th className="text-right py-2 px-3 font-medium whitespace-nowrap">{tt("歩合率", "Rate")}</th>
+                    <th className="text-right py-2 px-3 font-medium whitespace-nowrap">{tt("歩合額", "Commission")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {group.rows.map((row) => (
                     <tr key={row.lessonId} className="border-b border-gray-50 last:border-0 align-top">
-                      <td className="py-2 px-3 text-gray-500 whitespace-nowrap">{formatDate(row.scheduledAt)}</td>
+                      <td className="py-2 px-3 text-gray-500 whitespace-nowrap">{formatDate(row.scheduledAt, lang)}</td>
                       <td className="py-2 px-3 text-gray-700">
                         {row.customerName}
                         <span className={cn(
                           "ml-1.5 px-1.5 py-0.5 rounded-full text-[10px] font-medium",
                           row.customerType === "法人" ? "bg-blue-100 text-blue-700" : "bg-gray-100 text-gray-600"
                         )}>
-                          {row.customerType}
+                          {lang === "en" ? CUSTOMER_TYPE_EN[row.customerType] ?? row.customerType : row.customerType}
                         </span>
                       </td>
                       <td className="py-2 px-3 text-gray-600">
                         <p className="font-medium text-gray-700 flex items-center gap-1.5">
-                          {row.course || "—"}
+                          {courseLabel(row.course, lang) || "—"}
                           {row.sameDayCancel && (
                             <span className="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-amber-100 text-amber-700 whitespace-nowrap">
-                              当日キャンセル
+                              {tt("当日キャンセル", "Late cancel")}
                             </span>
                           )}
                         </p>
@@ -370,14 +380,14 @@ export function DetailsClient({
                         {!row.rentalGymNote && !row.storeNote && !row.fctStoreNote && !row.avenirStoreNote && "—"}
                       </td>
                       <td className="py-2 px-3 text-right text-gray-600 whitespace-nowrap">{yen(row.fee)}</td>
-                      <td className="py-2 px-3 text-right text-gray-500 whitespace-nowrap">{row.fixedPay ? "固定" : `${row.ratePercent}%`}</td>
+                      <td className="py-2 px-3 text-right text-gray-500 whitespace-nowrap">{row.fixedPay ? tt("固定", "Fixed") : `${row.ratePercent}%`}</td>
                       <td className="py-2 px-3 text-right font-semibold text-blue-600 whitespace-nowrap">{yen(row.commission)}</td>
                     </tr>
                   ))}
                 </tbody>
                 <tfoot>
                   <tr>
-                    <td colSpan={4} className="pt-2 px-3 text-right text-xs font-bold text-gray-700">小計</td>
+                    <td colSpan={4} className="pt-2 px-3 text-right text-xs font-bold text-gray-700">{tt("小計", "Subtotal")}</td>
                     <td className="pt-2 px-3 text-right text-xs font-bold text-gray-700 whitespace-nowrap">{yen(group.feeTotal)}</td>
                     <td></td>
                     <td className="pt-2 px-3 text-right text-sm font-bold text-blue-600 whitespace-nowrap">{yen(group.commissionTotal)}</td>

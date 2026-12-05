@@ -82,7 +82,7 @@ export function SalesCard({
           <CountUp value={month.contracts} suffix={t("件", "")} className="block text-lg font-bold text-gray-900" />
           {month.lastContracts > 0 && (
             <p className="text-[10px] text-gray-400">
-              {t(`先月の今日 ${month.lastContracts}件`, `Last month: ${month.lastContracts}`)}{mDiff > 0 ? `・+${mDiff}` : mDiff < 0 ? `・${mDiff}` : t("・同じ", " · same")}
+              {t(`先月の今日 ${month.lastContracts}件`, `Last month: ${month.lastContracts}`)}{mDiff > 0 ? t(`・+${mDiff}`, ` · +${mDiff}`) : mDiff < 0 ? t(`・${mDiff}`, ` · ${mDiff}`) : t("・同じ", " · same")}
             </p>
           )}
         </div>

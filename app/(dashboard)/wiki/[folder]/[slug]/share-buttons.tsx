@@ -2,6 +2,7 @@
 
 import { Check, Copy, Share2 } from "lucide-react";
 import { useState } from "react";
+import { useT } from "@/components/i18n/lang-provider";
 
 type ShareButtonsProps = {
   title: string;
@@ -10,6 +11,7 @@ type ShareButtonsProps = {
 
 export function ShareButtons({ title, content }: ShareButtonsProps) {
   const [copiedArticle, setCopiedArticle] = useState(false);
+  const t = useT();
 
   function getUrl() {
     return window.location.href;
@@ -42,7 +44,7 @@ export function ShareButtons({ title, content }: ShareButtonsProps) {
         onClick={handleNativeShare}
         className="flex items-center gap-1.5 text-xs text-gray-600 hover:text-gray-800 font-medium bg-gray-50 hover:bg-gray-100 border border-gray-300 hover:border-gray-400 px-3 py-1.5 rounded-lg transition"
       >
-        <Share2 size={13} /> 共有
+        <Share2 size={13} /> {t("共有", "Share")}
       </button>
       <button
         type="button"
@@ -50,7 +52,7 @@ export function ShareButtons({ title, content }: ShareButtonsProps) {
         className="flex items-center gap-1.5 text-xs text-gray-600 hover:text-gray-800 font-medium bg-gray-50 hover:bg-gray-100 border border-gray-300 hover:border-gray-400 px-3 py-1.5 rounded-lg transition"
       >
         {copiedArticle ? <Check size={13} /> : <Copy size={13} />}
-        {copiedArticle ? "コピー済み" : "記事コピー"}
+        {copiedArticle ? t("コピー済み", "Copied") : t("記事コピー", "Copy page")}
       </button>
     </div>
   );

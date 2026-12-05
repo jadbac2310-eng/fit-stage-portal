@@ -7,6 +7,8 @@ import { wikiFolder, wikiPage } from "@/lib/paths";
 import { cn } from "@/lib/cn";
 import { CHAPTERS, COVER, chapterOf, orderFolders } from "./handbook";
 import { serif } from "./fonts";
+import { getLang } from "@/lib/i18n-server";
+import { makeT } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +20,8 @@ export const dynamic = "force-dynamic";
  * 「どこに何が書いてあるか」がこの1画面で分かる。
  */
 export default async function WikiPage() {
-  const [pages, folders, isAdmin] = await Promise.all([getWikiPages(), getWikiFolders(), getCurrentIsAdmin()]);
+  const [pages, folders, isAdmin, lang] = await Promise.all([getWikiPages(), getWikiFolders(), getCurrentIsAdmin(), getLang()]);
+  const t = makeT(lang);
 
   const pagesByFolder = new Map<string, typeof pages>();
   for (const p of pages) {
@@ -64,13 +67,13 @@ export default async function WikiPage() {
           <div className="flex items-end justify-between mb-6">
             <div>
               <p className="text-[11px] tracking-[0.25em] text-[#a8883a] font-semibold">CONTENTS</p>
-              <p className="text-xs text-gray-400 mt-1">{pages.length}ページ</p>
+              <p className="text-xs text-gray-400 mt-1">{t(`${pages.length}ページ`, `${pages.length} pages`)}</p>
             </div>
             {isAdmin && <div className="hidden md:block"><NewFolderButton /></div>}
           </div>
 
           {allFolders.length === 0 ? (
-            <p className="text-sm text-gray-400 text-center py-12">まだ章がありません</p>
+            <p className="text-sm text-gray-400 text-center py-12">{t("まだ章がありません", "No chapters yet")}</p>
           ) : (
             <div className="space-y-4">
               {allFolders.map((folder) => {
@@ -97,7 +100,7 @@ export default async function WikiPage() {
                         >
                           {folder}
                         </h2>
-                        {ch.lead && <p className="text-xs text-gray-500 mt-1">{ch.lead}</p>}
+                        {ch.lead && <p className="text-xs text-gray-500 mt-1">{lang === "en" ? ch.leadEn ?? ch.lead : ch.lead}</p>}
                       </div>
                       <ChevronRight size={16} className="text-gray-300 group-hover:text-[#a8883a] transition flex-shrink-0" />
                     </Link>

@@ -15,6 +15,7 @@ import { getCustomerVenueFees } from "@/lib/customer-venue-fees";
 import { getPersonalEventsInRange } from "@/lib/personal-events";
 import { getHourlyTasks } from "@/lib/hourly-tasks";
 import { ScheduleClient, type ScheduleItem } from "./schedule-client";
+import { getT } from "@/lib/i18n-server";
 import type { HandoverTrial } from "./handover";
 
 /**
@@ -43,11 +44,12 @@ export default async function SchedulePage({
   const member = await getCurrentMember();
 
   if (!member) {
+    const t = await getT();
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] gap-3 px-6 text-center">
         <p className="text-4xl">🗓️</p>
-        <p className="text-sm font-semibold text-gray-600">担当者アカウントに紐づいていません</p>
-        <p className="text-xs text-gray-400">管理者に担当者の割り当てを依頼してください</p>
+        <p className="text-sm font-semibold text-gray-600">{t("担当者アカウントに紐づいていません", "Your account isn't linked to a staff profile")}</p>
+        <p className="text-xs text-gray-400">{t("管理者に担当者の割り当てを依頼してください", "Ask an admin to link it")}</p>
       </div>
     );
   }

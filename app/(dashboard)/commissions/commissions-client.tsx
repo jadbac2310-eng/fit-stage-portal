@@ -23,7 +23,7 @@ import { tieredLessonPricesAll } from "@/lib/session-tiers";
 import { cn } from "@/lib/cn";
 import { FCT_DEFAULT_RATE } from "@/lib/fct-types";
 import type { CommissionAdjustment } from "@/lib/commission-adjustments-types";
-import { payDayNotice, normalizePayDay } from "@/lib/commission-pay-date";
+import { payDayNotice } from "@/lib/commission-pay-date";
 import { PageTitle, tabsWrap, tabButton } from "@/components/ui/page-title";
 import { useLang } from "@/components/i18n/lang-provider";
 import { makeT, courseLabel, type Lang } from "@/lib/i18n";
@@ -119,7 +119,7 @@ function TrainerTab({ entries, isAdmin, avatarOf }: { entries: TrainerEntry[]; i
                   <th className="text-left py-1.5 pr-3 font-medium">{tt("顧客", "Client")}</th>
                   <th className="text-left py-1.5 pr-3 font-medium">{tt("コース", "Course")}</th>
                   <th className="text-left py-1.5 pr-3 font-medium">{tt("日付", "Date")}</th>
-                  {isAdmin && <th className="text-right py-1.5 pr-3 font-medium">単価</th>}
+                  {isAdmin && <th className="text-right py-1.5 pr-3 font-medium">{tt("単価", "Price")}</th>}
                   <th className="text-right py-1.5 font-medium">{tt("歩合", "Pay")}</th>
                 </tr>
               </thead>
@@ -186,7 +186,7 @@ function SalesTab({ entries, isAdmin, avatarOf }: { entries: SalesEntry[]; isAdm
                       <th className="text-left py-1.5 pr-2 font-medium">{tt("区分", "Type")}</th>
                       <th className="text-left py-1.5 pr-3 font-medium">{tt("コース", "Course")}</th>
                       <th className="text-left py-1.5 pr-3 font-medium">{tt("日付", "Date")}</th>
-                      {isAdmin && <th className="text-right py-1.5 pr-3 font-medium">単価</th>}
+                      {isAdmin && <th className="text-right py-1.5 pr-3 font-medium">{tt("単価", "Price")}</th>}
                       <th className="text-right py-1.5 font-medium">{tt("歩合", "Pay")}</th>
                     </tr>
                   </thead>
@@ -361,7 +361,7 @@ function HourlyTab({ entries, isAdmin, avatarOf }: { entries: HourlyEntry[]; isA
               <p className="pt-2 text-right text-sm font-bold text-amber-600">{tt("対象外", "Not paid")} {yen(entry.pendingTotal)}</p>
               <p className="text-[11px] text-amber-600 mt-1.5 leading-relaxed">
                 {isAdmin
-                  ? "「完了」にすると支払い対象に入ります。スケジュールから変更してください。"
+                  ? tt("「完了」にすると支払い対象に入ります。スケジュールから変更してください。", "Mark it Done in the schedule to include it in pay.")
                   : tt("実施済みであれば、管理者に「完了」への変更を依頼してください。", "If you did it, ask an admin to mark it Done.")}
               </p>
             </div>
@@ -374,6 +374,7 @@ function HourlyTab({ entries, isAdmin, avatarOf }: { entries: HourlyEntry[]; isA
 
 // ─── 管理者向けリンク（歩合率設定・月次明細） ─────────────
 function AdminLinks() {
+  const tt = makeT(useLang());
   return (
     <div className="mb-4 space-y-2">
       <Link
@@ -384,8 +385,8 @@ function AdminLinks() {
           <ListChecks size={17} className="text-green-600" />
         </div>
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-semibold text-gray-900">月次レッスン明細</p>
-          <p className="text-xs text-gray-500 mt-0.5">1件ごとの歩合を確認して支払い額を検算</p>
+          <p className="text-sm font-semibold text-gray-900">{tt("月次レッスン明細", "Monthly lesson details")}</p>
+          <p className="text-xs text-gray-500 mt-0.5">{tt("1件ごとの歩合を確認して支払い額を検算", "Check the commission per lesson and verify pay")}</p>
         </div>
         <ChevronRight size={16} className="text-gray-400 group-hover:text-blue-500 transition flex-shrink-0" />
       </Link>
@@ -397,8 +398,8 @@ function AdminLinks() {
           <FileText size={17} className="text-violet-600" />
         </div>
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-semibold text-gray-900">コミッション明細</p>
-          <p className="text-xs text-gray-500 mt-0.5">給料の支払い用に明細を発行（単価・歩合率は非表示）</p>
+          <p className="text-sm font-semibold text-gray-900">{tt("コミッション明細", "Commission statement")}</p>
+          <p className="text-xs text-gray-500 mt-0.5">{tt("給料の支払い用に明細を発行（単価・歩合率は非表示）", "Issue pay statements (prices and rates hidden)")}</p>
         </div>
         <ChevronRight size={16} className="text-gray-400 group-hover:text-blue-500 transition flex-shrink-0" />
       </Link>
@@ -410,8 +411,8 @@ function AdminLinks() {
           <Wallet size={17} className="text-indigo-600" />
         </div>
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-semibold text-gray-900">前払い・差し引き</p>
-          <p className="text-xs text-gray-500 mt-0.5">先に渡したお金を、あとのコミッションから引く</p>
+          <p className="text-sm font-semibold text-gray-900">{tt("前払い・差し引き", "Advance / deduction")}</p>
+          <p className="text-xs text-gray-500 mt-0.5">{tt("先に渡したお金を、あとのコミッションから引く", "Deduct advances from later commission")}</p>
         </div>
         <ChevronRight size={16} className="text-gray-400 group-hover:text-blue-500 transition flex-shrink-0" />
       </Link>
@@ -423,8 +424,8 @@ function AdminLinks() {
           <Percent size={17} className="text-blue-600" />
         </div>
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-semibold text-gray-900">歩合率設定</p>
-          <p className="text-xs text-gray-500 mt-0.5">担当者×顧客ごとの歩合率を設定（未設定は50%）</p>
+          <p className="text-sm font-semibold text-gray-900">{tt("歩合率設定", "Commission rates")}</p>
+          <p className="text-xs text-gray-500 mt-0.5">{tt("担当者×顧客ごとの歩合率を設定（未設定は50%）", "Set rates per staff × client (default 50%)")}</p>
         </div>
         <ChevronRight size={16} className="text-gray-400 group-hover:text-blue-500 transition flex-shrink-0" />
       </Link>
@@ -512,8 +513,7 @@ export function CommissionsClient({
   // 自分の分だけ見ている人には自分の支払日を、管理者には全員ぶん（例外は名前付き）を出す
   const payNotice = useMemo(() => {
     const self = isAdmin ? null : members.find((m) => m.id === currentMemberId) ?? null;
-    if (self && lang === "en") return `Month-end close · paid on day ${normalizePayDay(self.commissionPayDay)} of next month`;
-    return payDayNotice(members, self);
+    return payDayNotice(members, self, lang === "en");
   }, [members, isAdmin, currentMemberId, lang]);
 
   // この月の前払いの差し引き。合計からは引かれるので、タブの数字と食い違う前に知らせる
@@ -530,7 +530,7 @@ export function CommissionsClient({
         title={tt("歩合管理", "Commission")}
         sub={
           <>
-            {isAdmin ? "月別のトレーナー・営業歩合を確認できます" : tt("あなたの月別歩合を確認できます", "Your pay by month")}
+            {isAdmin ? tt("月別のトレーナー・営業歩合を確認できます", "Trainer and sales commission by month") : tt("あなたの月別歩合を確認できます", "Your pay by month")}
           </>
         }
       />
@@ -563,14 +563,14 @@ export function CommissionsClient({
             <Users size={12} /> {tt("トレーナー合計", "Trainer total")}
           </p>
           <p className="text-xl font-bold text-blue-700">{yen(trainerTotal)}</p>
-          <p className="text-xs text-blue-400 mt-0.5">{isAdmin ? `${trainerEntries.length}名` : tt("あなたの分", "Yours")}</p>
+          <p className="text-xs text-blue-400 mt-0.5">{isAdmin ? tt(`${trainerEntries.length}名`, `${trainerEntries.length} people`) : tt("あなたの分", "Yours")}</p>
         </div>
         <div className="bg-green-50 rounded-2xl p-4 border border-green-100">
           <p className="text-xs font-semibold text-green-600 flex items-center gap-1.5 mb-1">
             <TrendingUp size={12} /> {tt("営業合計", "Sales total")}
           </p>
           <p className="text-xl font-bold text-green-700">{yen(salesTotal)}</p>
-          <p className="text-xs text-green-400 mt-0.5">{isAdmin ? `${salesEntries.length}名` : tt("あなたの分", "Yours")}</p>
+          <p className="text-xs text-green-400 mt-0.5">{isAdmin ? tt(`${salesEntries.length}名`, `${salesEntries.length} people`) : tt("あなたの分", "Yours")}</p>
         </div>
         {/* 業務は金額が横に長くなりやすいので、2カラムをまたいで1行使う */}
         <div className="col-span-2 bg-amber-50 rounded-2xl p-4 border border-amber-100">
@@ -620,7 +620,7 @@ export function CommissionsClient({
           </p>
           {isAdmin && (
             <Link href="/commissions/adjustments" className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-800 underline mt-1.5">
-              登録・編集する <ChevronRight size={12} />
+              {tt("登録・編集する", "Add / edit")} <ChevronRight size={12} />
             </Link>
           )}
         </div>

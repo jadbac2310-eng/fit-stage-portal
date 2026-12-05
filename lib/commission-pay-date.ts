@@ -66,8 +66,12 @@ export function payDayNotice(
   members: { name: string; commissionPayDay?: number }[],
   /** 自分の分だけ見ている人（管理者でない人）には、自分の支払日だけ出す */
   self?: { name: string; commissionPayDay?: number } | null,
+  /** 英語の画面のとき true（2026-12-05 英語切り替え） */
+  en = false,
 ): string {
-  if (self) return `月末じめ 翌月${normalizePayDay(self.commissionPayDay)}日払い`;
+  if (self) return en
+    ? `Month-end close · paid on day ${normalizePayDay(self.commissionPayDay)} of next month`
+    : `月末じめ 翌月${normalizePayDay(self.commissionPayDay)}日払い`;
 
   const counts = new Map<number, string[]>();
   for (const m of members) {
@@ -76,11 +80,18 @@ export function payDayNotice(
     if (arr) arr.push(m.name);
     else counts.set(d, [m.name]);
   }
-  if (counts.size === 0) return `月末じめ 翌月${DEFAULT_COMMISSION_PAY_DAY}日払い`;
+  if (counts.size === 0) return en
+    ? `Month-end close · paid on day ${DEFAULT_COMMISSION_PAY_DAY} of next month`
+    : `月末じめ 翌月${DEFAULT_COMMISSION_PAY_DAY}日払い`;
 
   // いちばん人数の多い支払日を「ふつう」とし、それ以外を例外として名前で出す
   const sorted = Array.from(counts.entries()).sort((a, b) => b[1].length - a[1].length || a[0] - b[0]);
   const [mainDay] = sorted[0];
+  if (en) {
+    const exEn = sorted.slice(1).map(([d, names]) => `${names.join(", ")}: day ${d}`);
+    const baseEn = `Month-end close · paid on day ${mainDay} of next month`;
+    return exEn.length > 0 ? `${baseEn} (${exEn.join(" / ")})` : baseEn;
+  }
   const exceptions = sorted.slice(1).map(([d, names]) => `${names.join("・")}は${d}日`);
   const base = `月末じめ 翌月${mainDay}日払い`;
   return exceptions.length > 0 ? `${base}（${exceptions.join("／")}）` : base;

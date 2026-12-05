@@ -8,12 +8,14 @@ import { PageTitle } from "@/components/ui/page-title";
 import { CustomerSendPanel } from "@/components/customer-send/customer-send-panel";
 import { TrialFromConsent } from "./trial-from-consent";
 import { DeleteConsent } from "./delete-consent";
+import { useLang } from "@/components/i18n/lang-provider";
+import { makeT, type Lang } from "@/lib/i18n";
 
 /** 日本時間で「2026/11/30 14:05」の形にする（見る人の端末の時刻に左右されないように） */
-function fmtDateTime(iso: string) {
+function fmtDateTime(iso: string, lang: Lang = "ja") {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return new Intl.DateTimeFormat("ja-JP", {
+  return new Intl.DateTimeFormat(lang === "en" ? "en-GB" : "ja-JP", {
     timeZone: "Asia/Tokyo", year: "numeric", month: "numeric", day: "numeric",
     hour: "2-digit", minute: "2-digit", hour12: false,
   }).format(d);
@@ -21,12 +23,27 @@ function fmtDateTime(iso: string) {
 
 type Filter = "all" | "health";
 
-const FILTERS: { key: Filter; label: string }[] = [
-  { key: "all",    label: "すべて" },
-  { key: "health", label: "持病・ケガなどの申告あり" },
+const FILTERS: { key: Filter; label: string; labelEn: string }[] = [
+  { key: "all",    label: "すべて", labelEn: "All" },
+  { key: "health", label: "持病・ケガなどの申告あり", labelEn: "Health issues reported" },
 ];
 
+/** フォームの名前（データとして届く日本語）を英語の画面で見せる名前。知らないものはそのまま */
+const FORM_EN: Record<string, string> = {
+  "確認事項のページ（同意ボタン）": "Consent page (agree button)",
+  "体験予約": "Trial booking",
+  "体験予約（店舗）": "Trial booking (studio)",
+  "体験予約（出張）": "Trial booking (on-site)",
+  "入会・店舗（日本語フォーム）": "Join · studio (Japanese form)",
+  "入会・店舗（英語フォーム）": "Join · studio (English form)",
+  "入会・出張（日本語フォーム）": "Join · on-site (Japanese form)",
+  "入会・出張（英語フォーム）": "Join · on-site (English form)",
+  "入会": "Join",
+};
+
 export function ConsentsClient({ ready, records, trainers, isAdmin }: { ready: boolean; records: ConsentRecord[]; trainers: { id: string; name: string }[]; isAdmin: boolean }) {
+  const lang = useLang();
+  const tt = makeT(lang);
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
 
@@ -46,8 +63,8 @@ export function ConsentsClient({ ready, records, trainers, isAdmin }: { ready: b
   return (
     <div className="p-4 md:p-6 max-w-3xl mx-auto">
       <PageTitle
-        title="同意の記録"
-        sub="HPのフォームや同意ボタンで「健康状態・ケガ・個人情報の取り扱いに関する確認事項」に同意して送られた記録"
+        title={tt("同意の記録", "Consent records")}
+        sub={tt("HPのフォームや同意ボタンで「健康状態・ケガ・個人情報の取り扱いに関する確認事項」に同意して送られた記録", "Records sent when someone agreed to the health, injury and privacy terms on a website form or the agree button")}
         right={
           <a
             href="https://www.fitstage.jp/consent/"
@@ -55,7 +72,7 @@ export function ConsentsClient({ ready, records, trainers, isAdmin }: { ready: b
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1 text-xs text-gray-500 hover:text-gray-900 transition"
           >
-            確認事項を見る <ExternalLink size={12} />
+            {tt("確認事項を見る", "View the terms")} <ExternalLink size={12} />
           </a>
         }
       />
@@ -65,9 +82,9 @@ export function ConsentsClient({ ready, records, trainers, isAdmin }: { ready: b
       {!ready ? (
         <div className="bg-white rounded-2xl border border-amber-200 p-6">
           <p className="text-sm text-gray-700">
-            記録をためる表がまだできていません。Supabase の SQL Editor で
+            {tt("記録をためる表がまだできていません。Supabase の SQL Editor で", "The table for these records doesn't exist yet. Run")}
             <code className="mx-1 px-1 py-0.5 rounded bg-gray-100 text-xs">20261130000001_consent_records.sql</code>
-            を流すと、ここに出るようになります。
+            {tt("を流すと、ここに出るようになります。", "in the Supabase SQL Editor and records will show here.")}
           </p>
         </div>
       ) : (
@@ -78,7 +95,7 @@ export function ConsentsClient({ ready, records, trainers, isAdmin }: { ready: b
               <input
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="お名前・メール・フォームで検索"
+                placeholder={tt("お名前・メール・フォームで検索", "Search name, email, form")}
                 className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-blue-300"
               />
             </div>
@@ -96,7 +113,7 @@ export function ConsentsClient({ ready, records, trainers, isAdmin }: { ready: b
                     : "bg-white text-gray-500 border border-gray-200 hover:border-gray-300"
                 )}
               >
-                {f.label}
+                {tt(f.label, f.labelEn)}
                 {f.key === "all" && <span className="ml-1">{records.length}</span>}
                 {f.key === "health" && <span className="ml-1">{healthCount}</span>}
               </button>
@@ -106,7 +123,7 @@ export function ConsentsClient({ ready, records, trainers, isAdmin }: { ready: b
           {shown.length === 0 ? (
             <div className="bg-white rounded-2xl border border-gray-200 p-8 text-center">
               <p className="text-sm text-gray-500">
-                {records.length === 0 ? "まだ記録はありません。" : "条件に合う記録はありません。"}
+                {records.length === 0 ? tt("まだ記録はありません。", "No records yet.") : tt("条件に合う記録はありません。", "No matching records.")}
               </p>
             </div>
           ) : (
@@ -116,27 +133,27 @@ export function ConsentsClient({ ready, records, trainers, isAdmin }: { ready: b
                   <div className="flex items-center gap-2 flex-wrap">
                     <p className="font-semibold text-gray-900 text-sm">{r.fullName}</p>
                     <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-gray-100 text-gray-600">
-                      {r.form}
+                      {lang === "en" ? FORM_EN[r.form] ?? r.form : r.form}
                     </span>
                     {r.healthAnswer === "あり" && (
                       <span className="inline-flex items-center gap-0.5 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-700">
-                        <AlertTriangle size={9} /> 申告あり
+                        <AlertTriangle size={9} /> {tt("申告あり", "Health issues")}
                       </span>
                     )}
                     {r.healthAnswer === "なし" && (
                       <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
-                        申告なし
+                        {tt("申告なし", "No health issues")}
                       </span>
                     )}
                   </div>
                   <p className="text-xs text-gray-500 mt-1">
-                    同意した日時：{fmtDateTime(r.agreedAt)}
-                    {r.consentVersion && <span className="ml-2">確認事項の版：{r.consentVersion}</span>}
-                    {r.language === "en" && <span className="ml-2">英語のフォーム</span>}
+                    {tt("同意した日時：", "Agreed: ")}{fmtDateTime(r.agreedAt, lang)}
+                    {r.consentVersion && <span className="ml-2">{tt("確認事項の版：", "Terms version: ")}{r.consentVersion}</span>}
+                    {r.language === "en" && <span className="ml-2">{tt("英語のフォーム", "English form")}</span>}
                   </p>
                   {(r.email || r.phoneNumber) && (
                     <p className="text-xs text-gray-500 mt-0.5 break-all">
-                      {[r.email, r.phoneNumber].filter(Boolean).join("／")}
+                      {[r.email, r.phoneNumber].filter(Boolean).join(tt("／", " / "))}
                     </p>
                   )}
                   {r.healthDetail && (

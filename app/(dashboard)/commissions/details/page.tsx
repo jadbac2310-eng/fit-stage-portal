@@ -13,6 +13,7 @@ import { getAvenirStores } from "@/lib/avenir-stores";
 import { isBillableLessonStatus } from "@/lib/lessons-types";
 import { recentReadStart } from "@/lib/recent-months";
 import { DetailsClient } from "./details-client";
+import { getT } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
 
@@ -20,10 +21,11 @@ export default async function CommissionDetailsPage() {
   const member = await getCurrentMember();
 
   if (!member?.isAdmin) {
+    const t = await getT();
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] gap-3">
         <p className="text-4xl">🔒</p>
-        <p className="text-sm font-semibold text-gray-600">管理者のみ閲覧できます</p>
+        <p className="text-sm font-semibold text-gray-600">{t("管理者のみ閲覧できます", "Admins only")}</p>
       </div>
     );
   }

@@ -10,7 +10,7 @@ import { setLessonStatusAction } from "../lessons/regular/actions";
 import { setTrialLessonStatusAction } from "../lessons/trial/actions";
 import type { PendingLessonRow } from "@/lib/trainer-stats";
 import { useLang, useT } from "@/components/i18n/lang-provider";
-import { weekdayLabel, type Lang } from "@/lib/i18n";
+import { weekdayLabel, courseLabel, type Lang } from "@/lib/i18n";
 
 function yen(n: number) {
   return `¥${n.toLocaleString("ja-JP")}`;
@@ -49,7 +49,7 @@ function Row({ row, onDone }: { row: PendingLessonRow; onDone: () => void }) {
           {row.isTrial && <span className="ml-1.5 text-[10px] font-medium text-purple-600">{t("体験", "Trial")}</span>}
         </p>
         <p className="text-[11px] text-gray-500 mt-0.5">
-          {dateLabel(row.scheduledAt, lang)}{row.course ? ` ／ ${row.course}` : ""}
+          {dateLabel(row.scheduledAt, lang)}{row.course ? ` ／ ${courseLabel(row.course, lang)}` : ""}
         </p>
         {error && <p className="text-[11px] text-red-500 mt-0.5">{error}</p>}
       </div>

@@ -55,7 +55,7 @@ export function FollowUpsSection({ follows, unassigned = [], lang = "ja" }: { fo
               <PhoneCall size={10} className="text-rose-500" /> {t("あなたの担当で声をかけたい人", "Clients to reach out to")}
               <span className="ml-auto text-xs font-bold text-blue-600">{t(`${follows.length}名を表示`, `Show ${follows.length}`)}</span>
             </p>
-            <p className="text-[11px] text-gray-400 mt-0.5">{breakdown.join("・")}</p>
+            <p className="text-[11px] text-gray-400 mt-0.5">{breakdown.join(lang === "en" ? " · " : "・")}</p>
           </summary>
           <div className="space-y-1 mt-2">
             {follows.map((f) => <FollowRow key={f.customerId} follow={f} lang={lang} />)}

@@ -22,6 +22,8 @@ import { SessionPassForm } from "./session-pass-form";
 import { assertActionOk, type ActionResult } from "@/lib/action-result";
 
 import { PageTitle, tabsWrap, tabButton } from "@/components/ui/page-title";
+import { useLang } from "@/components/i18n/lang-provider";
+import { makeT, courseLabel } from "@/lib/i18n";
 type MemberNames = Record<string, string>;
 // プラン選択時の標準金額（プランマスタ由来）
 type PlanDefault = { name: string; amount: number };
@@ -35,18 +37,20 @@ function PlanBadge({ plan }: { plan: ContractPlan }) {
     "月4回": "bg-blue-100 text-blue-700",
     "月8回": "bg-indigo-100 text-indigo-700",
   };
+  const lang = useLang();
   return (
     <span className={cn("inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium", colors[plan])}>
-      {CONTRACT_PLAN_LABEL[plan]}
+      {lang === "en" ? courseLabel(plan, lang) : CONTRACT_PLAN_LABEL[plan]}
     </span>
   );
 }
 
 function StatusLabel({ startedAt, endedAt }: { startedAt: string; endedAt?: string }) {
+  const tt = makeT(useLang());
   const today = new Date().toISOString().slice(0, 10);
-  if (endedAt && endedAt < today) return <span className="text-xs text-gray-400">終了</span>;
-  if (startedAt > today)          return <span className="text-xs text-blue-500 font-medium">開始前</span>;
-  return <span className="text-xs text-green-600 font-medium">適用中</span>;
+  if (endedAt && endedAt < today) return <span className="text-xs text-gray-400">{tt("終了", "Ended")}</span>;
+  if (startedAt > today)          return <span className="text-xs text-blue-500 font-medium">{tt("開始前", "Not started")}</span>;
+  return <span className="text-xs text-green-600 font-medium">{tt("適用中", "Active")}</span>;
 }
 
 // ─── 月額プラン（以前の記録の編集用。新しく足す入口はもう無い） ─────
@@ -61,6 +65,8 @@ function PlanForm({
   submitLabel: string;
 }) {
   const router = useRouter();
+  const lang = useLang();
+  const tt = makeT(lang);
   const { locked: loading, run } = useSubmitLock();
   const [error, setError] = useState("");
   const [selectedPlan, setSelectedPlan] = useState(defaultValues?.plan ?? "");
@@ -70,7 +76,7 @@ function PlanForm({
     await run(async () => {
       setError("");
       try { assertActionOk(await action(fd)); onClose(); router.refresh(); }
-      catch (e) { setError(e instanceof Error ? e.message : "エラーが発生しました"); }
+      catch (e) { setError(e instanceof Error ? e.message : tt("エラーが発生しました", "Something went wrong")); }
     });
   }
 
@@ -82,7 +88,7 @@ function PlanForm({
       <input type="hidden" name="customerId" value={fixedCustomerId} />
 
       <div>
-        <label className={labelClass}>プラン <span className="text-red-500">*</span></label>
+        <label className={labelClass}>{tt("プラン", "Plan")} <span className="text-red-500">*</span></label>
         <select
           name="plan"
           required
@@ -95,15 +101,15 @@ function PlanForm({
           }}
           className={inputClass}
         >
-          <option value="">選択...</option>
+          <option value="">{tt("選択...", "Select...")}</option>
           {planDefaults.map((d) => (
-            <option key={d.name} value={d.name}>{d.name}</option>
+            <option key={d.name} value={d.name}>{courseLabel(d.name, lang)}</option>
           ))}
         </select>
       </div>
 
       <div>
-        <label className={labelClass}>金額（月額・税込）</label>
+        <label className={labelClass}>{tt("金額（月額・税込）", "Amount (monthly, incl. tax)")}</label>
         <input
           name="price"
           type="number"
@@ -111,33 +117,33 @@ function PlanForm({
           step="1"
           value={price}
           onChange={(e) => setPrice(e.target.value)}
-          placeholder="例: 36400"
+          placeholder={tt("例: 36400", "e.g. 36400")}
           className={inputClass}
         />
-        <p className="text-xs text-gray-400 mt-1">単価は「金額 ÷ 月回数」で売上計算に使われます</p>
+        <p className="text-xs text-gray-400 mt-1">{tt("単価は「金額 ÷ 月回数」で売上計算に使われます", "Price per session = amount ÷ sessions per month (used for sales)")}</p>
       </div>
 
       <div>
-        <label className={labelClass}>購入日</label>
+        <label className={labelClass}>{tt("購入日", "Purchase date")}</label>
         <input name="purchasedAt" type="date" defaultValue={defaultValues?.purchasedAt ?? defaultValues?.startedAt} className={inputClass} />
-        <p className="text-xs text-gray-400 mt-1">この月の請求書に計上されます（空欄なら適用開始日）</p>
+        <p className="text-xs text-gray-400 mt-1">{tt("この月の請求書に計上されます（空欄なら適用開始日）", "Charged on this month's invoice (if empty, the start date)")}</p>
       </div>
 
       <div className="flex gap-3">
         <div className="flex-1 min-w-0">
-          <label className={labelClass}>適用開始日 <span className="text-red-500">*</span></label>
+          <label className={labelClass}>{tt("適用開始日", "Start date")} <span className="text-red-500">*</span></label>
           <input name="startedAt" type="date" required defaultValue={defaultValues?.startedAt} className={inputClass} />
         </div>
         <div className="flex-1 min-w-0">
-          <label className={labelClass}>適用終了日</label>
+          <label className={labelClass}>{tt("適用終了日", "End date")}</label>
           <input name="endedAt" type="date" defaultValue={defaultValues?.endedAt} className={inputClass} />
-          <p className="text-xs text-gray-400 mt-1">空白 = 現在も継続中</p>
+          <p className="text-xs text-gray-400 mt-1">{tt("空白 = 現在も継続中", "Empty = still ongoing")}</p>
         </div>
       </div>
 
       <div>
-        <label className={labelClass}>メモ</label>
-        <input name="note" defaultValue={defaultValues?.note} placeholder="備考など" className={inputClass} />
+        <label className={labelClass}>{tt("メモ", "Notes")}</label>
+        <input name="note" defaultValue={defaultValues?.note} placeholder={tt("備考など", "Any notes")} className={inputClass} />
       </div>
 
       {error && (
@@ -149,11 +155,11 @@ function PlanForm({
       <div className="flex gap-2 pt-1">
         <button type="button" onClick={onClose}
           className="flex-1 py-2.5 rounded-xl border border-gray-200 text-sm font-medium text-gray-600 hover:bg-gray-50 transition">
-          キャンセル
+          {tt("キャンセル", "Cancel")}
         </button>
         <button type="submit" disabled={loading}
           className="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white text-sm font-semibold transition flex items-center justify-center gap-2">
-          {loading && <Spinner size={14} />}{loading ? "保存中..." : submitLabel}
+          {loading && <Spinner size={14} />}{loading ? tt("保存中...", "Saving...") : submitLabel}
         </button>
       </div>
     </form>
@@ -166,6 +172,7 @@ function PlanItem({ record, customer, planDefaults, isAdmin, memberNames }: {
   planDefaults: PlanDefault[]; isAdmin: boolean; memberNames: MemberNames;
 }) {
   const router = useRouter();
+  const tt = makeT(useLang());
   const [editing, setEditing] = useState(false);
   const { locked: deleting, run: runDelete } = useSubmitLock();
   const boundUpdate = updatePlanAction.bind(null, record.id, customer.id);
@@ -173,11 +180,11 @@ function PlanItem({ record, customer, planDefaults, isAdmin, memberNames }: {
   if (editing) return (
     <div className="bg-blue-50 rounded-xl p-4 border border-blue-200 my-2">
       <div className="flex items-center justify-between mb-3">
-        <p className="text-xs font-bold text-gray-700">プランを編集</p>
+        <p className="text-xs font-bold text-gray-700">{tt("プランを編集", "Edit plan")}</p>
         <button onClick={() => setEditing(false)} className="text-gray-400 hover:text-gray-600"><X size={14} /></button>
       </div>
       <PlanForm defaultValues={record} fixedCustomerId={customer.id} planDefaults={planDefaults}
-        onClose={() => setEditing(false)} action={boundUpdate} submitLabel="保存する" />
+        onClose={() => setEditing(false)} action={boundUpdate} submitLabel={tt("保存する", "Save")} />
     </div>
   );
 
@@ -190,7 +197,7 @@ function PlanItem({ record, customer, planDefaults, isAdmin, memberNames }: {
         </div>
         <p className="text-xs text-gray-500 mt-1 flex items-center gap-1">
           <CalendarRange size={10} className="flex-shrink-0" />
-          {record.startedAt} ～ {record.endedAt ?? "現在"}
+          {record.startedAt} {tt("～", "–")} {record.endedAt ?? tt("現在", "now")}
         </p>
         {record.note && <p className="text-xs text-gray-400 mt-0.5">{record.note}</p>}
         <AuthorStamp
@@ -209,10 +216,10 @@ function PlanItem({ record, customer, planDefaults, isAdmin, memberNames }: {
           </button>
           <button onClick={() => {
             if (deleting) return;
-            if (!confirm("このプランを削除しますか？")) return;
+            if (!confirm(tt("このプランを削除しますか？", "Delete this plan?"))) return;
             runDelete(async () => {
               try { assertActionOk(await deletePlanAction(record.id)); router.refresh(); }
-              catch (e) { alert(e instanceof Error ? e.message : "削除に失敗しました"); }
+              catch (e) { alert(e instanceof Error ? e.message : tt("削除に失敗しました", "Couldn't delete")); }
             });
           }} disabled={deleting}
             className="p-1.5 text-gray-300 hover:text-red-500 hover:bg-red-50 rounded-lg transition disabled:opacity-50">
@@ -229,6 +236,7 @@ function SessionPassItem({ pass, sessionPassPriceMap, isAdmin, memberNames }: {
   pass: SessionPass; sessionPassPriceMap: SessionPassPriceMap; isAdmin: boolean; memberNames: MemberNames;
 }) {
   const router = useRouter();
+  const tt = makeT(useLang());
   const [editing, setEditing] = useState(false);
   const { locked: deleting, run: runDelete } = useSubmitLock();
   const { locked: loading, run } = useSubmitLock();
@@ -250,7 +258,7 @@ function SessionPassItem({ pass, sessionPassPriceMap, isAdmin, memberNames }: {
     <form action={handleEdit} className="bg-amber-50 rounded-xl p-3 border border-amber-200 space-y-2 my-1">
       <input type="hidden" name="personCount" value={personCount} />
       <div>
-        <p className="text-xs font-medium text-gray-600 mb-1">人数</p>
+        <p className="text-xs font-medium text-gray-600 mb-1">{tt("人数", "People")}</p>
         <div className="flex gap-2">
           {[1, 2].map((n) => (
             <button key={n} type="button"
@@ -263,13 +271,13 @@ function SessionPassItem({ pass, sessionPassPriceMap, isAdmin, memberNames }: {
               className={`flex-1 py-1.5 rounded-lg border text-xs font-medium transition ${
                 personCount === n ? "bg-amber-500 border-amber-500 text-white" : "border-gray-300 text-gray-600 hover:bg-gray-50"
               }`}
-            >{n}名様</button>
+            >{tt(`${n}名様`, n === 1 ? "1 person" : `${n} people`)}</button>
           ))}
         </div>
       </div>
       <div className="flex gap-2">
         <div className="flex-1 min-w-0">
-          <p className="text-xs font-medium text-gray-600 mb-1">回数</p>
+          <p className="text-xs font-medium text-gray-600 mb-1">{tt("回数", "Sessions")}</p>
           <input name="totalCount" type="number" min="1" required value={totalCount}
             onChange={(e) => {
               setTotalCount(e.target.value);
@@ -280,33 +288,33 @@ function SessionPassItem({ pass, sessionPassPriceMap, isAdmin, memberNames }: {
             className={inputClass} />
         </div>
         <div className="flex-1 min-w-0">
-          <p className="text-xs font-medium text-gray-600 mb-1">金額（税込）</p>
+          <p className="text-xs font-medium text-gray-600 mb-1">{tt("金額（税込）", "Amount (incl. tax)")}</p>
           <input name="price" type="number" min="0" step="1" value={price}
             onChange={(e) => setPrice(e.target.value)} className={inputClass} />
         </div>
       </div>
       <div className="flex gap-2">
         <div className="flex-1 min-w-0">
-          <p className="text-xs font-medium text-gray-600 mb-1">購入日</p>
+          <p className="text-xs font-medium text-gray-600 mb-1">{tt("購入日", "Purchase date")}</p>
           <input name="purchasedAt" type="date" required defaultValue={pass.purchasedAt} className={inputClass} />
         </div>
         <div className="flex-1 min-w-0">
-          <p className="text-xs font-medium text-gray-600 mb-1">有効期限</p>
+          <p className="text-xs font-medium text-gray-600 mb-1">{tt("有効期限", "Expiry date")}</p>
           <input name="expiredAt" type="date" defaultValue={pass.expiredAt} className={inputClass} />
         </div>
       </div>
       <div>
-        <p className="text-xs font-medium text-gray-600 mb-1">メモ</p>
-        <input name="note" defaultValue={pass.note} placeholder="備考など" className={inputClass} />
+        <p className="text-xs font-medium text-gray-600 mb-1">{tt("メモ", "Notes")}</p>
+        <input name="note" defaultValue={pass.note} placeholder={tt("備考など", "Any notes")} className={inputClass} />
       </div>
       <div className="flex gap-2 pt-1">
         <button type="button" onClick={() => setEditing(false)}
           className="flex-1 py-2 rounded-xl border border-gray-200 text-xs font-medium text-gray-600 hover:bg-gray-50">
-          キャンセル
+          {tt("キャンセル", "Cancel")}
         </button>
         <button type="submit" disabled={loading}
           className="flex-1 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:bg-amber-300 text-white text-xs font-semibold flex items-center justify-center gap-1">
-          {loading && <Spinner size={12} />}{loading ? "保存中..." : "保存する"}
+          {loading && <Spinner size={12} />}{loading ? tt("保存中...", "Saving...") : tt("保存する", "Save")}
         </button>
       </div>
     </form>
@@ -321,14 +329,14 @@ function SessionPassItem({ pass, sessionPassPriceMap, isAdmin, memberNames }: {
     )}>
       <Ticket size={12} className={pass.remainingCount === 0 ? "text-gray-300" : "text-amber-500"} />
       <div className="flex-1">
-        <span className="font-semibold">{pass.totalCount}回券</span>
-        {pass.personCount === 2 && <span className="ml-1 text-gray-500">2名様</span>}
+        <span className="font-semibold">{tt(`${pass.totalCount}回券`, `${pass.totalCount}-session pass`)}</span>
+        {pass.personCount === 2 && <span className="ml-1 text-gray-500">{tt("2名様", "2 people")}</span>}
         <span className={cn("ml-2 font-bold",
           pass.remainingCount === 0 ? "text-gray-400" :
           pass.remainingCount <= 2  ? "text-red-600"  : "text-amber-700")}>
-          残り{pass.remainingCount}回
+          {tt(`残り${pass.remainingCount}回`, `${pass.remainingCount} left`)}
         </span>
-        {pass.remainingCount === 0 && <span className="ml-1 text-gray-400">（使い切り）</span>}
+        {pass.remainingCount === 0 && <span className="ml-1 text-gray-400">{tt("（使い切り）", "(used up)")}</span>}
         <AuthorStamp
           createdByName={pass.createdById ? memberNames[pass.createdById] : undefined}
           createdAt={pass.createdAt}
@@ -337,7 +345,7 @@ function SessionPassItem({ pass, sessionPassPriceMap, isAdmin, memberNames }: {
           className="mt-0.5"
         />
       </div>
-      <span className="text-gray-400 self-start">{pass.purchasedAt}{pass.expiredAt && `～${pass.expiredAt}`}</span>
+      <span className="text-gray-400 self-start">{pass.purchasedAt}{pass.expiredAt && `${tt("～", " – ")}${pass.expiredAt}`}</span>
       {isAdmin && (
         <div className="flex items-center gap-0.5">
           <button onClick={() => setEditing(true)}
@@ -346,10 +354,10 @@ function SessionPassItem({ pass, sessionPassPriceMap, isAdmin, memberNames }: {
           </button>
           <button onClick={() => {
             if (deleting) return;
-            if (!confirm("この回数券を削除しますか？")) return;
+            if (!confirm(tt("この回数券を削除しますか？", "Delete this session pass?"))) return;
             runDelete(async () => {
               try { assertActionOk(await deleteSessionPassAction(pass.id)); router.refresh(); }
-              catch (e) { alert(e instanceof Error ? e.message : "削除に失敗しました"); }
+              catch (e) { alert(e instanceof Error ? e.message : tt("削除に失敗しました", "Couldn't delete")); }
             });
           }} disabled={deleting}
             className="p-1 text-gray-300 hover:text-red-400 transition disabled:opacity-50">
@@ -366,7 +374,8 @@ function SessionPassList({ passes, sessionPassPriceMap, isAdmin, memberNames }: 
   passes: SessionPass[]; sessionPassPriceMap: SessionPassPriceMap; isAdmin: boolean; memberNames: MemberNames;
 }) {
   const [showUsed, setShowUsed] = useState(false);
-  if (passes.length === 0) return <p className="text-xs text-gray-400 py-1">回数券なし</p>;
+  const tt = makeT(useLang());
+  if (passes.length === 0) return <p className="text-xs text-gray-400 py-1">{tt("回数券なし", "No session passes")}</p>;
 
   const live = passes.filter((p) => p.remainingCount > 0);
   const used = passes.filter((p) => p.remainingCount <= 0);
@@ -384,7 +393,7 @@ function SessionPassList({ passes, sessionPassPriceMap, isAdmin, memberNames }: 
         ) : (
           <button type="button" onClick={() => setShowUsed(true)}
             className="w-full text-left text-xs text-gray-500 hover:text-gray-700 px-3 py-2 rounded-xl border border-dashed border-gray-200">
-            使い切った回数券 {used.length}枚を見る
+            {tt(`使い切った回数券 ${used.length}枚を見る`, `Show ${used.length} used-up pass${used.length === 1 ? "" : "es"}`)}
           </button>
         )
       )}
@@ -403,6 +412,7 @@ function CustomerGroup({ customer, plans, passes, planDefaults, sessionPassPrice
   planDefaults: PlanDefault[]; sessionPassPriceMap: SessionPassPriceMap; isAdmin: boolean; memberNames: MemberNames;
   defaultOpen?: boolean;
 }) {
+  const tt = makeT(useLang());
   const [expanded, setExpanded] = useState(!!defaultOpen);
   const [showAddPass, setShowAddPass] = useState(false);
 
@@ -416,22 +426,25 @@ function CustomerGroup({ customer, plans, passes, planDefaults, sessionPassPrice
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <p className="text-sm font-bold text-gray-900">{customer.fullName}</p>
-            {customer.status === "inactive" && <span className="text-[10px] text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded-full">退会</span>}
+            {customer.status === "inactive" && <span className="text-[10px] text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded-full">{tt("退会", "Left")}</span>}
             {totalRemaining > 0 ? (
               <span className={cn(
                 "inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full font-semibold border",
                 totalRemaining <= 2 ? "text-red-700 bg-red-50 border-red-200" : "text-amber-700 bg-amber-50 border-amber-200",
               )}>
-                <Ticket size={10} /> 残り{totalRemaining}回
+                <Ticket size={10} /> {tt(`残り${totalRemaining}回`, `${totalRemaining} left`)}
               </span>
             ) : passes.length > 0 ? (
-              <span className="text-xs text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full">使い切り</span>
+              <span className="text-xs text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full">{tt("使い切り", "Used up")}</span>
             ) : null}
           </div>
           <p className="text-xs text-gray-400 mt-0.5">
             {latest
-              ? <>最新 {latest.totalCount}回券{latest.price != null && ` ¥${latest.price.toLocaleString("ja-JP")}`}・{latest.purchasedAt} 購入</>
-              : "回数券なし"}
+              ? tt(
+                  `最新 ${latest.totalCount}回券${latest.price != null ? ` ¥${latest.price.toLocaleString("ja-JP")}` : ""}・${latest.purchasedAt} 購入`,
+                  `Latest: ${latest.totalCount}-session pass${latest.price != null ? ` ¥${latest.price.toLocaleString("ja-JP")}` : ""} · bought ${latest.purchasedAt}`,
+                )
+              : tt("回数券なし", "No session passes")}
           </p>
         </div>
         <div className="flex-shrink-0 text-gray-400">
@@ -450,7 +463,7 @@ function CustomerGroup({ customer, plans, passes, planDefaults, sessionPassPrice
             isAdmin && (
               <button onClick={() => setShowAddPass(true)}
                 className="mt-2 flex items-center gap-1.5 text-xs text-amber-600 hover:text-amber-700 font-medium">
-                <Plus size={13} /> 回数券を追加
+                <Plus size={13} /> {tt("回数券を追加", "Add session pass")}
               </button>
             )
           )}
@@ -458,7 +471,7 @@ function CustomerGroup({ customer, plans, passes, planDefaults, sessionPassPrice
           {/* 月額プランはもう使わない。以前の記録がある人だけ、直せるように残す */}
           {plans.length > 0 && (
             <div className="mt-4 pt-3 border-t border-gray-100">
-              <p className="text-[11px] font-semibold text-gray-400 mb-1">月額プラン（以前の記録）</p>
+              <p className="text-[11px] font-semibold text-gray-400 mb-1">{tt("月額プラン（以前の記録）", "Monthly plan (old records)")}</p>
               {plans.map((p) => (
                 <PlanItem key={p.id} record={p} customer={customer}
                   planDefaults={planDefaults} isAdmin={isAdmin} memberNames={memberNames} />
@@ -476,14 +489,15 @@ function AddPassPanel({ customers, onClose }: {
   customers: Customer[]; onClose: () => void;
 }) {
   const [customerId, setCustomerId] = useState("");
+  const tt = makeT(useLang());
   return (
     <div className="bg-white rounded-2xl border-2 border-amber-300 p-4 mb-4 shadow-sm space-y-3">
       <div className="flex items-center justify-between">
-        <p className="text-sm font-bold text-gray-900 flex items-center gap-1.5"><Ticket size={15} className="text-amber-500" /> 回数券を追加</p>
-        <button onClick={onClose} className="text-gray-400 hover:text-gray-600" aria-label="閉じる"><X size={16} /></button>
+        <p className="text-sm font-bold text-gray-900 flex items-center gap-1.5"><Ticket size={15} className="text-amber-500" /> {tt("回数券を追加", "Add session pass")}</p>
+        <button onClick={onClose} className="text-gray-400 hover:text-gray-600" aria-label={tt("閉じる", "Close")}><X size={16} /></button>
       </div>
       <div>
-        <p className="text-xs font-semibold text-gray-600 mb-1.5">顧客</p>
+        <p className="text-xs font-semibold text-gray-600 mb-1.5">{tt("顧客", "Client")}</p>
         <CustomerPicker customers={customers} value={customerId} onChange={setCustomerId} />
       </div>
       {customerId && (
@@ -500,6 +514,7 @@ export function PlansClient({ customers, plans, sessionPasses, planDefaults, ses
   customers: Customer[]; plans: CustomerPlanRecord[]; sessionPasses: SessionPass[];
   planDefaults: PlanDefault[]; sessionPassPriceMap: SessionPassPriceMap; isAdmin: boolean; memberNames?: MemberNames;
 }) {
+  const tt = makeT(useLang());
   const [showAdd, setShowAdd] = useState(false);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("live");
@@ -550,12 +565,12 @@ export function PlansClient({ customers, plans, sessionPasses, planDefaults, ses
   return (
     <div className="p-4 md:p-6 max-w-4xl mx-auto pb-24">
       <PageTitle
-        title="回数券"
-        sub={`残っている人 ${liveCount}名`}
+        title={tt("回数券", "Session passes")}
+        sub={tt(`残っている人 ${liveCount}名`, `${liveCount} clients with sessions left`)}
         right={isAdmin && !showAdd ? (
           <button onClick={() => setShowAdd(true)}
             className="hidden md:flex items-center gap-2 bg-gold-500 hover:bg-gold-600 text-white font-semibold px-4 py-2 rounded-xl text-sm transition">
-            <Plus size={16} /> 回数券を追加
+            <Plus size={16} /> {tt("回数券を追加", "Add session pass")}
           </button>
         ) : undefined}
       />
@@ -567,13 +582,13 @@ export function PlansClient({ customers, plans, sessionPasses, planDefaults, ses
       <div className="mb-3 relative">
         <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
         <input type="search" value={search} onChange={(e) => setSearch(e.target.value)}
-          placeholder="名前の一部で検索（例：堀、田中）"
+          placeholder={tt("名前の一部で検索（例：堀、田中）", "Search by part of a name")}
           className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-gray-300 text-[16px] md:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
       </div>
 
       {!search && (
         <div className={cn(tabsWrap, "mb-3")}>
-          {([["live", `残りあり ${liveCount}`], ["all", "すべて"]] as const).map(([key, label]) => (
+          {([["live", tt(`残りあり ${liveCount}`, `Sessions left ${liveCount}`)], ["all", tt("すべて", "All")]] as const).map(([key, label]) => (
             <button key={key} onClick={() => setFilter(key)} className={tabButton(filter === key)}>
               {label}
             </button>
@@ -583,7 +598,7 @@ export function PlansClient({ customers, plans, sessionPasses, planDefaults, ses
 
       {filtered.length === 0 ? (
         <p className="text-center text-sm text-gray-400 py-12">
-          {search ? "見つかりません。字を減らすか、別の書き方で試してください" : "回数券が残っている人はいません"}
+          {search ? tt("見つかりません。字を減らすか、別の書き方で試してください", "Nothing found. Try fewer letters or a different spelling") : tt("回数券が残っている人はいません", "No one has sessions left")}
         </p>
       ) : (
         <div className="space-y-2">
@@ -598,7 +613,7 @@ export function PlansClient({ customers, plans, sessionPasses, planDefaults, ses
       {isAdmin && !showAdd && (
         <button onClick={() => { setShowAdd(true); window.scrollTo({ top: 0, behavior: "smooth" }); }}
           className="md:hidden fixed bottom-6 right-4 w-14 h-14 bg-amber-500 hover:bg-amber-600 active:scale-95 text-white rounded-full shadow-lg shadow-amber-200 flex items-center justify-center transition z-30"
-          aria-label="回数券を追加">
+          aria-label={tt("回数券を追加", "Add session pass")}>
           <Plus size={26} />
         </button>
       )}

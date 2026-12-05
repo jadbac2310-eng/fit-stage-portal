@@ -55,3 +55,9 @@ export const DELIVERY_MODE_EN: Record<string, string> = { store: "Studio", onsit
 export const VENUE_KIND_EN: Record<string, string> = {
   none: "None", store: "FIT STAGE", gym: "Rental gym", fct: "FCT", avenir: "Avenir",
 };
+
+/** 月の見出し「2026年12月」／「Dec 2026」（month は 1〜12） */
+export function monthLabel(lang: Lang, year: number, month: number): string {
+  if (lang === "en") return new Date(year, month - 1, 1).toLocaleDateString("en-US", { year: "numeric", month: "short" });
+  return `${year}年${month}月`;
+}

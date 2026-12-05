@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { Send, Bot, User, BookOpen, Pencil, Trash2, List, Loader2, Paperclip, X, FileText, Image as ImageIcon } from "lucide-react";
 import Link from "next/link";
 import { MarkdownRenderer } from "@/components/markdown-renderer";
+import { useLang, useT } from "@/components/i18n/lang-provider";
 
 type TextPart = { kind: "text"; text: string };
 type ToolPart = { kind: "tool"; name: string; input: Record<string, unknown>; result?: Record<string, unknown> };
@@ -26,6 +27,14 @@ const TOOL_LABELS: Record<string, string> = {
   update_page:  "ページを更新",
   delete_page:  "ページを削除",
 };
+const TOOL_LABELS_EN: Record<string, string> = {
+  list_folders: "Checking folders",
+  list_pages:   "Checking pages",
+  get_page:     "Reading page",
+  create_page:  "Creating page",
+  update_page:  "Updating page",
+  delete_page:  "Deleting page",
+};
 
 const TOOL_ICONS: Record<string, React.ReactNode> = {
   list_folders: <List size={13} />,
@@ -41,7 +50,8 @@ const MAX_FILE_SIZE = 3 * 1024 * 1024; // 3MB per file
 const MAX_TOTAL_SIZE = 3 * 1024 * 1024; // 3MB total
 
 function ToolChip({ tool, loading }: { tool: ToolPart; loading?: boolean }) {
-  const label = TOOL_LABELS[tool.name] ?? tool.name;
+  const en = useLang() === "en";
+  const label = (en ? TOOL_LABELS_EN[tool.name] : TOOL_LABELS[tool.name]) ?? tool.name;
   const icon = TOOL_ICONS[tool.name];
   const isCreate = tool.name === "create_page";
   const isUpdate = tool.name === "update_page";
@@ -57,10 +67,10 @@ function ToolChip({ tool, loading }: { tool: ToolPart; loading?: boolean }) {
       "bg-blue-50 text-blue-600"
     }`}>
       {loading ? <Loader2 size={12} className="animate-spin" /> : icon}
-      <span>{label}{title ? `：${title}` : ""}</span>
+      <span>{label}{title ? (en ? `: ${title}` : `：${title}`) : ""}</span>
       {!loading && (isCreate || isUpdate) && slug && folder && (
         <Link href={`/wiki/${encodeURIComponent(folder)}/${slug}`} className="underline hover:no-underline ml-1">
-          開く →
+          {en ? "Open →" : "開く →"}
         </Link>
       )}
     </div>
@@ -134,6 +144,7 @@ function AssistantMessage({ parts, streaming }: { parts: MessageParts[]; streami
   const textParts = parts.filter((p): p is TextPart => p.kind === "text");
   const toolParts = parts.filter((p): p is ToolPart => p.kind === "tool");
   const fullText = textParts.map((p) => p.text).join("");
+  const t = useT();
 
   return (
     <div className="flex gap-3">
@@ -155,7 +166,7 @@ function AssistantMessage({ parts, streaming }: { parts: MessageParts[]; streami
         )}
         {streaming && !fullText && toolParts.length === 0 && (
           <div className="flex items-center gap-2 text-sm text-gray-400">
-            <Loader2 size={14} className="animate-spin" /> 考え中...
+            <Loader2 size={14} className="animate-spin" /> {t("考え中...", "Thinking...")}
           </div>
         )}
       </div>
@@ -174,6 +185,7 @@ export function WikiAgentClient() {
   const bottomRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const t = useT();
 
   const editSlug = searchParams.get("edit") ?? undefined;
 
@@ -196,11 +208,11 @@ export function WikiAgentClient() {
 
     for (const file of files) {
       if (file.size > MAX_FILE_SIZE) {
-        alert(`「${file.name}」は3MBを超えています`);
+        alert(t(`「${file.name}」は3MBを超えています`, `"${file.name}" is over 3MB`));
         continue;
       }
       if (currentTotal + file.size > MAX_TOTAL_SIZE) {
-        alert("添付ファイルの合計が3MBを超えます");
+        alert(t("添付ファイルの合計が3MBを超えます", "Attachments add up to more than 3MB"));
         break;
       }
 
@@ -231,7 +243,7 @@ export function WikiAgentClient() {
     } catch (e) {
       setMessages((prev) => {
         const msgs = [...prev];
-        msgs[msgs.length - 1].parts.push({ kind: "text", text: `エラーが発生しました: ${String(e)}` });
+        msgs[msgs.length - 1].parts.push({ kind: "text", text: t(`エラーが発生しました: ${String(e)}`, `Something went wrong: ${String(e)}`) });
         return msgs;
       });
     } finally {
@@ -335,7 +347,7 @@ export function WikiAgentClient() {
       setMessages((prev) => {
         const msgs = [...prev];
         const last = msgs[msgs.length - 1];
-        last.parts.push({ kind: "text", text: `エラーが発生しました: ${String(e)}` });
+        last.parts.push({ kind: "text", text: t(`エラーが発生しました: ${String(e)}`, `Something went wrong: ${String(e)}`) });
         return msgs;
       });
     } finally {
@@ -354,9 +366,9 @@ export function WikiAgentClient() {
             <div className="w-14 h-14 bg-blue-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
               <Bot size={28} className="text-white" />
             </div>
-            <p className="text-base font-semibold text-gray-800">会社のビジョンやルールを<br/>ページにまとめてもらえます</p>
+            <p className="text-base font-semibold text-gray-800">{t("会社のビジョンやルールを", "The agent can turn the company's vision and rules")}<br/>{t("ページにまとめてもらえます", "into handbook pages")}</p>
             <p className="text-xs text-gray-400 mt-2 flex items-center justify-center gap-1">
-              <Paperclip size={11} /> 画像やテキストファイルを添付できます
+              <Paperclip size={11} /> {t("画像やテキストファイルを添付できます", "You can attach images or text files")}
             </p>
             <div className="mt-4 flex flex-wrap justify-center gap-2">
               {[
@@ -407,7 +419,7 @@ export function WikiAgentClient() {
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={loading || !canAttachMore}
-            title="ファイルを添付（画像・テキスト、合計3MBまで）"
+            title={t("ファイルを添付（画像・テキスト、合計3MBまで）", "Attach files (images or text, 3MB total)")}
             className="w-10 h-10 flex-shrink-0 flex items-center justify-center rounded-xl border border-gray-200 text-gray-400 hover:text-blue-600 hover:border-blue-300 disabled:opacity-40 transition"
           >
             {attachedFiles.length > 0
@@ -431,7 +443,7 @@ export function WikiAgentClient() {
             onKeyDown={(e) => {
               if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); submit(); }
             }}
-            placeholder="例）キャンセルのルールをページにして"
+            placeholder={t("例）キャンセルのルールをページにして", "e.g. Make a page about the cancellation rules")}
             rows={2}
             disabled={loading}
             className="flex-1 resize-none px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-50"
@@ -446,7 +458,7 @@ export function WikiAgentClient() {
         </div>
 
         <p className="text-[10px] text-gray-400 mt-1.5 flex items-center gap-1">
-          <ImageIcon size={10} />画像（JPEG/PNG/WEBP/GIF）・テキスト・Markdownファイル対応　合計3MBまで
+          <ImageIcon size={10} />{t("画像（JPEG/PNG/WEBP/GIF）・テキスト・Markdownファイル対応　合計3MBまで", "Images (JPEG/PNG/WEBP/GIF), text and Markdown files, 3MB total")}
         </p>
       </div>
     </div>

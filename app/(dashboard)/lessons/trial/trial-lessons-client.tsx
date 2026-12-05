@@ -94,7 +94,7 @@ function CourseBadge({ course, amount, onsitePrice, pair, storePair }: { course?
   }
   if (standard && storePair) return badge(tt("体験（2名）・¥9,900", "Trial (2) · ¥9,900"));
   if (!course && amount == null) return null;
-  return badge(`${courseLabel(course ?? TRIAL_LESSON_COURSE_NAME, lang)}${amount != null ? `・¥${amount.toLocaleString("ja-JP")}` : ""}`);
+  return badge(`${courseLabel(course ?? TRIAL_LESSON_COURSE_NAME, lang)}${amount != null ? `${tt("・", " · ")}¥${amount.toLocaleString("ja-JP")}` : ""}`);
 }
 
 // ─── 備考（申込フォームの回答） ───────────────────────
@@ -510,7 +510,7 @@ function LessonForm({
         <label className={labelClass}><User size={12} /> {tt("営業担当者", "Sales")} <span className="text-red-500">*</span></label>
         <select name="salesMemberId" required defaultValue={defaultValues?.salesMemberId ?? ""} className={inputClass}>
           <option value="">{tt("営業担当者を選択...", "Choose sales...")}</option>
-          {members.map((m) => <option key={m.id} value={m.id}>{m.name}{m.role ? `（${m.role}）` : ""}</option>)}
+          {members.map((m) => <option key={m.id} value={m.id}>{m.name}{m.role ? tt(`（${m.role}）`, ` (${m.role})`) : ""}</option>)}
         </select>
       </div>
 
@@ -518,7 +518,7 @@ function LessonForm({
         <label className={labelClass}><User size={12} /> {tt("トレーニング担当者", "Trainer")}</label>
         <select name="trainerMemberId" defaultValue={defaultValues?.trainerMemberId ?? ""} className={inputClass}>
           <option value="">{tt("未定", "Not decided")}</option>
-          {members.map((m) => <option key={m.id} value={m.id}>{m.name}{m.role ? `（${m.role}）` : ""}</option>)}
+          {members.map((m) => <option key={m.id} value={m.id}>{m.name}{m.role ? tt(`（${m.role}）`, ` (${m.role})`) : ""}</option>)}
         </select>
       </div>
 
@@ -606,19 +606,19 @@ function LessonForm({
         <input type="hidden" name="avenirStoreId" value={avenirStoreId} />
         {storeId && (
           <VenueFeeField label={tt("店舗の利用料（税込）", "Studio fee (incl. tax)")} name="storeFee" value={storeFee}
-            onChange={setStoreFee} isAdmin={isAdmin} note={"マスタの料金が初期値です。利益の計算でこの額を差し引きます。"} />
+            onChange={setStoreFee} isAdmin={isAdmin} note={tt("マスタの料金が初期値です。利益の計算でこの額を差し引きます。", "Defaults to the venue list price. This amount is taken off when calculating profit.")} />
         )}
         {rentalGymId && (
           <VenueFeeField label={tt("レンタルジム代（税込）", "Rental gym fee (incl. tax)")} name="rentalGymFee" value={rentalGymFee}
-            onChange={setRentalGymFee} isAdmin={isAdmin} note={"マスタの料金が初期値です。利益の計算でこの額を差し引きます。"} />
+            onChange={setRentalGymFee} isAdmin={isAdmin} note={tt("マスタの料金が初期値です。利益の計算でこの額を差し引きます。", "Defaults to the venue list price. This amount is taken off when calculating profit.")} />
         )}
         {fctStoreId && (
           <VenueFeeField label={tt("FCT店舗の利用料（税込）", "FCT venue fee (incl. tax)")} name="fctStoreFee" value={fctStoreFee}
-            onChange={setFctStoreFee} isAdmin={isAdmin} note={"マスタの料金が初期値です。利益の計算でこの額を差し引きます。"} />
+            onChange={setFctStoreFee} isAdmin={isAdmin} note={tt("マスタの料金が初期値です。利益の計算でこの額を差し引きます。", "Defaults to the venue list price. This amount is taken off when calculating profit.")} />
         )}
         {avenirStoreId && (
           <VenueFeeField label={tt("アヴニール店舗の利用料（税込）", "Avenir venue fee (incl. tax)")} name="avenirStoreFee" value={avenirStoreFee}
-            onChange={setAvenirStoreFee} isAdmin={isAdmin} note={"マスタの料金が初期値です。利益の計算でこの額を差し引きます。"} />
+            onChange={setAvenirStoreFee} isAdmin={isAdmin} note={tt("マスタの料金が初期値です。利益の計算でこの額を差し引きます。", "Defaults to the venue list price. This amount is taken off when calculating profit.")} />
         )}
       </div>
 
@@ -682,11 +682,11 @@ function LessonForm({
       {/* 金額はトレーナーには触らせない。編集で消えないよう、今の値はそのまま持っておく */}
       {isAdmin ? (
         <div>
-          <label className={labelClass}><Coins size={12} /> 金額（この回だけ）</label>
+          <label className={labelClass}><Coins size={12} /> {tt("金額（この回だけ）", "Amount (this session only)")}</label>
           <input name="amount" type="number" min="0" inputMode="numeric"
-            defaultValue={defaultValues?.amount ?? ""} placeholder="空欄なら料金区分の単価"
+            defaultValue={defaultValues?.amount ?? ""} placeholder={tt("空欄なら料金区分の単価", "Empty = price for the price type")}
             className={inputClass} />
-          <p className="text-xs text-gray-400 mt-1">いつもと違う金額のときだけ入力してください。</p>
+          <p className="text-xs text-gray-400 mt-1">{tt("いつもと違う金額のときだけ入力してください。", "Only enter this if the amount is different from usual.")}</p>
         </div>
       ) : (
         <input type="hidden" name="amount" defaultValue={defaultValues?.amount ?? ""} />

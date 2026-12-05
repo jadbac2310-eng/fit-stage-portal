@@ -1694,7 +1694,7 @@ function HourlyTaskModal({
 
   async function handleDelete() {
     if (!editTask || deleting) return;
-    if (!confirm("この業務を削除しますか？")) return;
+    if (!confirm(tt("この業務を削除しますか？", "Delete this work shift?"))) return;
     runDelete(async () => {
       try {
         assertActionOk(await deleteHourlyTaskAction(editTask.id));
@@ -1711,25 +1711,25 @@ function HourlyTaskModal({
       <div className="absolute inset-0 bg-black/40" onClick={onClose} />
       <div className="relative bg-white w-full md:max-w-md md:rounded-3xl rounded-t-3xl shadow-2xl max-h-[92vh] overflow-y-auto">
         <div className="sticky top-0 bg-white flex items-center justify-between px-5 py-4 border-b border-gray-100">
-          <p className="text-base font-bold text-gray-900">{isEdit ? "業務を編集" : "業務を追加"}</p>
+          <p className="text-base font-bold text-gray-900">{isEdit ? tt("業務を編集", "Edit work shift") : tt("業務を追加", "Add work shift")}</p>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600 p-1"><X size={20} /></button>
         </div>
 
         <form onSubmit={onSubmit} className="p-5 space-y-4">
           <div>
-            <label className="text-xs font-semibold text-gray-500 mb-1 block">担当者 <span className="text-red-400">*</span></label>
+            <label className="text-xs font-semibold text-gray-500 mb-1 block">{tt("担当者", "Staff")} <span className="text-red-400">*</span></label>
             <select name="memberId" defaultValue={editTask?.memberId ?? ""} required
               className="w-full px-3 py-2.5 rounded-xl border border-gray-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
-              <option value="" disabled>選択してください</option>
+              <option value="" disabled>{tt("選択してください", "Select")}</option>
               {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
             </select>
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-gray-500 mb-1 block">業務内容 <span className="text-red-400">*</span></label>
+            <label className="text-xs font-semibold text-gray-500 mb-1 block">{tt("業務内容", "Task")} <span className="text-red-400">*</span></label>
             <input name="title" defaultValue={editTask?.title ?? ""} required
               className="w-full px-3 py-2.5 rounded-xl border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-              placeholder="例: 事務作業、SNS運用" />
+              placeholder={tt("例: 事務作業、SNS運用", "e.g. Admin work, social media")} />
           </div>
 
           <div>
@@ -1743,7 +1743,7 @@ function HourlyTaskModal({
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-gray-500 mb-1 block">終了</label>
+            <label className="text-xs font-semibold text-gray-500 mb-1 block">{tt("終了", "End")}</label>
             <div className="flex gap-2">
               <input type="date" name="endDate" value={endDate} onChange={(e) => setEndDate(e.target.value)} required
                 className="flex-1 min-w-0 px-3 py-2.5 rounded-xl border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
@@ -1753,31 +1753,31 @@ function HourlyTaskModal({
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-gray-500 mb-1 block">時給（円） <span className="text-red-400">*</span></label>
+            <label className="text-xs font-semibold text-gray-500 mb-1 block">{tt("時給（円）", "Hourly rate (¥)")} <span className="text-red-400">*</span></label>
             <input type="number" name="hourlyRate" min="0" step="1" defaultValue={editTask?.hourlyRate ?? ""} required
               className="w-full px-3 py-2.5 rounded-xl border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-gray-500 mb-1 block">場所 <span className="text-gray-300 font-normal">（任意）</span></label>
+            <label className="text-xs font-semibold text-gray-500 mb-1 block">{tt("場所", "Location")} <span className="text-gray-300 font-normal">{tt("（任意）", "(optional)")}</span></label>
             <input name="location" defaultValue={editTask?.location ?? ""}
               className="w-full px-3 py-2.5 rounded-xl border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
 
           {isEdit && (
             <div>
-              <label className="text-xs font-semibold text-gray-500 mb-1 block">ステータス</label>
+              <label className="text-xs font-semibold text-gray-500 mb-1 block">{tt("ステータス", "Status")}</label>
               <select name="status" value={status} onChange={(e) => setStatus(e.target.value as HourlyTask["status"])}
                 className="w-full px-3 py-2.5 rounded-xl border border-gray-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
-                <option value="scheduled">予定</option>
-                <option value="completed">完了</option>
-                <option value="cancelled">キャンセル</option>
+                <option value="scheduled">{tt("予定", "Scheduled")}</option>
+                <option value="completed">{tt("完了", "Done")}</option>
+                <option value="cancelled">{tt("キャンセル", "Cancelled")}</option>
               </select>
             </div>
           )}
 
           <div>
-            <label className="text-xs font-semibold text-gray-500 mb-1 block">メモ <span className="text-gray-300 font-normal">（任意）</span></label>
+            <label className="text-xs font-semibold text-gray-500 mb-1 block">{tt("メモ", "Note")} <span className="text-gray-300 font-normal">{tt("（任意）", "(optional)")}</span></label>
             <textarea name="note" defaultValue={editTask?.note ?? ""} rows={3}
               className="w-full px-3 py-2.5 rounded-xl border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none" />
           </div>
@@ -1797,7 +1797,7 @@ function HourlyTaskModal({
           {isEdit && (
             <button type="button" onClick={handleDelete} disabled={deleting}
               className="w-full flex items-center justify-center gap-1.5 text-xs font-medium text-red-600 bg-red-50 border border-red-200 hover:bg-red-100 rounded-xl py-2.5 transition disabled:opacity-50">
-              {deleting ? <Spinner size={13} /> : <Trash2 size={13} />} {deleting ? "削除中…" : "この業務を削除"}
+              {deleting ? <Spinner size={13} /> : <Trash2 size={13} />} {deleting ? tt("削除中…", "Deleting…") : tt("この業務を削除", "Delete this work shift")}
             </button>
           )}
         </form>
@@ -1943,7 +1943,7 @@ function TimelineView({
           {allDayItems.map((it) => (
             <button key={`${it.type}-${it.id}`} onClick={() => onEditPersonal?.(it)}
               className={cn("text-xs font-medium px-2 py-1 rounded-lg", COLOR_MAP[it.color ?? "blue"].chip)}>
-              {tt("終日", "All day")}・{it.customerName}
+              {tt("終日", "All day")}{tt("・", " · ")}{it.customerName}
             </button>
           ))}
         </div>

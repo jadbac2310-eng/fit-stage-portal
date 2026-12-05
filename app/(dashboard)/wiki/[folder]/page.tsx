@@ -8,6 +8,8 @@ import { wikiAgent, wikiPage } from "@/lib/paths";
 import { cn } from "@/lib/cn";
 import { CHAPTERS, chapterOf } from "../handbook";
 import { serif } from "../fonts";
+import { getLang } from "@/lib/i18n-server";
+import { makeT, dateLocale } from "@/lib/i18n";
 
 function toExcerpt(markdown: string, maxLen = 120): string {
   return markdown
@@ -37,10 +39,12 @@ export default async function WikiFolderPage({
 }) {
   const { folder } = await params;
   const decodedFolder = decodeURIComponent(folder);
-  const [pages, isAdmin] = await Promise.all([
+  const [pages, isAdmin, lang] = await Promise.all([
     getWikiPagesByFolder(decodedFolder),
     getCurrentIsAdmin(),
+    getLang(),
   ]);
+  const t = makeT(lang);
   const ch = chapterOf(decodedFolder);
   const Icon = ch.icon;
   const idx = CHAPTERS.findIndex((c) => c.folder === decodedFolder);
@@ -53,7 +57,7 @@ export default async function WikiFolderPage({
           href="/wiki"
           className="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-800 transition mb-5"
         >
-          <ChevronLeft size={15} /> ビジョン・ルール
+          <ChevronLeft size={15} /> {t("ビジョン・ルール", "Vision & rules")}
         </Link>
 
         <div className="flex items-start justify-between gap-4">
@@ -68,7 +72,7 @@ export default async function WikiFolderPage({
               <h1 className="text-2xl font-semibold text-gray-900 leading-tight mt-0.5" style={SERIF}>
                 {decodedFolder}
               </h1>
-              {ch.lead && <p className="text-xs text-gray-500 mt-1">{ch.lead}</p>}
+              {ch.lead && <p className="text-xs text-gray-500 mt-1">{lang === "en" ? ch.leadEn ?? ch.lead : ch.lead}</p>}
             </div>
           </div>
           <div className="hidden md:flex items-center gap-2 flex-shrink-0">
@@ -78,7 +82,7 @@ export default async function WikiFolderPage({
                 href={wikiAgent({ folder: decodedFolder })}
                 className="flex items-center gap-2 bg-[#0f0f0f] hover:bg-black text-[#C9A84C] font-semibold px-4 py-2.5 rounded-xl text-sm transition"
               >
-                <Bot size={15} /> エージェントで記事追加
+                <Bot size={15} /> {t("エージェントで記事追加", "Add a page with the agent")}
               </Link>
             )}
           </div>
@@ -93,15 +97,15 @@ export default async function WikiFolderPage({
       {pages.length === 0 ? (
         <div className="text-center py-16">
           <BookOpen size={40} className="text-gray-300 mx-auto mb-3" />
-          <p className="text-sm font-semibold text-gray-600">まだページがありません</p>
+          <p className="text-sm font-semibold text-gray-600">{t("まだページがありません", "No pages yet")}</p>
           {isAdmin && (
             <>
-              <p className="text-xs text-gray-400 mt-1">エージェントにページ作成を依頼してください</p>
+              <p className="text-xs text-gray-400 mt-1">{t("エージェントにページ作成を依頼してください", "Ask the agent to create a page")}</p>
               <Link
                 href={wikiAgent({ folder: decodedFolder })}
                 className="mt-5 inline-flex items-center gap-2 bg-[#0f0f0f] hover:bg-black text-[#C9A84C] text-sm font-semibold px-5 py-2.5 rounded-xl transition"
               >
-                <Bot size={15} /> エージェントで記事追加
+                <Bot size={15} /> {t("エージェントで記事追加", "Add a page with the agent")}
               </Link>
             </>
           )}
@@ -137,7 +141,7 @@ export default async function WikiFolderPage({
                       )}
                       <span className="flex items-center gap-1 text-xs text-gray-400 ml-auto">
                         <Clock size={11} />
-                        {new Date(page.updatedAt).toLocaleDateString("ja-JP", { month: "numeric", day: "numeric" })}
+                        {new Date(page.updatedAt).toLocaleDateString(dateLocale(lang), { month: "numeric", day: "numeric" })}
                       </span>
                     </div>
                   </div>
@@ -152,7 +156,7 @@ export default async function WikiFolderPage({
         <Link
           href={wikiAgent({ folder: decodedFolder })}
           className="md:hidden fixed bottom-6 right-4 w-14 h-14 bg-[#0f0f0f] hover:bg-black active:scale-95 text-[#C9A84C] rounded-full shadow-lg shadow-gray-400/40 flex items-center justify-center transition z-30"
-          aria-label="エージェントで記事追加"
+          aria-label={t("エージェントで記事追加", "Add a page with the agent")}
         >
           <Plus size={26} />
         </Link>

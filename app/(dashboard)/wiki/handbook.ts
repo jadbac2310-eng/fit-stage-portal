@@ -15,15 +15,17 @@ export interface Chapter {
   label: string;
   /** ひとこと */
   lead: string;
+  /** ひとことの英語（英語の画面で出す） */
+  leadEn?: string;
   icon: LucideIcon;
 }
 
 export const CHAPTERS: Chapter[] = [
-  { folder: "ビジョン",   label: "VISION",      lead: "私たちは何者で、どこへ向かうのか", icon: Compass },
-  { folder: "会社のこと", label: "COMPANY",     lead: "基本情報・サービス・店舗・トレーナー", icon: Building2 },
-  { folder: "ルール",     label: "RULES",       lead: "お客さまとの約束、仲間との約束", icon: ScrollText },
-  { folder: "手順",       label: "HOW WE WORK", lead: "迷ったときに開く、やり方", icon: ListChecks },
-  { folder: "育成",       label: "GROWTH",      lead: "トレーナーとして、どう伸びていくか", icon: Sprout },
+  { folder: "ビジョン",   label: "VISION",      lead: "私たちは何者で、どこへ向かうのか", leadEn: "Who we are and where we're going", icon: Compass },
+  { folder: "会社のこと", label: "COMPANY",     lead: "基本情報・サービス・店舗・トレーナー", leadEn: "Basics, services, studios, trainers", icon: Building2 },
+  { folder: "ルール",     label: "RULES",       lead: "お客さまとの約束、仲間との約束", leadEn: "Our promises to clients and to each other", icon: ScrollText },
+  { folder: "手順",       label: "HOW WE WORK", lead: "迷ったときに開く、やり方", leadEn: "How to do things, when you're not sure", icon: ListChecks },
+  { folder: "育成",       label: "GROWTH",      lead: "トレーナーとして、どう伸びていくか", leadEn: "How to grow as a trainer", icon: Sprout },
 ];
 
 export const FALLBACK_CHAPTER: Omit<Chapter, "folder"> = {

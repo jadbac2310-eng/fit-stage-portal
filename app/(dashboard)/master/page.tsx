@@ -9,6 +9,7 @@ import { getStoresCount } from "@/lib/stores";
 import { getFctStoresCount } from "@/lib/fct-stores";
 import { getAvenirStoresCount } from "@/lib/avenir-stores";
 import { PageTitle } from "@/components/ui/page-title";
+import { getT } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +19,7 @@ export const dynamic = "force-dynamic";
  * （2026-12-05 尚樹「ポータルの整理、ぜんぶ」。同じ画面への入口が2か所あって迷うため、ここからは外した）。
  */
 export default async function MasterPage() {
+  const t = await getT();
   const [members, materialsCount, keywordsCount, plans, rentalGymsCount, storesCount, fctStoresCount, avenirStoresCount] = await Promise.all([
     getMembers(),
     getMaterialsCount(),
@@ -32,10 +34,10 @@ export default async function MasterPage() {
   return (
     <div className="p-4 md:p-6 max-w-2xl mx-auto">
       <PageTitle
-        title="マスタ管理"
-        sub="店舗・回数券の種類・担当者などの設定"
+        title={t("マスタ管理", "Master data")}
+        sub={t("店舗・回数券の種類・担当者などの設定", "Settings: studios, session pass types, staff and more")}
       />
-      <p className="text-xs text-gray-500 mb-3">顧客・入会申し込み・同意の記録は、左のメニューの「お客さま・営業」にあります。</p>
+      <p className="text-xs text-gray-500 mb-3">{t("顧客・入会申し込み・同意の記録は、左のメニューの「お客さま・営業」にあります。", "Clients, applications and consent records are under \"Customers & sales\" in the left menu.")}</p>
 
       <div className="space-y-2">
         <Link
@@ -46,11 +48,11 @@ export default async function MasterPage() {
             <Users size={20} className="text-blue-600" />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="font-semibold text-gray-900 text-sm">担当者マスタ</p>
-            <p className="text-xs text-gray-500 mt-0.5">スタッフ・担当者の管理</p>
+            <p className="font-semibold text-gray-900 text-sm">{t("担当者マスタ", "Staff")}</p>
+            <p className="text-xs text-gray-500 mt-0.5">{t("スタッフ・担当者の管理", "Manage staff")}</p>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
-            <span className="text-xs text-gray-400">{members.length}名</span>
+            <span className="text-xs text-gray-400">{t(`${members.length}名`, `${members.length}`)}</span>
             <ArrowRight size={16} className="text-gray-400 group-hover:text-blue-500 transition" />
           </div>
         </Link>
@@ -63,11 +65,11 @@ export default async function MasterPage() {
             <Image size={20} className="text-purple-600" />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="font-semibold text-gray-900 text-sm">素材マスタ</p>
-            <p className="text-xs text-gray-500 mt-0.5">ロゴ・画像素材の管理</p>
+            <p className="font-semibold text-gray-900 text-sm">{t("素材マスタ", "Materials")}</p>
+            <p className="text-xs text-gray-500 mt-0.5">{t("ロゴ・画像素材の管理", "Logos and images")}</p>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
-            <span className="text-xs text-gray-400">{materialsCount}件</span>
+            <span className="text-xs text-gray-400">{t(`${materialsCount}件`, `${materialsCount}`)}</span>
             <ArrowRight size={16} className="text-gray-400 group-hover:text-purple-500 transition" />
           </div>
         </Link>
@@ -79,11 +81,11 @@ export default async function MasterPage() {
             <CreditCard size={20} className="text-indigo-600" />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="font-semibold text-gray-900 text-sm">プランマスタ</p>
-            <p className="text-xs text-gray-500 mt-0.5">各コースの標準金額の管理</p>
+            <p className="font-semibold text-gray-900 text-sm">{t("プランマスタ", "Plans")}</p>
+            <p className="text-xs text-gray-500 mt-0.5">{t("各コースの標準金額の管理", "Standard price for each course")}</p>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
-            <span className="text-xs text-gray-400">{plans.length}件</span>
+            <span className="text-xs text-gray-400">{t(`${plans.length}件`, `${plans.length}`)}</span>
             <ArrowRight size={16} className="text-gray-400 group-hover:text-indigo-500 transition" />
           </div>
         </Link>
@@ -96,11 +98,11 @@ export default async function MasterPage() {
             <Building2 size={20} className="text-rose-600" />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="font-semibold text-gray-900 text-sm">レンタルジムマスタ</p>
-            <p className="text-xs text-gray-500 mt-0.5">レンタルジムの名前・住所・料金</p>
+            <p className="font-semibold text-gray-900 text-sm">{t("レンタルジムマスタ", "Rental gyms")}</p>
+            <p className="text-xs text-gray-500 mt-0.5">{t("レンタルジムの名前・住所・料金", "Rental gym names, addresses and fees")}</p>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
-            <span className="text-xs text-gray-400">{rentalGymsCount}件</span>
+            <span className="text-xs text-gray-400">{t(`${rentalGymsCount}件`, `${rentalGymsCount}`)}</span>
             <ArrowRight size={16} className="text-gray-400 group-hover:text-rose-500 transition" />
           </div>
         </Link>
@@ -113,11 +115,11 @@ export default async function MasterPage() {
             <Store size={20} className="text-teal-600" />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="font-semibold text-gray-900 text-sm">店舗マスタ</p>
-            <p className="text-xs text-gray-500 mt-0.5">店舗の名前・住所</p>
+            <p className="font-semibold text-gray-900 text-sm">{t("店舗マスタ", "Studios")}</p>
+            <p className="text-xs text-gray-500 mt-0.5">{t("店舗の名前・住所", "Studio names and addresses")}</p>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
-            <span className="text-xs text-gray-400">{storesCount}件</span>
+            <span className="text-xs text-gray-400">{t(`${storesCount}件`, `${storesCount}`)}</span>
             <ArrowRight size={16} className="text-gray-400 group-hover:text-teal-500 transition" />
           </div>
         </Link>
@@ -130,11 +132,11 @@ export default async function MasterPage() {
             <Landmark size={20} className="text-sky-600" />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="font-semibold text-gray-900 text-sm">FCT店舗マスタ</p>
-            <p className="text-xs text-gray-500 mt-0.5">FCT店舗の名前・住所・利用料</p>
+            <p className="font-semibold text-gray-900 text-sm">{t("FCT店舗マスタ", "FCT venues")}</p>
+            <p className="text-xs text-gray-500 mt-0.5">{t("FCT店舗の名前・住所・利用料", "FCT venue names, addresses and fees")}</p>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
-            <span className="text-xs text-gray-400">{fctStoresCount}件</span>
+            <span className="text-xs text-gray-400">{t(`${fctStoresCount}件`, `${fctStoresCount}`)}</span>
             <ArrowRight size={16} className="text-gray-400 group-hover:text-sky-500 transition" />
           </div>
         </Link>
@@ -147,11 +149,11 @@ export default async function MasterPage() {
             <Dumbbell size={20} className="text-rose-600" />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="font-semibold text-gray-900 text-sm">アヴニール店舗マスタ</p>
-            <p className="text-xs text-gray-500 mt-0.5">アヴニール店舗の名前・住所・利用料</p>
+            <p className="font-semibold text-gray-900 text-sm">{t("アヴニール店舗マスタ", "Avenir venues")}</p>
+            <p className="text-xs text-gray-500 mt-0.5">{t("アヴニール店舗の名前・住所・利用料", "Avenir venue names, addresses and fees")}</p>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
-            <span className="text-xs text-gray-400">{avenirStoresCount}件</span>
+            <span className="text-xs text-gray-400">{t(`${avenirStoresCount}件`, `${avenirStoresCount}`)}</span>
             <ArrowRight size={16} className="text-gray-400 group-hover:text-rose-500 transition" />
           </div>
         </Link>
@@ -164,8 +166,8 @@ export default async function MasterPage() {
             <Repeat size={20} className="text-violet-600" />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="font-semibold text-gray-900 text-sm">毎月の請求項目</p>
-            <p className="text-xs text-gray-500 mt-0.5">レッスン料とは別に毎月つける項目</p>
+            <p className="font-semibold text-gray-900 text-sm">{t("毎月の請求項目", "Monthly billing items")}</p>
+            <p className="text-xs text-gray-500 mt-0.5">{t("レッスン料とは別に毎月つける項目", "Items billed every month on top of lesson fees")}</p>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
             <ArrowRight size={16} className="text-gray-400 group-hover:text-violet-500 transition" />
@@ -180,8 +182,8 @@ export default async function MasterPage() {
             <Coins size={20} className="text-emerald-600" />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="font-semibold text-gray-900 text-sm">顧客ごとの会場料金</p>
-            <p className="text-xs text-gray-500 mt-0.5">同じ会場でも顧客によって料金が違うとき</p>
+            <p className="font-semibold text-gray-900 text-sm">{t("顧客ごとの会場料金", "Venue fees per client")}</p>
+            <p className="text-xs text-gray-500 mt-0.5">{t("同じ会場でも顧客によって料金が違うとき", "When the same venue costs differently per client")}</p>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
             <ArrowRight size={16} className="text-gray-400 group-hover:text-emerald-500 transition" />
@@ -196,8 +198,8 @@ export default async function MasterPage() {
             <Receipt size={20} className="text-slate-600" />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="font-semibold text-gray-900 text-sm">経費マスタ</p>
-            <p className="text-xs text-gray-500 mt-0.5">家賃・広告費など、利益から差し引く支出</p>
+            <p className="font-semibold text-gray-900 text-sm">{t("経費マスタ", "Expenses")}</p>
+            <p className="text-xs text-gray-500 mt-0.5">{t("家賃・広告費など、利益から差し引く支出", "Rent, ads and other costs taken from profit")}</p>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
             <ArrowRight size={16} className="text-gray-400 group-hover:text-slate-500 transition" />
@@ -212,8 +214,8 @@ export default async function MasterPage() {
             <Hammer size={20} className="text-amber-600" />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="font-semibold text-gray-900 text-sm">単発の仕事</p>
-            <p className="text-xs text-gray-500 mt-0.5">マシン設置など。売上と外注費を経営サマリーに入れる</p>
+            <p className="font-semibold text-gray-900 text-sm">{t("単発の仕事", "One-off jobs")}</p>
+            <p className="text-xs text-gray-500 mt-0.5">{t("マシン設置など。売上と外注費を経営サマリーに入れる", "Machine installs etc. Adds sales and outsourcing costs to the business summary")}</p>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
             <ArrowRight size={16} className="text-gray-400 group-hover:text-amber-500 transition" />
@@ -228,11 +230,11 @@ export default async function MasterPage() {
             <Tag size={20} className="text-green-600" />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="font-semibold text-gray-900 text-sm">キーワードマスタ</p>
-            <p className="text-xs text-gray-500 mt-0.5">SEOキーワードの一覧・管理</p>
+            <p className="font-semibold text-gray-900 text-sm">{t("キーワードマスタ", "Keywords")}</p>
+            <p className="text-xs text-gray-500 mt-0.5">{t("SEOキーワードの一覧・管理", "SEO keyword list")}</p>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
-            <span className="text-xs text-gray-400">{keywordsCount.toLocaleString()}件</span>
+            <span className="text-xs text-gray-400">{t(`${keywordsCount.toLocaleString()}件`, keywordsCount.toLocaleString())}</span>
             <ArrowRight size={16} className="text-gray-400 group-hover:text-green-500 transition" />
           </div>
         </Link>

@@ -295,7 +295,7 @@ export default async function DashboardPage({
                 </p>
                 <p className="text-[11px] text-gray-400 mt-0.5">
                   {t("このあとの予定", "Upcoming")} {myScheduledThisMonth.length}{t("件", "")}
-                  {myCountLastMtd > 0 && <>・{t("先月の同日", "same day last month")} {myCountLastMtd}{t("本", "")}</>}
+                  {myCountLastMtd > 0 && <>{t("・", " · ")}{t("先月の同日", "same day last month")} {myCountLastMtd}{t("本", "")}</>}
                 </p>
               </div>
             </div>

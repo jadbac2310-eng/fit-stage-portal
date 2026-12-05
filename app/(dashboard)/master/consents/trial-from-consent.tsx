@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { CalendarPlus, Check } from "lucide-react";
 import type { ConsentRecord } from "@/lib/consent-records-types";
 import { createTrialFromConsentAction } from "./actions";
+import { useLang } from "@/components/i18n/lang-provider";
+import { makeT } from "@/lib/i18n";
 
 /**
  * 同意の記録1件から、顧客と体験レッスン（出張）を作る小さな欄。
@@ -14,6 +16,8 @@ import { createTrialFromConsentAction } from "./actions";
  */
 export function TrialFromConsent({ record, trainers }: { record: ConsentRecord; trainers: { id: string; name: string }[] }) {
   const router = useRouter();
+  const lang = useLang();
+  const tt = makeT(lang);
   const [open, setOpen] = useState(false);
   const [when, setWhen] = useState("");
   const [trainerId, setTrainerId] = useState("");
@@ -35,8 +39,8 @@ export function TrialFromConsent({ record, trainers }: { record: ConsentRecord; 
   if (record.customerId || done) {
     return (
       <p className="mt-3 flex items-center gap-2 flex-wrap text-xs text-emerald-700">
-        <span className="inline-flex items-center gap-1"><Check size={13} /> 顧客・体験に登録済み</span>
-        <Link href={trialHref} className={linkClass}>体験レッスンを見る</Link>
+        <span className="inline-flex items-center gap-1"><Check size={13} /> {tt("顧客・体験に登録済み", "Client and trial added")}</span>
+        <Link href={trialHref} className={linkClass}>{tt("体験レッスンを見る", "View trial")}</Link>
       </p>
     );
   }
@@ -48,7 +52,7 @@ export function TrialFromConsent({ record, trainers }: { record: ConsentRecord; 
         onClick={() => setOpen(true)}
         className="mt-3 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-gray-900 text-white hover:opacity-85 transition"
       >
-        <CalendarPlus size={13} /> 体験レッスンを登録
+        <CalendarPlus size={13} /> {tt("体験レッスンを登録", "Add trial")}
       </button>
     );
   }
@@ -62,7 +66,7 @@ export function TrialFromConsent({ record, trainers }: { record: ConsentRecord; 
       onSubmit={(e) => {
         e.preventDefault();
         if (pending) return;
-        if (!when) { setError("日時を入れてください"); return; }
+        if (!when) { setError(tt("日時を入れてください", "Please enter the date and time")); return; }
         setError("");
         start(async () => {
           const r = await createTrialFromConsentAction(record.id, {
@@ -75,43 +79,45 @@ export function TrialFromConsent({ record, trainers }: { record: ConsentRecord; 
       }}
     >
       <p className="text-xs text-gray-600 leading-relaxed">
-        「{name}」様の顧客と、体験レッスン（出張）を作ります。お名前と電話番号は、届いた内容がそのまま入ります。
+        {lang === "en"
+          ? `Creates a client "${name}" and an on-site trial. The name and phone number are copied as received.`
+          : `「${name}」様の顧客と、体験レッスン（出張）を作ります。お名前と電話番号は、届いた内容がそのまま入ります。`}
       </p>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
-          <label className={label} htmlFor={`when-${record.id}`}>日時（必須）</label>
+          <label className={label} htmlFor={`when-${record.id}`}>{tt("日時（必須）", "Date & time (required)")}</label>
           <input id={`when-${record.id}`} type="datetime-local" required value={when} onChange={(e) => setWhen(e.target.value)} className={field} />
         </div>
         <div>
-          <label className={label} htmlFor={`trainer-${record.id}`}>担当トレーナー</label>
+          <label className={label} htmlFor={`trainer-${record.id}`}>{tt("担当トレーナー", "Trainer")}</label>
           <select id={`trainer-${record.id}`} value={trainerId} onChange={(e) => setTrainerId(e.target.value)} className={field}>
-            <option value="">あとで決める</option>
+            <option value="">{tt("あとで決める", "Decide later")}</option>
             {trainers.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select>
         </div>
         <div>
-          <label className={label} htmlFor={`people-${record.id}`}>人数</label>
+          <label className={label} htmlFor={`people-${record.id}`}>{tt("人数", "People")}</label>
           <select id={`people-${record.id}`} value={people} onChange={(e) => setPeople(e.target.value)} className={field}>
-            <option value="1名">1名</option>
-            <option value="2名">2名</option>
+            <option value="1名">{tt("1名", "1 person")}</option>
+            <option value="2名">{tt("2名", "2 people")}</option>
           </select>
         </div>
         <div>
-          <label className={label} htmlFor={`place-${record.id}`}>場所（任意）</label>
-          <input id={`place-${record.id}`} type="text" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="例：ご自宅（尼崎市）" maxLength={200} className={field} />
+          <label className={label} htmlFor={`place-${record.id}`}>{tt("場所（任意）", "Location (optional)")}</label>
+          <input id={`place-${record.id}`} type="text" value={location} onChange={(e) => setLocation(e.target.value)} placeholder={tt("例：ご自宅（尼崎市）", "e.g. client's home (Amagasaki)")} maxLength={200} className={field} />
         </div>
       </div>
       {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
       <div className="flex items-center gap-2">
         <button type="submit" disabled={pending} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-gray-900 text-white hover:opacity-85 transition disabled:opacity-50">
-          {pending ? "登録中..." : "この内容で登録する"}
+          {pending ? tt("登録中...", "Saving...") : tt("この内容で登録する", "Add trial")}
         </button>
         <button type="button" disabled={pending} onClick={() => { setOpen(false); setError(""); }} className="px-3 py-2 rounded-xl text-xs font-medium text-gray-600 hover:text-gray-900">
-          やめる
+          {tt("やめる", "Cancel")}
         </button>
       </div>
       <p className="text-[11px] text-gray-500 leading-relaxed">
-        実施形態は「出張」で入ります。店舗で受ける方・住所など細かい所は、登録のあと体験レッスンの画面で直してください。メールアドレスは入らないので、確定メールを送る方は顧客の画面で足してください。
+        {tt("実施形態は「出張」で入ります。店舗で受ける方・住所など細かい所は、登録のあと体験レッスンの画面で直してください。メールアドレスは入らないので、確定メールを送る方は顧客の画面で足してください。", "It is saved as on-site. For studio trials or details like the address, edit it on the Trials screen afterwards. No email is saved, so add one on the Clients screen if you want to send a confirmation email.")}
       </p>
     </form>
   );
