@@ -12,6 +12,7 @@ import { JoinHandoutBody } from "./join-handout";
  * それまでは、体験の前のリンクが「同意の記録」、入会フォームが「入会申し込み」と別の画面にあり、
  * サムが「日程が決まっている人に何を送るか」を見つけられなかった。
  * 体験レッスン・同意の記録・入会申し込みの3画面に同じものを置く（ダッシュボードにも置いたが、同日 尚樹「トップにはいらん」で外した）。
+ * 左のメニュー「お客さま・営業」のいちばん上にも、これだけの画面「お客様に送る」（/send）がある（同日 尚樹「メニューに入れた方がわかりやすくない？」）。
  *
  * ① LINE・WhatsAppで日程が決まっている → 確認事項の同意のリンク（trial-send.tsx）
  * ② まだ何も決まっていない → HPの体験予約フォーム（trial-send.tsx）
@@ -30,9 +31,12 @@ const CHOICES: { id: SendChoice; title: string; sub: string }[] = [
 export function CustomerSendPanel({
   initial,
   defaultOpen = false,
+  bare = false,
 }: {
   initial?: SendChoice;
   defaultOpen?: boolean;
+  /** 開け閉めの見出しを出さず、中身だけを出す（/send の画面用） */
+  bare?: boolean;
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const [choice, setChoice] = useState<SendChoice | null>(initial ?? null);
@@ -41,6 +45,29 @@ export function CustomerSendPanel({
     "text-left rounded-xl border px-3 py-2.5 transition",
     on ? "bg-amber-50 border-amber-300 ring-1 ring-amber-300" : "bg-white border-gray-200 hover:border-gray-300",
   );
+
+  const body = (
+    <>
+      <p className="text-[11px] font-semibold text-gray-400 tracking-wide mb-1.5">どのお客様ですか？</p>
+      <div className="grid gap-2 sm:grid-cols-3 mb-4" role="group" aria-label="お客様の状況">
+        {CHOICES.map((c) => (
+          <button key={c.id} type="button" onClick={() => setChoice(c.id)} aria-pressed={choice === c.id} className={choiceBtn(choice === c.id)}>
+            <span className="block text-xs font-semibold text-gray-900">{c.title}</span>
+            <span className="block text-[11px] text-gray-500 mt-0.5">{c.sub}</span>
+          </button>
+        ))}
+      </div>
+
+      {choice === "agree" && <TrialSendBody key="agree" kind="agree" />}
+      {choice === "reserve" && <TrialSendBody key="reserve" kind="reserve" />}
+      {choice === "join" && <JoinHandoutBody />}
+      {!choice && <p className="text-xs text-gray-500">上の3つから選ぶと、送るリンクと文面が出ます。</p>}
+    </>
+  );
+
+  if (bare) {
+    return <div className="bg-white rounded-2xl border border-gray-200 p-4" data-customer-send>{body}</div>;
+  }
 
   return (
     <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden" data-customer-send>
@@ -62,20 +89,7 @@ export function CustomerSendPanel({
 
       {open && (
         <div className="border-t border-gray-100 p-4 bg-gray-50/60">
-          <p className="text-[11px] font-semibold text-gray-400 tracking-wide mb-1.5">どのお客様ですか？</p>
-          <div className="grid gap-2 sm:grid-cols-3 mb-4" role="group" aria-label="お客様の状況">
-            {CHOICES.map((c) => (
-              <button key={c.id} type="button" onClick={() => setChoice(c.id)} aria-pressed={choice === c.id} className={choiceBtn(choice === c.id)}>
-                <span className="block text-xs font-semibold text-gray-900">{c.title}</span>
-                <span className="block text-[11px] text-gray-500 mt-0.5">{c.sub}</span>
-              </button>
-            ))}
-          </div>
-
-          {choice === "agree" && <TrialSendBody key="agree" kind="agree" />}
-          {choice === "reserve" && <TrialSendBody key="reserve" kind="reserve" />}
-          {choice === "join" && <JoinHandoutBody />}
-          {!choice && <p className="text-xs text-gray-500">上の3つから選ぶと、送るリンクと文面が出ます。</p>}
+          {body}
         </div>
       )}
     </div>

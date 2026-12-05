@@ -28,10 +28,10 @@ const TASKS: { group: string; groupEn: string; items: Task[] }[] = [
     { ja: "やることを確かめる", en: "Check your to-do list", where: "やること", whereEn: "To-do", href: "/tasks" },
   ] },
   { group: "体験・入会", groupEn: "Trials and joining", items: [
-    { ja: "体験の前に、お客様にリンクを送る（日程が決まっている人／まだの人）", en: "Send a link to a customer before the trial (date decided / not decided)", where: "レッスン ＞ 体験レッスンの上「お客様に送る」", whereEn: "Lessons > Trial lessons, \"Send to customer\" at the top", href: "/lessons/trial", send: true },
+    { ja: "体験の前に、お客様にリンクを送る（日程が決まっている人／まだの人）", en: "Send a link to a customer before the trial (date decided / not decided)", where: "お客様に送る（左のメニュー「お客さま・営業」）", whereEn: "Send to customer (menu: Customers & sales)", href: "/send?type=agree", send: true },
     { ja: "体験レッスンを入れる", en: "Add a trial session", where: "レッスン ＞ 体験レッスン", whereEn: "Lessons > Trial lessons", href: "/lessons/trial" },
     { ja: "届いた同意を見る・同意から体験を登録する", en: "See consents received / register a trial from one", where: "同意の記録", whereEn: "Consent records", href: "/master/consents" },
-    { ja: "入会フォームをお客様に渡す（QR・リンク）", en: "Give a customer the membership form (QR / link)", where: "入会申し込みの上「お客様に送る」", whereEn: "Applications, \"Send to customer\" at the top", href: "/master/applications", send: true },
+    { ja: "入会フォームをお客様に渡す（QR・リンク）", en: "Give a customer the membership form (QR / link)", where: "お客様に送る（左のメニュー「お客さま・営業」）", whereEn: "Send to customer (menu: Customers & sales)", href: "/send?type=join", send: true },
     { ja: "届いた入会申し込みを見る", en: "See membership forms received", where: "入会申し込み", whereEn: "Applications", href: "/master/applications" },
   ] },
   { group: "お客様・回数券", groupEn: "Customers and passes", items: [

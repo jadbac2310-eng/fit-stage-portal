@@ -23,6 +23,7 @@ import {
   LineChart,
   Mail,
   Map,
+  Send,
   type LucideIcon,
 } from "lucide-react";
 
@@ -68,6 +69,7 @@ export const NAV_GROUPS: NavGroup[] = [
     { label: "やること", en: "To-do",       href: "/tasks",       icon: ListChecks, desc: "自分と全体のやることリスト", descEn: "Your to-do list and the team's" },
   ] },
   { title: "お客さま・営業", en: "Customers & sales", items: [
+    { label: "お客様に送る", en: "Send to customer", href: "/send", icon: Send, desc: "体験の前（日程が決まっている人／まだの人）・入会のときに送るリンクと文面", descEn: "Links and messages to send before a trial (date decided / not yet) or when joining" },
     { label: "顧客", en: "Customers",           href: "/master/customers",    icon: Users, desc: "お客様の名前・連絡先・メモ", descEn: "Customer names, contacts and notes" },
     { label: "入会申し込み", en: "Applications",   href: "/master/applications", icon: FileSignature, desc: "HPの入会フォームから届いた申込書。入会フォームのQR・リンクもここ", descEn: "Membership forms sent from the website. QR codes and links for the forms are here too" },
     { label: "同意の記録", en: "Consent records", href: "/master/consents",     icon: ClipboardCheck, desc: "届いた確認事項への同意。ここから体験レッスンを登録できる", descEn: "Consents received. You can register a trial from here" },
