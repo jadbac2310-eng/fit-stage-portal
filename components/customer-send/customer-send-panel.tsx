@@ -5,6 +5,8 @@ import { Send, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { TrialSendBody } from "./trial-send";
 import { JoinHandoutBody } from "./join-handout";
+import { useLang } from "@/components/i18n/lang-provider";
+import { makeT } from "@/lib/i18n";
 
 /**
  * 「お客様に送る」。お客様に送るリンクを1か所にまとめたもの（2026-12-05 尚樹「ポータルの整理、ぜんぶ」）。
@@ -22,10 +24,11 @@ import { JoinHandoutBody } from "./join-handout";
 
 export type SendChoice = "agree" | "reserve" | "join";
 
-const CHOICES: { id: SendChoice; title: string; sub: string }[] = [
-  { id: "agree",   title: "① 日程が決まっている人",     sub: "LINE・WhatsAppで決まった → 同意のリンク" },
-  { id: "reserve", title: "② まだ何も決まっていない人", sub: "→ 体験予約フォーム" },
-  { id: "join",    title: "③ 体験のあと、入会する人",   sub: "→ 入会フォーム（QR・リンク）" },
+// 英語に切り替えている人には英語で出す（2026-12-05 尚樹「ここも英語の時は英語にできない？」）
+const CHOICES: { id: SendChoice; title: string; titleEn: string; sub: string; subEn: string }[] = [
+  { id: "agree",   title: "① 日程が決まっている人",     titleEn: "① Date already decided",  sub: "LINE・WhatsAppで決まった → 同意のリンク", subEn: "Decided on LINE / WhatsApp → consent link" },
+  { id: "reserve", title: "② まだ何も決まっていない人", titleEn: "② Nothing decided yet",   sub: "→ 体験予約フォーム",                      subEn: "→ Trial booking form" },
+  { id: "join",    title: "③ 体験のあと、入会する人",   titleEn: "③ Joining after the trial", sub: "→ 入会フォーム（QR・リンク）",          subEn: "→ Membership form (QR / link)" },
 ];
 
 export function CustomerSendPanel({
@@ -38,6 +41,9 @@ export function CustomerSendPanel({
   /** 開け閉めの見出しを出さず、中身だけを出す（/send の画面用） */
   bare?: boolean;
 }) {
+  const lang = useLang();
+  const t = makeT(lang);
+  const en = lang === "en";
   const [open, setOpen] = useState(defaultOpen);
   const [choice, setChoice] = useState<SendChoice | null>(initial ?? null);
 
@@ -48,12 +54,12 @@ export function CustomerSendPanel({
 
   const body = (
     <>
-      <p className="text-[11px] font-semibold text-gray-400 tracking-wide mb-1.5">どのお客様ですか？</p>
-      <div className="grid gap-2 sm:grid-cols-3 mb-4" role="group" aria-label="お客様の状況">
+      <p className="text-[11px] font-semibold text-gray-400 tracking-wide mb-1.5">{t("どのお客様ですか？", "Which customer?")}</p>
+      <div className="grid gap-2 sm:grid-cols-3 mb-4" role="group" aria-label={t("お客様の状況", "Customer situation")}>
         {CHOICES.map((c) => (
           <button key={c.id} type="button" onClick={() => setChoice(c.id)} aria-pressed={choice === c.id} className={choiceBtn(choice === c.id)}>
-            <span className="block text-xs font-semibold text-gray-900">{c.title}</span>
-            <span className="block text-[11px] text-gray-500 mt-0.5">{c.sub}</span>
+            <span className="block text-xs font-semibold text-gray-900">{en ? c.titleEn : c.title}</span>
+            <span className="block text-[11px] text-gray-500 mt-0.5">{en ? c.subEn : c.sub}</span>
           </button>
         ))}
       </div>
@@ -61,7 +67,7 @@ export function CustomerSendPanel({
       {choice === "agree" && <TrialSendBody key="agree" kind="agree" />}
       {choice === "reserve" && <TrialSendBody key="reserve" kind="reserve" />}
       {choice === "join" && <JoinHandoutBody />}
-      {!choice && <p className="text-xs text-gray-500">上の3つから選ぶと、送るリンクと文面が出ます。</p>}
+      {!choice && <p className="text-xs text-gray-500">{t("上の3つから選ぶと、送るリンクと文面が出ます。", "Pick one of the three above to get the link and message.")}</p>}
     </>
   );
 
@@ -81,8 +87,8 @@ export function CustomerSendPanel({
           <Send size={17} className="text-amber-600" />
         </div>
         <div className="flex-1 min-w-0">
-          <p className="font-semibold text-gray-900 text-sm">お客様に送る</p>
-          <p className="text-xs text-gray-500 mt-0.5">体験の前・入会のときに送るリンク（日程が決まっている人／まだの人／入会する人）</p>
+          <p className="font-semibold text-gray-900 text-sm">{t("お客様に送る", "Send to customer")}</p>
+          <p className="text-xs text-gray-500 mt-0.5">{t("体験の前・入会のときに送るリンク（日程が決まっている人／まだの人／入会する人）", "Links to send before a trial or when joining (date decided / not yet / joining)")}</p>
         </div>
         <ChevronDown size={16} className={cn("text-gray-400 transition flex-shrink-0", open && "rotate-180")} />
       </button>

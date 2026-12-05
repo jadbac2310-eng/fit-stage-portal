@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { getMySendCode } from "./actions";
 import { Copy, Check, ExternalLink, MessageCircle } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { useLang } from "@/components/i18n/lang-provider";
+import { makeT } from "@/lib/i18n";
 
 /**
  * 体験の前に、お客様に送るリンクをここにまとめる。
@@ -63,6 +65,7 @@ function reserveMessage(url: string) {
 }
 
 function CopyButton({ text, label }: { text: string; label: string }) {
+  const t = makeT(useLang());
   const [done, setDone] = useState(false);
   return (
     <button
@@ -79,13 +82,16 @@ function CopyButton({ text, label }: { text: string; label: string }) {
       )}
     >
       {done ? <Check size={13} /> : <Copy size={13} />}
-      {done ? "コピーしました" : label}
+      {done ? t("コピーしました", "Copied") : label}
     </button>
   );
 }
 
 export function TrialSendBody({ kind }: { kind: Case }) {
-  const [lang, setLang] = useState<Lang>("ja");
+  const uiLang = useLang();
+  const t = makeT(uiLang);
+  // 送るリンクの言語。ポータルを英語で使っている人は、最初から English を選んでおく
+  const [lang, setLang] = useState<Lang>(uiLang === "en" ? "en" : "ja");
   const [place, setPlace] = useState<Place>("onsite");
 
   // 同意のリンクには、送った人の印（&s=…）を付ける。届いたら、その人と管理者にだけ LINE が行く（2026-12-05）
@@ -111,47 +117,49 @@ export function TrialSendBody({ kind }: { kind: Case }) {
     <div>
       {kind === "agree" ? (
         <>
-          <div className="flex gap-1.5 mb-3 max-w-xs" role="group" aria-label="言語">
+          <div className="flex gap-1.5 mb-3 max-w-xs" role="group" aria-label={t("言語", "Language")}>
             <button type="button" onClick={() => setLang("ja")} aria-pressed={lang === "ja"} className={seg(lang === "ja")}>日本語</button>
             <button type="button" onClick={() => setLang("en")} aria-pressed={lang === "en"} className={seg(lang === "en")}>English</button>
           </div>
           <p className="text-[11px] text-gray-600 leading-relaxed mb-3">
-            健康状態・ケガ・個人情報の確認ページです。お客様はお名前と電話番号を書いて「同意する」を押すだけ（1分ほど）。届くと「同意の記録」に1件入り、LINEに知らせが来ます。届いた記録の「体験レッスンを登録」から、顧客と体験を作れます。
+            {t("健康状態・ケガ・個人情報の確認ページです。お客様はお名前と電話番号を書いて「同意する」を押すだけ（1分ほど）。届くと「同意の記録」に1件入り、あなたと管理者のLINEに知らせが来ます。届いた記録の「体験レッスンを登録」から、顧客と体験を作れます。",
+              "A page about health, injuries and personal data. The customer just writes their name and phone number and taps \"I agree\" (about a minute). It then appears in Consent records and you and the admins get a LINE message. Press \"Register trial\" on that record to create the client and the trial.")}
           </p>
         </>
       ) : (
         <>
-          <div className="flex gap-1.5 mb-3 max-w-xs" role="group" aria-label="受け方">
-            <button type="button" onClick={() => setPlace("onsite")} aria-pressed={place === "onsite"} className={seg(place === "onsite")}>出張</button>
-            <button type="button" onClick={() => setPlace("store")} aria-pressed={place === "store"} className={seg(place === "store")}>店舗</button>
+          <div className="flex gap-1.5 mb-3 max-w-xs" role="group" aria-label={t("受け方", "Where")}>
+            <button type="button" onClick={() => setPlace("onsite")} aria-pressed={place === "onsite"} className={seg(place === "onsite")}>{t("出張", "On-site")}</button>
+            <button type="button" onClick={() => setPlace("store")} aria-pressed={place === "store"} className={seg(place === "store")}>{t("店舗", "Studio")}</button>
           </div>
           <p className="text-[11px] text-gray-600 leading-relaxed mb-3">
-            日程の希望・健康状態・同意まで、このフォーム1つで入ります（①はいりません）。送られると、顧客と体験がポータルに自動でできます。
-            <span className="block mt-1 font-semibold text-amber-700">※フォームは日本語だけ。英語の方は、WhatsAppで日程を決めてから①を送ってください。</span>
+            {t("日程の希望・健康状態・同意まで、このフォーム1つで入ります（①はいりません）。送られると、顧客と体験がポータルに自動でできます。",
+              "Preferred dates, health check and consent all go in this one form (no need for ①). Once sent, the client and the trial are created in the portal automatically.")}
+            <span className="block mt-1 font-semibold text-amber-700">{t("※フォームは日本語だけ。英語の方は、WhatsAppで日程を決めてから①を送ってください。", "※ The form is in Japanese only. For English speakers, set the date on WhatsApp first, then send ①.")}</span>
           </p>
         </>
       )}
 
-      <p className="text-[11px] font-semibold text-gray-400 tracking-wide mb-1">リンク</p>
+      <p className="text-[11px] font-semibold text-gray-400 tracking-wide mb-1">{t("リンク", "Link")}</p>
       <p className="text-xs text-gray-700 break-all bg-white border border-gray-200 rounded-xl px-3 py-2 mb-3" data-send-url>{url}</p>
 
-      <p className="text-[11px] font-semibold text-gray-400 tracking-wide mb-1">文面の例（自分の言葉で送ってもOK）</p>
+      <p className="text-[11px] font-semibold text-gray-400 tracking-wide mb-1">{t("文面の例（自分の言葉で送ってもOK）", "Example message (your own words are fine)")}</p>
       <p className="text-xs text-gray-700 whitespace-pre-wrap break-words bg-white border border-gray-200 rounded-xl px-3 py-2 mb-3" data-send-message>{text}</p>
 
       <div className="grid grid-cols-2 gap-2">
-        <CopyButton text={url} label="リンクをコピー" />
-        <CopyButton text={text} label="文面をコピー" />
+        <CopyButton text={url} label={t("リンクをコピー", "Copy link")} />
+        <CopyButton text={text} label={t("文面をコピー", "Copy message")} />
         {useWhatsApp ? (
           <a href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener noreferrer" className={ghost}>
             <MessageCircle size={13} /> WhatsApp
           </a>
         ) : (
           <a href={`https://line.me/R/share?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener noreferrer" className={ghost}>
-            <MessageCircle size={13} /> LINEで送る
+            <MessageCircle size={13} /> {t("LINEで送る", "Send on LINE")}
           </a>
         )}
         <a href={url} target="_blank" rel="noopener noreferrer" className={ghost}>
-          <ExternalLink size={13} /> ページを開く
+          <ExternalLink size={13} /> {t("ページを開く", "Open page")}
         </a>
       </div>
     </div>
