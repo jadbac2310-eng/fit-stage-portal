@@ -111,7 +111,7 @@ function Detail({ view }: { view: ConfirmView }) {
             <span>{view.address}{view.access && <span className="block text-xs text-gray-500 mt-0.5">{view.access}</span>}</span>
           </div>
         )}
-        <div className={row}><span className={th}>内容</span><span>体験パーソナルトレーニング（60分）</span></div>
+        <div className={row}><span className={th}>内容</span><span>体験パーソナルトレーニング（60分）<span className="block text-xs text-gray-500 mt-0.5">カウンセリング（目標や体の状態の確認）とトレーニングを含めた60分です。</span></span></div>
       </div>
     </Box>
   );

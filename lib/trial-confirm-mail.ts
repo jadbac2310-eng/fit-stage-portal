@@ -143,6 +143,8 @@ export function buildConfirmMail(i: ConfirmMailInput): { subject: string; body: 
     `日時：${jstSlotLabel(i.scheduledAt)}`,
     ...place,
     `内容：体験パーソナルトレーニング（60分・${i.pair ? "2名" : "1名"}）`,
+    // 2026-12-06 尚樹「トレーニング60分と勘違いしたお客様がいた」→ 60分の中身を書く（HPの体験の書き方と同じ）
+    "※60分は、カウンセリング（目標や体の状態の確認）とトレーニングを含めた時間です。",
     i.trainerName ? `担当トレーナー：${tidyName(i.trainerName)}` : null,
     "",
     ...(i.confirmUrl
