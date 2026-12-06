@@ -20,6 +20,7 @@ import { buildChiefDigest } from "@/lib/chief-digest";
 import { buildStalledMessage } from "@/lib/ai-orders";
 import { getTasks } from "@/lib/tasks";
 import { CHIEF } from "@/app/(dashboard)/ai-office/departments";
+import { sendTrialReminderMails } from "@/lib/trial-reminder-mail";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -41,7 +42,6 @@ function authorized(req: NextRequest): boolean {
  */
 export async function GET(req: NextRequest) {
   if (!authorized(req)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  if (!staffNotifyEnabled("daily")) return NextResponse.json({ ok: true, sent: 0, disabled: true });
 
   const now = new Date();
   // Vercelのスケジュールから呼ばれたときは、その時刻が指定どおりなので時刻判定はしない。
@@ -50,6 +50,17 @@ export async function GET(req: NextRequest) {
   if (!fromVercelCron && jstParts(now).hour < SEND_HOUR) {
     return NextResponse.json({ ok: true, sent: 0, waiting: true });
   }
+
+  // お客様への体験の前日リマインドメール（2026-12-06〜。lib/trial-reminder-mail.ts）。
+  // スタッフへの LINE を止めていても送る（止めるときは TRIAL_REMINDER_MAIL=off）。二重送信は送信済みの記録で防ぐ。
+  try {
+    const r = await sendTrialReminderMails(now);
+    if (r.sent > 0 || r.skipped.length > 0) console.log("[daily-reminders] 体験の前日リマインド", r);
+  } catch (e) {
+    console.error("[daily-reminders] 体験の前日リマインドに失敗", e);
+  }
+
+  if (!staffNotifyEnabled("daily")) return NextResponse.json({ ok: true, sent: 0, disabled: true });
 
   const [members, customers, hourlyTasks, trialLessons] = await Promise.all([
     getMembers(), getCustomers(), getHourlyTasks(), getTrialLessons(),
