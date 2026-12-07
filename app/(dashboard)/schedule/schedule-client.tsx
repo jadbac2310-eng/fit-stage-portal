@@ -1262,8 +1262,9 @@ function CalendarView({
                               <span className="whitespace-nowrap">{shortTime(it.scheduledAt)}</span>
                               {multiDay ? "〜" : it.endAt && <><wbr /><span className="whitespace-nowrap">-{shortTime(it.endAt)}</span></>}
                             </>}
-                        {it.type === "trial" && <span className="font-semibold"> {tt("体験", "Trial")}</span>}
                       </span>
+                      {/* 「体験」は時刻のあとに続けると「体／験」と途中で切れるので、いつも自分の1行にする */}
+                      {it.type === "trial" && <span className="block text-[11px] font-bold leading-tight whitespace-nowrap">{tt("体験", "Trial")}</span>}
                       <span className="block text-[12px] font-medium [overflow-wrap:anywhere]">{it.customerName}</span>
                       {staff && <span className="block text-[11px] opacity-75 truncate">{staff}</span>}
                     </span>
