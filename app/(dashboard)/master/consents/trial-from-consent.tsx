@@ -8,6 +8,7 @@ import type { ConsentRecord } from "@/lib/consent-records-types";
 import { createTrialFromConsentAction } from "./actions";
 import { useLang } from "@/components/i18n/lang-provider";
 import { makeT } from "@/lib/i18n";
+import { DateTimeSelect } from "@/components/ui/time-select";
 
 /**
  * 同意の記録1件から、顧客と体験レッスン（出張）を作る小さな欄。
@@ -86,7 +87,7 @@ export function TrialFromConsent({ record, trainers }: { record: ConsentRecord; 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
           <label className={label} htmlFor={`when-${record.id}`}>{tt("日時（必須）", "Date & time (required)")}</label>
-          <input id={`when-${record.id}`} type="datetime-local" required value={when} onChange={(e) => setWhen(e.target.value)} className={field} />
+          <DateTimeSelect id={`when-${record.id}`} required value={when} onChange={setWhen} className={field} />
         </div>
         <div>
           <label className={label} htmlFor={`trainer-${record.id}`}>{tt("担当トレーナー", "Trainer")}</label>

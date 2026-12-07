@@ -35,6 +35,7 @@ import { assertActionOk, type ActionResult } from "@/lib/action-result";
 
 import { PageTitle, tabsWrap, tabButton } from "@/components/ui/page-title";
 import { useLang } from "@/components/i18n/lang-provider";
+import { DateTimeSelect } from "@/components/ui/time-select";
 import { makeT, courseLabel, dateLocale, LESSON_STATUS_EN, DELIVERY_MODE_EN, VENUE_KIND_EN, type Lang } from "@/lib/i18n";
 // ─── バッジ ───────────────────────────────────────────
 function CourseBadge({ course }: { course?: string }) {
@@ -710,14 +711,12 @@ export function LessonForm({
 
       <div>
         <label className={labelClass}><Calendar size={12} /> {tt("開始", "Start")} <span className="text-red-500">*</span></label>
-        <input type="datetime-local" required value={startLocal} onChange={(e) => onStartChange(e.target.value)}
-          className={inputClass} />
+        <DateTimeSelect required value={startLocal} onChange={onStartChange} className={inputClass} />
       </div>
 
       <div>
         <label className={labelClass}><Calendar size={12} /> {tt("終了", "End")}</label>
-        <input type="datetime-local" value={endLocal} onChange={(e) => setEndLocal(e.target.value)}
-          className={inputClass} />
+        <DateTimeSelect value={endLocal} onChange={setEndLocal} className={inputClass} />
         <p className="text-xs text-gray-400 mt-1">{tt("基本60分。開始を入れると終了は1時間後が初期値になります（変更可）。", "Usually 60 min. End is set to 1 hour after start (you can change it).")}</p>
       </div>
 
@@ -757,9 +756,11 @@ export function LessonForm({
               )}
               {extraStarts.map((s, i) => (
                 <div key={i} className="flex gap-2 mb-2 items-center">
-                  <input type="datetime-local" value={s}
-                    onChange={(e) => setExtraStarts((prev) => prev.map((v, j) => (j === i ? e.target.value : v)))}
-                    className="flex-1 min-w-0 px-3 py-2 rounded-lg border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                  <div className="flex-1 min-w-0">
+                    <DateTimeSelect value={s}
+                      onChange={(v) => setExtraStarts((prev) => prev.map((x, j) => (j === i ? v : x)))}
+                      className="px-3 py-2 rounded-lg border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                  </div>
                   <button type="button" onClick={() => setExtraStarts((prev) => prev.filter((_, j) => j !== i))}
                     className="p-1.5 text-gray-400 hover:text-red-500 rounded-lg flex-shrink-0"><X size={15} /></button>
                 </div>

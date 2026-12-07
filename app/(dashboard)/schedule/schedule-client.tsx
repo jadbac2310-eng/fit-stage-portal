@@ -40,6 +40,7 @@ import type { CustomerVenueFee } from "@/lib/customer-venue-fees-types";
 import type { HourlyTask } from "@/lib/hourly-tasks-types";
 import { LessonForm } from "../lessons/regular/regular-lessons-client";
 import { MultiDateCalendar } from "@/components/ui/multi-date-calendar";
+import { TimeSelect } from "@/components/ui/time-select";
 import { createLessonAction, createLessonsAction, updateLessonAction, deleteLessonAction, setLessonStatusAction } from "../lessons/regular/actions";
 import { setTrialLessonStatusAction } from "../lessons/trial/actions";
 import { assertActionOk } from "@/lib/action-result";
@@ -990,6 +991,18 @@ function CalendarView({
   const tt = ttOf(lang);
   const [selectedKey, setSelectedKey] = useState<string | null>(() => dayKey(startOfDay(new Date())));
   const [addOpen, setAddOpen] = useState(false);
+  const [quickAddKey, setQuickAddKey] = useState<string | null>(null);
+  const addChoices = [onAddLesson, onAddPersonal, onAddHourly].filter(Boolean).length;
+  function startQuickAdd(k: string) {
+    const ymd = keyToYmd(k);
+    if (addChoices === 1) {
+      if (onAddLesson) onAddLesson(ymd);
+      else if (onAddPersonal) onAddPersonal(ymd);
+      else onAddHourly?.(ymd);
+      return;
+    }
+    setQuickAddKey(k);
+  }
 
   // 日付キー → アイテム配列
   const byDay = useMemo(() => {
@@ -1080,22 +1093,38 @@ function CalendarView({
           const isToday = k === todayKey;
           const isSelected = k === selectedKey;
           return (
-            <button
+            <div
               key={k}
+              role="button"
+              tabIndex={0}
               onClick={() => setSelectedKey(k)}
+              onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setSelectedKey(k); } }}
               className={cn(
-                "min-w-0 min-h-[72px] md:min-h-[100px] border-r border-b border-gray-200 p-0.5 md:p-1 text-left flex flex-col gap-0.5 transition",
+                "min-w-0 min-h-[72px] md:min-h-[100px] border-r border-b border-gray-200 p-0.5 md:p-1 text-left flex flex-col gap-0.5 transition cursor-pointer",
                 isSelected ? "bg-blue-50 ring-2 ring-inset ring-blue-500"
                   : inMonth ? "bg-white hover:bg-blue-50/40"
                             : "bg-gray-50"
               )}
             >
-              <span className={cn(
-                "text-xs font-bold w-5 h-5 flex items-center justify-center rounded-full",
-                isToday ? "bg-blue-600 text-white" :
-                !inMonth ? "text-gray-300" :
-                d.getDay() === 0 ? "text-red-500" : d.getDay() === 6 ? "text-blue-500" : "text-gray-700"
-              )}>{d.getDate()}</span>
+              <div className="flex items-center justify-between">
+                <span className={cn(
+                  "text-xs font-bold w-5 h-5 flex items-center justify-center rounded-full",
+                  isToday ? "bg-blue-600 text-white" :
+                  !inMonth ? "text-gray-300" :
+                  d.getDay() === 0 ? "text-red-500" : d.getDay() === 6 ? "text-blue-500" : "text-gray-700"
+                )}>{d.getDate()}</span>
+                {/* サイボウズのように、日のマスの「＋」からその日に予定を入れる（2026-12-07 尚樹） */}
+                {addChoices > 0 && (
+                  <button
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); setSelectedKey(k); startQuickAdd(k); }}
+                    aria-label={tt(`${d.getMonth() + 1}/${d.getDate()} に予定を追加`, `Add on ${d.getMonth() + 1}/${d.getDate()}`)}
+                    className="w-6 h-6 -m-0.5 flex items-center justify-center rounded text-gold-600 hover:bg-gold-50 hover:text-gold-700"
+                  >
+                    <Plus size={14} strokeWidth={3} />
+                  </button>
+                )}
+              </div>
               <div className="flex flex-col gap-0.5 min-w-0">
                 {dayItems.map((it) => {
                   const staff = it.type === "personal" ? it.ownerName : it.trainerName;
@@ -1132,10 +1161,42 @@ function CalendarView({
                   );
                 })}
               </div>
-            </button>
+            </div>
           );
         })}
       </div>
+
+      {/* 「＋」を押したとき：何を入れるかを選ぶ（1種類しか無い人は、すぐそのフォームが開く） */}
+      {quickAddKey && (
+        <div className="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-black/30" onClick={() => setQuickAddKey(null)}>
+          <div className="w-full sm:w-72 bg-white rounded-t-2xl sm:rounded-2xl shadow-lg pb-[env(safe-area-inset-bottom)]" onClick={(e) => e.stopPropagation()}>
+            <p className="px-4 pt-4 pb-2 text-sm font-bold text-gray-900 border-b border-[var(--portal-line)]">
+              {fullDateStr(keyToYmd(quickAddKey) + "T00:00:00+09:00", lang)} {tt("に追加", "— add")}
+            </p>
+            {onAddLesson && (
+              <button type="button" onClick={() => { const ymd = keyToYmd(quickAddKey); setQuickAddKey(null); onAddLesson(ymd); }}
+                className="w-full flex items-center gap-2.5 px-4 py-3.5 text-sm text-gray-800 hover:bg-gray-50 border-b border-gray-100">
+                <Dumbbell size={16} className="text-blue-500" /> {tt("通常レッスン", "Session")}
+              </button>
+            )}
+            {onAddPersonal && (
+              <button type="button" onClick={() => { const ymd = keyToYmd(quickAddKey); setQuickAddKey(null); onAddPersonal(ymd); }}
+                className="w-full flex items-center gap-2.5 px-4 py-3.5 text-sm text-gray-800 hover:bg-gray-50 border-b border-gray-100">
+                <CalendarPlus size={16} className="text-green-500" /> {tt("個人予定", "Personal event")}
+              </button>
+            )}
+            {onAddHourly && (
+              <button type="button" onClick={() => { const ymd = keyToYmd(quickAddKey); setQuickAddKey(null); onAddHourly(ymd); }}
+                className="w-full flex items-center gap-2.5 px-4 py-3.5 text-sm text-gray-800 hover:bg-gray-50 border-b border-gray-100">
+                <Wallet size={16} className="text-amber-500" /> {tt("業務", "Paid task")}
+              </button>
+            )}
+            <button type="button" onClick={() => setQuickAddKey(null)} className="w-full px-4 py-3 text-sm text-gray-500 hover:bg-gray-50">
+              {tt("やめる", "Cancel")}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* 選択日の詳細 */}
       <div className="mt-5">
@@ -1380,8 +1441,7 @@ function PersonalEventModal({
               <input type="date" name="startDate" value={startDate} onChange={(e) => onStartDateChange(e.target.value)} required
                 className="flex-1 min-w-0 px-3 py-2.5 rounded-xl border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
               {!allDay && (
-                <input type="time" name="startTime" value={startTime} onChange={(e) => onStartTimeChange(e.target.value)}
-                  className="w-28 px-3 py-2.5 rounded-xl border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                <TimeSelect name="startTime" value={startTime} onChange={onStartTimeChange} className="py-2.5" />
               )}
             </div>
           </div>
@@ -1393,8 +1453,7 @@ function PersonalEventModal({
               <input type="date" name="endDate" value={endDate} onChange={(e) => setEndDate(e.target.value)}
                 className="flex-1 min-w-0 px-3 py-2.5 rounded-xl border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
               {!allDay && (
-                <input type="time" name="endTime" value={endTime} onChange={(e) => setEndTime(e.target.value)}
-                  className="w-28 px-3 py-2.5 rounded-xl border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                <TimeSelect name="endTime" value={endTime} onChange={setEndTime} className="py-2.5" />
               )}
             </div>
           </div>
@@ -1434,16 +1493,15 @@ function PersonalEventModal({
                     {tt(`登録する件数：${1 + extraSlots.filter((x) => x.date).length}件（最初の日を含む）`, `Events to add: ${1 + extraSlots.filter((x) => x.date).length} (including the first date)`)}
                   </p>
                   {extraSlots.map((s, i) => (
-                    <div key={i} className="flex gap-2 mb-2 items-center">
+                    <div key={i} className="flex flex-wrap gap-2 mb-2 items-center">
                       <input type="date" value={s.date} onChange={(e) => updateExtraSlot(i, { date: e.target.value })}
-                        className="flex-1 min-w-0 px-3 py-2 rounded-lg border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                        className="flex-1 min-w-[9rem] px-3 py-2 rounded-lg border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
                       {!allDay && (
-                        <>
-                          <input type="time" value={s.startTime} onChange={(e) => updateExtraSlot(i, { startTime: e.target.value, endTime: addOneHour(e.target.value) })}
-                            className="w-24 px-2 py-2 rounded-lg border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
-                          <input type="time" value={s.endTime} onChange={(e) => updateExtraSlot(i, { endTime: e.target.value })}
-                            className="w-24 px-2 py-2 rounded-lg border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
-                        </>
+                        <span className="inline-flex items-center gap-1">
+                          <TimeSelect value={s.startTime} onChange={(v) => updateExtraSlot(i, { startTime: v, endTime: addOneHour(v) })} />
+                          <span className="text-gray-400 text-xs">〜</span>
+                          <TimeSelect value={s.endTime} onChange={(v) => updateExtraSlot(i, { endTime: v })} />
+                        </span>
                       )}
                       <button type="button" onClick={() => removeExtraSlot(i)} className="p-1.5 text-gray-400 hover:text-red-500 rounded-lg flex-shrink-0"><X size={15} /></button>
                     </div>
@@ -1778,8 +1836,7 @@ function HourlyTaskModal({
             <div className="flex gap-2">
               <input type="date" name="startDate" value={startDate} onChange={(e) => onStartDateChange(e.target.value)} required
                 className="flex-1 min-w-0 px-3 py-2.5 rounded-xl border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
-              <input type="time" name="startTime" value={startTime} onChange={(e) => onStartTimeChange(e.target.value)} required
-                className="w-28 px-3 py-2.5 rounded-xl border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              <TimeSelect name="startTime" value={startTime} onChange={onStartTimeChange} required className="py-2.5" />
             </div>
           </div>
 
@@ -1788,8 +1845,7 @@ function HourlyTaskModal({
             <div className="flex gap-2">
               <input type="date" name="endDate" value={endDate} onChange={(e) => setEndDate(e.target.value)} required
                 className="flex-1 min-w-0 px-3 py-2.5 rounded-xl border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
-              <input type="time" name="endTime" value={endTime} onChange={(e) => setEndTime(e.target.value)} required
-                className="w-28 px-3 py-2.5 rounded-xl border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              <TimeSelect name="endTime" value={endTime} onChange={setEndTime} required className="py-2.5" />
             </div>
           </div>
 

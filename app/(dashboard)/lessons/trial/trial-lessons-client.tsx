@@ -41,6 +41,7 @@ import { CustomerSendPanel } from "@/components/customer-send/customer-send-pane
 import { TrialEntryGuide } from "@/components/trial-entry/trial-entry-guide";
 import { useLang } from "@/components/i18n/lang-provider";
 import { makeT, courseLabel, dateLocale, DELIVERY_MODE_EN, VENUE_KIND_EN } from "@/lib/i18n";
+import { DateTimeSelect } from "@/components/ui/time-select";
 // ─── バッジ ───────────────────────────────────────────
 function StatusBadge({ status }: { status: TrialLessonStatus }) {
   const lang = useLang();
@@ -524,7 +525,7 @@ function LessonForm({
 
       <div>
         <label className={labelClass}><Calendar size={12} /> {tt("予定日時", "Date & time")} <span className="text-red-500">*</span></label>
-        <input name="scheduledAt" type="datetime-local" required defaultValue={defaultScheduledAt} className={inputClass} />
+        <DateTimeSelect name="scheduledAt" required defaultValue={defaultScheduledAt} className={inputClass} />
       </div>
 
       {/* 実施形態（どこでやるか）。請求書の品目にも出るので、推測ではなく明示的に選ぶ */}
