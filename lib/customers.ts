@@ -26,6 +26,7 @@ type DbRow = {
   payment_due_day?: number | null;
   invoice_tax_excluded?: boolean | null;
   billing_contact_name?: string | null;
+  lesson_minutes?: number | null;
   agreed_to_terms: boolean;
   electronic_signature: string | null;
   status: CustomerStatus;
@@ -56,6 +57,7 @@ function fromDb(row: DbRow): Customer {
     paymentDueDay:    row.payment_due_day ?? undefined,
     invoiceTaxExcluded: row.invoice_tax_excluded === true,
     billingContactName: row.billing_contact_name ?? undefined,
+    lessonMinutes:    row.lesson_minutes ?? undefined,
     agreedToTerms:    row.agreed_to_terms,
     status:           row.status,
     customerType:     row.customer_type ?? "individual",
@@ -116,6 +118,7 @@ export async function addCustomer(
       ...(input.paymentDueDay   !== undefined && { payment_due_day:   input.paymentDueDay }),
       ...(input.invoiceTaxExcluded !== undefined && { invoice_tax_excluded: input.invoiceTaxExcluded }),
       ...(input.billingContactName !== undefined && { billing_contact_name: input.billingContactName }),
+      ...(input.lessonMinutes != null && { lesson_minutes: input.lessonMinutes }),
       email:              input.email       ?? null,
       full_name:          input.fullName,
       date_of_birth:      input.dateOfBirth  ?? null,
@@ -178,6 +181,7 @@ export async function updateCustomer(
     paymentDueDay: number | null;
     invoiceTaxExcluded: boolean;
     billingContactName: string | null;
+    lessonMinutes: number | null;
     agreedToTerms: boolean;
     status: CustomerStatus;
     customerType: CustomerType;
@@ -203,6 +207,7 @@ export async function updateCustomer(
   if (input.paymentDueDay    !== undefined) patch.payment_due_day   = input.paymentDueDay ?? null;
   if (input.invoiceTaxExcluded !== undefined) patch.invoice_tax_excluded = input.invoiceTaxExcluded;
   if (input.billingContactName !== undefined) patch.billing_contact_name = input.billingContactName ?? null;
+  if (input.lessonMinutes    !== undefined) patch.lesson_minutes    = input.lessonMinutes ?? null;
   if (input.agreedToTerms    !== undefined) patch.agreed_to_terms    = input.agreedToTerms;
   if (input.status           !== undefined) patch.status             = input.status;
   if (input.customerType     !== undefined) patch.customer_type      = input.customerType;
@@ -211,6 +216,12 @@ export async function updateCustomer(
   const client = createAdminClient();
   let { data, error } = await client.from("customers").update(patch).eq("id", id).select().single();
   // sales_channel が未適用の環境では、その列を外して再試行
+  // lesson_minutes（レッスンの基本の長さ）が未適用の環境では、その列だけ外して保存する
+  if (error && /lesson_minutes/i.test(error.message ?? "")) {
+    const { lesson_minutes, ...rest } = patch;
+    void lesson_minutes;
+    ({ data, error } = await client.from("customers").update(rest).eq("id", id).select().single());
+  }
   if (error && isMissingSalesChannel(error)) {
     const { sales_channel, ...rest } = patch;
     void sales_channel;

@@ -45,6 +45,8 @@ export interface Customer {
   invoiceTaxExcluded: boolean;
   /** 請求書を送るメールの宛名（ご担当者名）。未設定なら「ご担当者様」 */
   billingContactName?: string;
+  /** レッスンの基本の長さ（分）。空なら60分。レッスン登録の終了時刻の初期値に使う（2026-12-07 大阪西電設＝90分） */
+  lessonMinutes?: number;
   agreedToTerms: boolean;
   status: CustomerStatus;
   customerType: CustomerType;

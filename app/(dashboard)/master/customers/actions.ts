@@ -52,6 +52,12 @@ function readBilling(formData: FormData) {
   };
 }
 
+/** レッスンの基本の長さ（分）。空・おかしな値は「未設定（60分）」 */
+function readLessonMinutes(formData: FormData): number | null {
+  const n = parseInt(String(formData.get("lessonMinutes") ?? "").trim(), 10);
+  return Number.isFinite(n) && n >= 15 && n <= 300 ? n : null;
+}
+
 export type CustomerActionResult = { ok: true } | { ok: false; error: string };
 
 // Supabase のエラーは Error インスタンスではなくプレーンオブジェクト（message/code/details/hint）。
@@ -87,6 +93,7 @@ export async function createCustomerAction(formData: FormData): Promise<Customer
       fullName, email, dateOfBirth, address, phoneNumber, desiredStartDate, singleSessionPrice,
       salesMemberId: salesMemberId ?? undefined, salesChannel,
       agreedToTerms: false, status: "trial", customerType, note,
+      lessonMinutes: readLessonMinutes(formData) ?? undefined,
       // 新規登録の画面にも請求設定があるので、ここで保存しないと黙って消える
       ...readBilling(formData),
     });
@@ -116,6 +123,7 @@ export async function updateCustomerAction(id: string, formData: FormData): Prom
     await updateCustomer(id, {
       fullName, email, dateOfBirth, address, phoneNumber, desiredStartDate, customerType, note,
       singleSessionPrice, salesMemberId, salesChannel,
+      lessonMinutes: readLessonMinutes(formData),
       ...readBilling(formData),
     });
     await logActivity({ action: "update", entityType: "customer", entityId: id, summary: `顧客を編集: ${fullName}` });

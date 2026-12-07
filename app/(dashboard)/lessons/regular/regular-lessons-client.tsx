@@ -197,12 +197,12 @@ function fmtLocal(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
-// datetime-local 文字列を1時間後にする（基本60分のため終了の初期値に使う）
-function localPlusHour(local: string): string {
+/** datetime-local 文字列を n 分後にする。空・壊れた値は "" */
+function localPlusMinutes(local: string, n: number): string {
   if (!local) return "";
   const d = new Date(local);
   if (Number.isNaN(d.getTime())) return "";
-  d.setHours(d.getHours() + 1);
+  d.setMinutes(d.getMinutes() + n);
   return fmtLocal(d);
 }
 function addMinutesLocal(local: string, n: number): string {
@@ -298,12 +298,21 @@ export function LessonForm({
     const usable = sessionPasses.filter((p) => p.customerId === cid && p.remainingCount > 0);
     return usable.length === 1 && (defaultValues?.course ?? "").startsWith("回数券") ? usable[0].id : "";
   });
-  // 開始・終了で管理（基本60分。開始を入れたら終了は1時間後が初期値）
+  // 開始・終了で管理。終了の初期値は「開始＋そのお客様の基本の長さ」（顧客マスタの lessonMinutes。空なら60分）
+  // 2026-12-07 尚樹「大阪西電設は基本90分」
+  const minutesFor = (cid: string) => customers.find((c) => c.id === cid)?.lessonMinutes ?? 60;
+  const baseMinutes = minutesFor(selectedCustomerId);
   const startLocalInit = defaultValues?.scheduledAt ? isoToLocalInput(defaultValues.scheduledAt) : "";
   const [startLocal, setStartLocal] = useState(startLocalInit);
   const [endLocal, setEndLocal] = useState(
-    defaultValues?.endAt ? isoToLocalInput(defaultValues.endAt) : localPlusHour(startLocalInit)
+    defaultValues?.endAt ? isoToLocalInput(defaultValues.endAt) : localPlusMinutes(startLocalInit, minutesFor(fixedCustomerId ?? defaultValues?.customerId ?? ""))
   );
+  /** お客様を選び直したとき、終了が前のお客様の基本の長さのままなら、新しいお客様の長さに合わせる（作るときだけ） */
+  function syncEndForCustomer(prevId: string, nextId: string) {
+    if (defaultValues?.id || !startLocal) return;
+    if (endLocal && endLocal !== localPlusMinutes(startLocal, minutesFor(prevId))) return; // 手で変えた終了は触らない
+    setEndLocal(localPlusMinutes(startLocal, minutesFor(nextId)));
+  }
   const scheduledDate = startLocal ? startLocal.slice(0, 10) : "";
   function onStartChange(v: string) {
     // 複数日時で足した日のうち、開始と同じ時刻のものは、開始の時刻を変えたら一緒に変える
@@ -313,7 +322,7 @@ export function LessonForm({
       setExtraStarts((prev) => prev.map((x) => (x.slice(11) === oldTime ? `${x.slice(0, 10)}T${newTime}` : x)));
     }
     setStartLocal(v);
-    setEndLocal(localPlusHour(v));
+    setEndLocal(localPlusMinutes(v, baseMinutes));
     const d = v.slice(0, 10);
     revalidateCourse(selectedCustomerId, d || today);
     applySuggestion(selectedCustomerId, d);
@@ -352,12 +361,13 @@ export function LessonForm({
   function buildLessonSlots(): { scheduledAt: string; endAt: string | null }[] {
     const base = { scheduledAt: localInputToISO(startLocal), endAt: endLocal ? localInputToISO(endLocal) : null };
     const slots = [base];
+    // 足す日の長さは、1件目（開始〜終了）と同じにする
+    const durationMin = endLocal && startLocal ? Math.max(15, Math.round((Date.parse(endLocal) - Date.parse(startLocal)) / 60000)) : baseMinutes;
     if (multiMode === "multiple") {
       for (const ex of extraStarts) {
-        if (ex) slots.push({ scheduledAt: localInputToISO(ex), endAt: localInputToISO(localPlusHour(ex)) });
+        if (ex) slots.push({ scheduledAt: localInputToISO(ex), endAt: localInputToISO(addMinutesLocal(ex, durationMin)) });
       }
     } else if (multiMode === "recurring" && recurUntil && startLocal) {
-      const durationMin = endLocal ? Math.max(15, Math.round((Date.parse(endLocal) - Date.parse(startLocal)) / 60000)) : 60;
       let cur = startLocal;
       for (let i = 0; i < 300; i++) {
         cur = recurrence === "daily" ? addDaysLocal(cur, 1)
@@ -696,7 +706,7 @@ export function LessonForm({
           <label className={labelClass}><User size={12} /> {tt("顧客", "Client")} <span className="text-red-500">*</span></label>
           <CustomerPicker
             customers={customers} name="customerId" required value={selectedCustomerId}
-            onChange={(id) => { setSelectedCustomerId(id); setSelectedPassId(""); syncVenueFeeFor(id); applyFctVenue(id); revalidateCourse(id, refDate); applySuggestion(id, scheduledDate); }}
+            onChange={(id) => { syncEndForCustomer(selectedCustomerId, id); setSelectedCustomerId(id); setSelectedPassId(""); syncVenueFeeFor(id); applyFctVenue(id); revalidateCourse(id, refDate); applySuggestion(id, scheduledDate); }}
           />
         </div>
       )}
@@ -717,7 +727,9 @@ export function LessonForm({
       <div>
         <label className={labelClass}><Calendar size={12} /> {tt("終了", "End")}</label>
         <DateTimeSelect value={endLocal} onChange={setEndLocal} className={inputClass} />
-        <p className="text-xs text-gray-400 mt-1">{tt("基本60分。開始を入れると終了は1時間後が初期値になります（変更可）。", "Usually 60 min. End is set to 1 hour after start (you can change it).")}</p>
+        <p className="text-xs text-gray-400 mt-1">{baseMinutes === 60
+          ? tt("基本60分。開始を入れると終了は1時間後が初期値になります（変更可）。", "Usually 60 min. End is set to 1 hour after start (you can change it).")
+          : tt(`このお客様は基本${baseMinutes}分（顧客マスタの設定）。開始を入れると終了は${baseMinutes}分後が初期値になります（変更可）。`, `This client usually has ${baseMinutes}-min lessons (client settings). End is set ${baseMinutes} min after start (you can change it).`)}</p>
       </div>
 
       {/* 登録方法（作成時のみ・単発／複数日時／繰り返しは排他） */}
@@ -735,8 +747,8 @@ export function LessonForm({
             <div className="rounded-xl border border-gray-200 p-3 bg-gray-50/60">
               <p className="text-[11px] text-gray-500 mb-2 leading-relaxed">
                 {startLocal
-                  ? tt(`カレンダーで日をタップすると、開始と同じ時刻（${startLocal.slice(11)}）で追加されます。もう一度タップすると外れます（各60分）。`,
-                       `Tap days on the calendar to add them at the same time as the start (${startLocal.slice(11)}). Tap again to remove (60 min each).`)
+                  ? tt(`カレンダーで日をタップすると、開始と同じ時刻（${startLocal.slice(11)}）で追加されます。もう一度タップすると外れます（長さは上の開始〜終了と同じ）。`,
+                       `Tap days on the calendar to add them at the same time as the start (${startLocal.slice(11)}). Tap again to remove (same length as above).`)
                   : tt("先に上の「開始」に日時を入れてください。", "Enter the start date and time first.")}
               </p>
               <MultiDateCalendar

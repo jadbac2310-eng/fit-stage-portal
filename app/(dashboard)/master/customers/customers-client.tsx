@@ -335,6 +335,21 @@ function CustomerForm({
         )}
       </div>
 
+      {/* レッスンの基本の長さ（2026-12-07 尚樹「大阪西電設は基本90分」）。レッスン登録の終了の初期値になる */}
+      <div>
+        <label className={labelClass}>
+          <StickyNote size={12} /> {tt("レッスンの基本の長さ", "Usual lesson length")}
+        </label>
+        <select name="lessonMinutes" defaultValue={defaultValues?.lessonMinutes?.toString() ?? ""} className={inputClass}>
+          <option value="">{tt("60分（ふつう）", "60 min (standard)")}</option>
+          {[30, 45, 75, 90, 120].map((m) => <option key={m} value={m}>{tt(`${m}分`, `${m} min`)}</option>)}
+          {defaultValues?.lessonMinutes && ![30, 45, 75, 90, 120].includes(defaultValues.lessonMinutes) && (
+            <option value={defaultValues.lessonMinutes}>{tt(`${defaultValues.lessonMinutes}分`, `${defaultValues.lessonMinutes} min`)}</option>
+          )}
+        </select>
+        <p className="text-xs text-gray-400 mt-1">{tt("レッスンを登録するとき、終了の時刻がこの長さで入ります（その回だけ変えることもできます）。", "When adding a lesson, the end time is set by this length (you can change it per lesson).")}</p>
+      </div>
+
       {/* 都度単価。FCTのお客さまも「お客さまが払う単価」を入れる（売上はそこから自動計算） */}
       <div>
         <label className={labelClass}>
