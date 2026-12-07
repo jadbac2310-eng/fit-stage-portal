@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useEffect, type Dispatch, type SetStateAction } from "react";
+import { useState, useMemo, useEffect, useRef, type Dispatch, type SetStateAction } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -174,6 +174,12 @@ function dayLabel(d: Date, lang: Lang): { main: string; sub: string; accent: boo
 function timeStr(iso: string) {
   // タイムゾーンをJST固定にする（サーバ=UTCとクライアント=JSTで表示がズレるのを防ぐ）
   return new Date(iso).toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Tokyo" });
+}
+/** 月のカレンダーを描く幅（パソコンと同じ。1マス100px）。スマホではこれを画面の幅に縮める */
+const GRID_W = 700;
+const ZOOM_MAX = 1.6;
+function clampZoom(z: number, fit: number) {
+  return Math.min(Math.max(z, fit), Math.max(fit, ZOOM_MAX));
 }
 /** カレンダーのマス用の短い時刻「9:00」（時の頭の0を落とす。サイボウズと同じ書き方） */
 function shortTime(iso: string) {
@@ -1008,6 +1014,98 @@ function CalendarView({
     setQuickAddKey(k);
   }
 
+  // ── カレンダーの拡大・縮小（スマホ） ──
+  // calFit＝画面の幅に収まる倍率（1以上なら縮めない）。calZoom＝今の倍率（calFit〜ZOOM_MAX）。
+  const calWrapRef = useRef<HTMLDivElement>(null);
+  const calGridRef = useRef<HTMLDivElement>(null);
+  const [calFit, setCalFit] = useState(1);
+  const [calZoomRaw, setCalZoomRaw] = useState<number | null>(null); // null＝全体（画面の幅）
+  const calZoom = clampZoom(calZoomRaw ?? calFit, calFit);
+  const zoomRef = useRef(calZoom);
+  useEffect(() => { zoomRef.current = calZoom; }, [calZoom]);
+  function setCalZoom(z: number) {
+    const v = clampZoom(z, calFit);
+    setCalZoomRaw(v <= calFit + 0.001 ? null : v);
+  }
+  function zoomBy(f: number) {
+    const wrap = calWrapRef.current;
+    const old = zoomRef.current;
+    const next = clampZoom(old * f, calFit);
+    setCalZoom(next);
+    // 画面のまん中を中心に広げる・縮める
+    if (wrap) {
+      const cx = (wrap.scrollLeft + wrap.clientWidth / 2) / old;
+      requestAnimationFrame(() => { wrap.scrollLeft = cx * next - wrap.clientWidth / 2; });
+    }
+  }
+  useEffect(() => {
+    const wrap = calWrapRef.current;
+    if (!wrap) return;
+    const update = () => setCalFit(Math.min(1, wrap.clientWidth / GRID_W));
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(wrap);
+    return () => ro.disconnect();
+  }, []);
+  useEffect(() => {
+    const wrap = calWrapRef.current;
+    const grid = calGridRef.current;
+    if (!wrap || !grid || calFit >= 1) return;
+    let pinch: { dist: number; zoom: number } | null = null;
+    let live = zoomRef.current;
+    let raf = 0;
+    const dist = (t: TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    const onStart = (e: TouchEvent) => {
+      if (e.touches.length === 2) { pinch = { dist: dist(e.touches), zoom: zoomRef.current }; live = zoomRef.current; }
+    };
+    const onMove = (e: TouchEvent) => {
+      if (!pinch || e.touches.length !== 2) return;
+      e.preventDefault(); // ページ全体の拡大ではなく、カレンダーだけを拡大する
+      const t0 = e.touches[0], t1 = e.touches[1];
+      const midX = (t0.clientX + t1.clientX) / 2, midY = (t0.clientY + t1.clientY) / 2;
+      const next = clampZoom(pinch.zoom * (dist(e.touches) / pinch.dist), calFit);
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const old = live;
+        if (Math.abs(next - old) < 0.002) return;
+        const wrapLeft = wrap.getBoundingClientRect().left;
+        const top0 = grid.getBoundingClientRect().top;
+        const cx = (wrap.scrollLeft + midX - wrapLeft) / old; // 指の間の点（カレンダーの中の位置）
+        const cy = (midY - top0) / old;
+        grid.style.zoom = String(next);
+        live = next;
+        wrap.scrollLeft = cx * next - (midX - wrapLeft);
+        const top1 = grid.getBoundingClientRect().top;
+        window.scrollBy(0, top1 + cy * next - midY);
+      });
+    };
+    const onEnd = (e: TouchEvent) => {
+      if (pinch && e.touches.length < 2) {
+        pinch = null;
+        cancelAnimationFrame(raf);
+        zoomRef.current = live;
+        setCalZoomRaw(live <= calFit + 0.001 ? null : live);
+      }
+    };
+    // iPhone の Safari は、ページ全体の拡大を gesture のイベントで行うので止める
+    const stopGesture = (e: Event) => e.preventDefault();
+    wrap.addEventListener("touchstart", onStart, { passive: true });
+    wrap.addEventListener("touchmove", onMove, { passive: false });
+    wrap.addEventListener("touchend", onEnd);
+    wrap.addEventListener("touchcancel", onEnd);
+    wrap.addEventListener("gesturestart", stopGesture as EventListener, { passive: false } as AddEventListenerOptions);
+    wrap.addEventListener("gesturechange", stopGesture as EventListener, { passive: false } as AddEventListenerOptions);
+    return () => {
+      cancelAnimationFrame(raf);
+      wrap.removeEventListener("touchstart", onStart);
+      wrap.removeEventListener("touchmove", onMove);
+      wrap.removeEventListener("touchend", onEnd);
+      wrap.removeEventListener("touchcancel", onEnd);
+      wrap.removeEventListener("gesturestart", stopGesture as EventListener);
+      wrap.removeEventListener("gesturechange", stopGesture as EventListener);
+    };
+  }, [calFit]);
+
   // 日付キー → アイテム配列
   const byDay = useMemo(() => {
     const map = new Map<string, ScheduleItem[]>();
@@ -1075,8 +1173,32 @@ function CalendarView({
         </button>
       </div>
 
+      {/* サイボウズ風の月のカレンダー（2026-12-07 尚樹「17:00-18:00 も横一列に。ズームや引くもスムーズに」）
+          いつもパソコンと同じ幅（GRID_W）で描き、スマホでは画面の幅に縮めて見せる（CSS の zoom）。
+          2本の指で広げる／つまむと拡大・縮小、横は指でずらす。「－ ＋ 全体」のボタンでも変えられる。
+          マスの中は どの端末でも同じ書き方（時刻「17:00-18:00」／お客さま名／担当のフルネーム）。 */}
+      {calFit < 1 && (
+        <div className="flex items-center justify-end gap-1.5 mb-1.5 text-xs text-gray-500">
+          <span className="mr-auto text-[11px] text-gray-400">{tt("2本の指で拡大・縮小できます", "Pinch with two fingers to zoom")}</span>
+          <button type="button" onClick={() => zoomBy(1 / 1.25)} aria-label={tt("縮小", "Zoom out")}
+            className="w-8 h-8 flex items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-700 text-base font-bold">－</button>
+          <button type="button" onClick={() => zoomBy(1.25)} aria-label={tt("拡大", "Zoom in")}
+            className="w-8 h-8 flex items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-700 text-base font-bold">＋</button>
+          <button type="button" onClick={() => setCalZoom(calFit)}
+            className="h-8 px-2.5 rounded-lg border border-gray-200 bg-white text-gray-700 font-semibold">{tt("全体", "Fit")}</button>
+        </div>
+      )}
+      <div
+        ref={calWrapRef}
+        className="-mx-4 md:mx-0 overflow-x-auto overscroll-x-contain"
+        style={{ touchAction: "pan-x pan-y" }}
+      >
+      <div
+        ref={calGridRef}
+        style={calFit < 1 ? { width: GRID_W, zoom: calZoom } : undefined}
+      >
       {/* 曜日ヘッダー */}
-      <div className="-mx-4 md:mx-0 grid grid-cols-7 mb-1">
+      <div className="grid grid-cols-7 mb-1">
         {wdList(lang).map((w, i) => (
           <div key={w} className={cn(
             "text-center text-xs font-bold py-1.5",
@@ -1085,11 +1207,7 @@ function CalendarView({
         ))}
       </div>
 
-      {/* グリッド（サイボウズ風。2026-12-07 尚樹）
-          日のマスにその日の予定を全部並べる（「+2件」で隠さない）。1件は 時刻／名前／担当 の3行で、名前は折り返す。
-          スマホは画面の端まで広げ（-mx-4）、マスの間を線1本にして、1マスに5文字ほど入る幅をとる。
-          スマホは開始の時刻と担当の名字（最初の1語）だけ、パソコンは 開始〜終了 と担当のフルネーム。 */}
-      <div className="-mx-4 md:mx-0 grid grid-cols-7 border-t border-l border-gray-200">
+      <div className="grid grid-cols-7 border-t border-l border-gray-200">
         {weeks.flat().map((d) => {
           const k = dayKey(d);
           const dayItems = byDay.get(k) ?? [];
@@ -1104,7 +1222,7 @@ function CalendarView({
               onClick={() => setSelectedKey(k)}
               onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setSelectedKey(k); } }}
               className={cn(
-                "min-w-0 min-h-[72px] md:min-h-[100px] border-r border-b border-gray-200 p-0.5 md:p-1 text-left flex flex-col gap-0.5 transition cursor-pointer",
+                "min-w-0 min-h-[100px] border-r border-b border-gray-200 p-1 text-left flex flex-col gap-0.5 transition cursor-pointer",
                 isSelected ? "bg-blue-50 ring-2 ring-inset ring-blue-500"
                   : inMonth ? "bg-white hover:bg-blue-50/40"
                             : "bg-gray-50"
@@ -1127,16 +1245,15 @@ function CalendarView({
                     <span
                       key={`${it.type}-${it.id}`}
                       className={cn(
-                        "block min-w-0 leading-tight px-px md:px-1 py-0.5 rounded-sm",
+                        "block min-w-0 leading-tight px-1 py-0.5 rounded-sm",
                         it.status === "cancelled" ? "bg-gray-100 text-gray-400 line-through" :
                         it.status === "cancelled_same_day" ? "bg-amber-100 text-amber-700" :
                         it.type === "personal" ? COLOR_MAP[it.color ?? "blue"].chip :
                         it.type === "trial" ? "bg-purple-100 text-purple-700" : "bg-blue-100 text-blue-700"
                       )}
                     >
-                      {/* 時刻は「9:00-10:00」（サイボウズと同じく終わりも出す）。
-                          スマホで1行に入らないときは「-」の前で折り返し、数字の途中では切らない */}
-                      <span className="block text-[9px] md:text-[10px] font-bold tabular-nums leading-tight tracking-tight md:tracking-normal">
+                      {/* 時刻は「17:00-18:00」を1行で（サイボウズと同じく終わりも出す） */}
+                      <span className="block text-[11px] font-bold tabular-nums leading-tight">
                         {it.allDay
                           ? tt("終日", "All day")
                           : continued
@@ -1145,15 +1262,10 @@ function CalendarView({
                               <span className="whitespace-nowrap">{shortTime(it.scheduledAt)}</span>
                               {multiDay ? "〜" : it.endAt && <><wbr /><span className="whitespace-nowrap">-{shortTime(it.endAt)}</span></>}
                             </>}
-                        {it.type === "trial" && <span className="hidden md:inline font-semibold"> {tt("体験", "Trial")}</span>}
+                        {it.type === "trial" && <span className="font-semibold"> {tt("体験", "Trial")}</span>}
                       </span>
-                      <span className="block text-[10px] md:text-[11px] font-medium [overflow-wrap:anywhere]">{it.customerName}</span>
-                      {staff && (
-                        <span className="block text-[9px] md:text-[10px] opacity-75 truncate">
-                          <span className="md:hidden">{staff.split(/[\s　]+/)[0]}</span>
-                          <span className="hidden md:inline">{staff}</span>
-                        </span>
-                      )}
+                      <span className="block text-[12px] font-medium [overflow-wrap:anywhere]">{it.customerName}</span>
+                      {staff && <span className="block text-[11px] opacity-75 truncate">{staff}</span>}
                     </span>
                   );
                 })}
@@ -1164,14 +1276,16 @@ function CalendarView({
                   type="button"
                   onClick={(e) => { e.stopPropagation(); setSelectedKey(k); startQuickAdd(k); }}
                   aria-label={tt(`${d.getMonth() + 1}/${d.getDate()} に予定を追加`, `Add on ${d.getMonth() + 1}/${d.getDate()}`)}
-                  className="mt-auto self-start w-6 h-6 flex items-center justify-center rounded text-gold-600 hover:bg-gold-50 hover:text-gold-700"
+                  className="mt-auto self-start w-8 h-8 -ml-1 -mb-1 flex items-center justify-center rounded text-gold-600 hover:bg-gold-50 hover:text-gold-700"
                 >
-                  <Plus size={15} strokeWidth={3} />
+                  <Plus size={17} strokeWidth={3} />
                 </button>
               )}
             </div>
           );
         })}
+      </div>
+      </div>
       </div>
 
       {/* 「＋」を押したとき：何を入れるかを選ぶ（1種類しか無い人は、すぐそのフォームが開く） */}
