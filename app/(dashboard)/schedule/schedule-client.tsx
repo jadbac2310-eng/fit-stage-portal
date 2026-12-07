@@ -175,6 +175,10 @@ function timeStr(iso: string) {
   // タイムゾーンをJST固定にする（サーバ=UTCとクライアント=JSTで表示がズレるのを防ぐ）
   return new Date(iso).toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Tokyo" });
 }
+/** カレンダーのマス用の短い時刻「9:00」（時の頭の0を落とす。サイボウズと同じ書き方） */
+function shortTime(iso: string) {
+  return timeStr(iso).replace(/^0(\d):/, "$1:");
+}
 // JSTでの 0:00 からの経過分（時間軸表示の位置計算用）
 function jstMinutes(iso: string): number {
   const [h, m] = timeStr(iso).split(":").map(Number);
@@ -1106,48 +1110,41 @@ function CalendarView({
                             : "bg-gray-50"
               )}
             >
-              <div className="flex items-center justify-between">
-                <span className={cn(
-                  "text-xs font-bold w-5 h-5 flex items-center justify-center rounded-full",
-                  isToday ? "bg-blue-600 text-white" :
-                  !inMonth ? "text-gray-300" :
-                  d.getDay() === 0 ? "text-red-500" : d.getDay() === 6 ? "text-blue-500" : "text-gray-700"
-                )}>{d.getDate()}</span>
-                {/* サイボウズのように、日のマスの「＋」からその日に予定を入れる（2026-12-07 尚樹） */}
-                {addChoices > 0 && (
-                  <button
-                    type="button"
-                    onClick={(e) => { e.stopPropagation(); setSelectedKey(k); startQuickAdd(k); }}
-                    aria-label={tt(`${d.getMonth() + 1}/${d.getDate()} に予定を追加`, `Add on ${d.getMonth() + 1}/${d.getDate()}`)}
-                    className="w-6 h-6 -m-0.5 flex items-center justify-center rounded text-gold-600 hover:bg-gold-50 hover:text-gold-700"
-                  >
-                    <Plus size={14} strokeWidth={3} />
-                  </button>
-                )}
-              </div>
+              <span className={cn(
+                "text-xs font-bold w-5 h-5 flex items-center justify-center rounded-full",
+                isToday ? "bg-blue-600 text-white" :
+                !inMonth ? "text-gray-300" :
+                d.getDay() === 0 ? "text-red-500" : d.getDay() === 6 ? "text-blue-500" : "text-gray-700"
+              )}>{d.getDate()}</span>
               <div className="flex flex-col gap-0.5 min-w-0">
                 {dayItems.map((it) => {
                   const staff = it.type === "personal" ? it.ownerName : it.trainerName;
                   // 日をまたぐ予定の2日目より後は、始まりではなく「〜終わり」を出す
                   const continued = !it.allDay && dayKey(startOfDay(new Date(it.scheduledAt))) !== k;
                   const endsHere = !!it.endAt && dayKey(startOfDay(new Date(it.endAt))) === k;
+                  const multiDay = spanDayKeys(it).length > 1; // 始まりの日は「16:00〜」（終わりは次の日のマスに出る）
                   return (
                     <span
                       key={`${it.type}-${it.id}`}
                       className={cn(
-                        "block min-w-0 leading-tight px-0.5 md:px-1 py-0.5 rounded-sm",
+                        "block min-w-0 leading-tight px-px md:px-1 py-0.5 rounded-sm",
                         it.status === "cancelled" ? "bg-gray-100 text-gray-400 line-through" :
                         it.status === "cancelled_same_day" ? "bg-amber-100 text-amber-700" :
                         it.type === "personal" ? COLOR_MAP[it.color ?? "blue"].chip :
                         it.type === "trial" ? "bg-purple-100 text-purple-700" : "bg-blue-100 text-blue-700"
                       )}
                     >
-                      <span className="block text-[9px] md:text-[10px] font-bold tabular-nums">
+                      {/* 時刻は「9:00-10:00」（サイボウズと同じく終わりも出す）。
+                          スマホで1行に入らないときは「-」の前で折り返し、数字の途中では切らない */}
+                      <span className="block text-[9px] md:text-[10px] font-bold tabular-nums leading-tight tracking-tight md:tracking-normal">
                         {it.allDay
                           ? tt("終日", "All day")
                           : continued
-                          ? (endsHere ? `〜${timeStr(it.endAt!)}` : tt("続き", "cont."))
-                          : <>{timeStr(it.scheduledAt)}{it.endAt && <span className="hidden md:inline">-{timeStr(it.endAt)}</span>}</>}
+                          ? (endsHere ? `〜${shortTime(it.endAt!)}` : tt("続き", "cont."))
+                          : <>
+                              <span className="whitespace-nowrap">{shortTime(it.scheduledAt)}</span>
+                              {multiDay ? "〜" : it.endAt && <><wbr /><span className="whitespace-nowrap">-{shortTime(it.endAt)}</span></>}
+                            </>}
                         {it.type === "trial" && <span className="hidden md:inline font-semibold"> {tt("体験", "Trial")}</span>}
                       </span>
                       <span className="block text-[10px] md:text-[11px] font-medium [overflow-wrap:anywhere]">{it.customerName}</span>
@@ -1161,6 +1158,17 @@ function CalendarView({
                   );
                 })}
               </div>
+              {/* サイボウズと同じく、日のマスのいちばん下の「＋」からその日に予定を入れる（2026-12-07 尚樹） */}
+              {addChoices > 0 && (
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); setSelectedKey(k); startQuickAdd(k); }}
+                  aria-label={tt(`${d.getMonth() + 1}/${d.getDate()} に予定を追加`, `Add on ${d.getMonth() + 1}/${d.getDate()}`)}
+                  className="mt-auto self-start w-6 h-6 flex items-center justify-center rounded text-gold-600 hover:bg-gold-50 hover:text-gold-700"
+                >
+                  <Plus size={15} strokeWidth={3} />
+                </button>
+              )}
             </div>
           );
         })}

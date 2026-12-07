@@ -342,8 +342,8 @@ function CustomerForm({
         </label>
         <select name="lessonMinutes" defaultValue={defaultValues?.lessonMinutes?.toString() ?? ""} className={inputClass}>
           <option value="">{tt("60分（ふつう）", "60 min (standard)")}</option>
-          {[30, 45, 75, 90, 120].map((m) => <option key={m} value={m}>{tt(`${m}分`, `${m} min`)}</option>)}
-          {defaultValues?.lessonMinutes && ![30, 45, 75, 90, 120].includes(defaultValues.lessonMinutes) && (
+          {[30, 90].map((m) => <option key={m} value={m}>{tt(`${m}分`, `${m} min`)}</option>)}
+          {defaultValues?.lessonMinutes && ![30, 90].includes(defaultValues.lessonMinutes) && (
             <option value={defaultValues.lessonMinutes}>{tt(`${defaultValues.lessonMinutes}分`, `${defaultValues.lessonMinutes} min`)}</option>
           )}
         </select>
