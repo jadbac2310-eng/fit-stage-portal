@@ -63,6 +63,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 - 2026-11-27｜`20261127000002_member_languages.sql`（担当者の話せる言語 members.languages。確認の表は 言語の列=1）
 - 2026-11-27｜`20261125000001_invoice_done.sql`（請求書の「完了」の印 invoice_done。確認の表は 件数0）
 - 2026-11-30｜`20261130000001_consent_records.sql`（確認事項への同意の記録 `consent_records`。尚樹が 14:36 に流し、「件数 0」をスクショで確認）
+- 2026-12-08｜`20261207000001_customer_lesson_minutes.sql`（お客様ごとのレッスンの基本の長さ `customers.lesson_minutes`。確認の表は 大阪西電設株式…｜90 の1行をスクショで確認）
 
 ## 公開（push）はまとめる（2026-11-19。Vercel の保存容量のため）
 
