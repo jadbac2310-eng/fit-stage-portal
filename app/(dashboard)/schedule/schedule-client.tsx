@@ -1016,7 +1016,7 @@ function CalendarView({
       cells.push(d);
     }
     // 最終週が当月を含まなければ削る（5週で収まる場合）
-    const trimmed = cells.slice(0, 35).some((d) => d.getMonth() === cursor.getMonth() && d.getDate() > 28)
+    const trimmed = cells.slice(35).some((d) => d.getMonth() === cursor.getMonth())
       ? cells
       : cells.slice(0, 35);
     const w: Date[][] = [];
@@ -1059,7 +1059,7 @@ function CalendarView({
       </div>
 
       {/* 曜日ヘッダー */}
-      <div className="grid grid-cols-7 mb-1.5">
+      <div className="-mx-4 md:mx-0 grid grid-cols-7 mb-1">
         {wdList(lang).map((w, i) => (
           <div key={w} className={cn(
             "text-center text-xs font-bold py-1.5",
@@ -1068,8 +1068,11 @@ function CalendarView({
         ))}
       </div>
 
-      {/* グリッド */}
-      <div className="grid grid-cols-7 gap-1">
+      {/* グリッド（サイボウズ風。2026-12-07 尚樹）
+          日のマスにその日の予定を全部並べる（「+2件」で隠さない）。1件は 時刻／名前／担当 の3行で、名前は折り返す。
+          スマホは画面の端まで広げ（-mx-4）、マスの間を線1本にして、1マスに5文字ほど入る幅をとる。
+          スマホは開始の時刻と担当の名字（最初の1語）だけ、パソコンは 開始〜終了 と担当のフルネーム。 */}
+      <div className="-mx-4 md:mx-0 grid grid-cols-7 border-t border-l border-gray-200">
         {weeks.flat().map((d) => {
           const k = dayKey(d);
           const dayItems = byDay.get(k) ?? [];
@@ -1081,10 +1084,10 @@ function CalendarView({
               key={k}
               onClick={() => setSelectedKey(k)}
               className={cn(
-                "min-h-[64px] md:min-h-[88px] rounded-lg border p-1 text-left flex flex-col gap-0.5 transition",
-                isSelected ? "border-blue-500 ring-1 ring-blue-500 bg-blue-50"
-                  : inMonth ? "bg-white border-gray-200 hover:border-blue-300 hover:bg-blue-50/40"
-                            : "bg-gray-50 border-gray-100"
+                "min-w-0 min-h-[72px] md:min-h-[100px] border-r border-b border-gray-200 p-0.5 md:p-1 text-left flex flex-col gap-0.5 transition",
+                isSelected ? "bg-blue-50 ring-2 ring-inset ring-blue-500"
+                  : inMonth ? "bg-white hover:bg-blue-50/40"
+                            : "bg-gray-50"
               )}
             >
               <span className={cn(
@@ -1094,25 +1097,40 @@ function CalendarView({
                 d.getDay() === 0 ? "text-red-500" : d.getDay() === 6 ? "text-blue-500" : "text-gray-700"
               )}>{d.getDate()}</span>
               <div className="flex flex-col gap-0.5 min-w-0">
-                {dayItems.slice(0, 3).map((it) => (
-                  <span
-                    key={`${it.type}-${it.id}`}
-                    className={cn(
-                      "text-[9px] font-medium leading-tight px-1 py-0.5 rounded truncate",
-                      it.status === "cancelled" ? "bg-gray-100 text-gray-400 line-through" :
-                      it.status === "cancelled_same_day" ? "bg-amber-100 text-amber-700" :
-                      it.type === "personal" ? COLOR_MAP[it.color ?? "blue"].chip :
-                      it.type === "trial" ? "bg-purple-100 text-purple-700" : "bg-blue-100 text-blue-700"
-                    )}
-                  >
-                    {it.type === "personal" && it.allDay
-                      ? tt("終日", "All day")
-                      : `${timeStr(it.scheduledAt)}${it.endAt ? `-${timeStr(it.endAt)}` : ""}`} {it.customerName}
-                  </span>
-                ))}
-                {dayItems.length > 3 && (
-                  <span className="text-[9px] font-semibold text-gray-500 px-1">+{dayItems.length - 3}{tt("件", "")}</span>
-                )}
+                {dayItems.map((it) => {
+                  const staff = it.type === "personal" ? it.ownerName : it.trainerName;
+                  // 日をまたぐ予定の2日目より後は、始まりではなく「〜終わり」を出す
+                  const continued = !it.allDay && dayKey(startOfDay(new Date(it.scheduledAt))) !== k;
+                  const endsHere = !!it.endAt && dayKey(startOfDay(new Date(it.endAt))) === k;
+                  return (
+                    <span
+                      key={`${it.type}-${it.id}`}
+                      className={cn(
+                        "block min-w-0 leading-tight px-0.5 md:px-1 py-0.5 rounded-sm",
+                        it.status === "cancelled" ? "bg-gray-100 text-gray-400 line-through" :
+                        it.status === "cancelled_same_day" ? "bg-amber-100 text-amber-700" :
+                        it.type === "personal" ? COLOR_MAP[it.color ?? "blue"].chip :
+                        it.type === "trial" ? "bg-purple-100 text-purple-700" : "bg-blue-100 text-blue-700"
+                      )}
+                    >
+                      <span className="block text-[9px] md:text-[10px] font-bold tabular-nums">
+                        {it.allDay
+                          ? tt("終日", "All day")
+                          : continued
+                          ? (endsHere ? `〜${timeStr(it.endAt!)}` : tt("続き", "cont."))
+                          : <>{timeStr(it.scheduledAt)}{it.endAt && <span className="hidden md:inline">-{timeStr(it.endAt)}</span>}</>}
+                        {it.type === "trial" && <span className="hidden md:inline font-semibold"> {tt("体験", "Trial")}</span>}
+                      </span>
+                      <span className="block text-[10px] md:text-[11px] font-medium [overflow-wrap:anywhere]">{it.customerName}</span>
+                      {staff && (
+                        <span className="block text-[9px] md:text-[10px] opacity-75 truncate">
+                          <span className="md:hidden">{staff.split(/[\s　]+/)[0]}</span>
+                          <span className="hidden md:inline">{staff}</span>
+                        </span>
+                      )}
+                    </span>
+                  );
+                })}
               </div>
             </button>
           );
@@ -2221,7 +2239,7 @@ export function ScheduleClient({
   );
 
   return (
-    <div className="p-4 md:p-6 max-w-2xl mx-auto pb-10">
+    <div className={cn("p-4 md:p-6 max-w-2xl mx-auto pb-10", view === "calendar" && "lg:max-w-5xl")}>
       {/* ページの題と「追加」 */}
       <PageTitle
         title={tt("スケジュール", "Schedule")}
