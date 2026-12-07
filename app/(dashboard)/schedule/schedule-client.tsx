@@ -41,6 +41,7 @@ import type { HourlyTask } from "@/lib/hourly-tasks-types";
 import { LessonForm } from "../lessons/regular/regular-lessons-client";
 import { MultiDateCalendar } from "@/components/ui/multi-date-calendar";
 import { TimeSelect } from "@/components/ui/time-select";
+import { holidayName, HOLIDAY_EN } from "@/lib/jp-holidays";
 import { createLessonAction, createLessonsAction, updateLessonAction, deleteLessonAction, setLessonStatusAction } from "../lessons/regular/actions";
 import { setTrialLessonStatusAction } from "../lessons/trial/actions";
 import { assertActionOk } from "@/lib/action-result";
@@ -1214,6 +1215,8 @@ function CalendarView({
           const inMonth = d.getMonth() === cursor.getMonth();
           const isToday = k === todayKey;
           const isSelected = k === selectedKey;
+          const holiday = holidayName(d.getFullYear(), d.getMonth() + 1, d.getDate());
+          const redDay = d.getDay() === 0 || !!holiday;
           return (
             <div
               key={k}
@@ -1224,16 +1227,25 @@ function CalendarView({
               className={cn(
                 "min-w-0 min-h-[100px] border-r border-b border-gray-200 p-1 text-left flex flex-col gap-0.5 transition cursor-pointer",
                 isSelected ? "bg-blue-50 ring-2 ring-inset ring-blue-500"
-                  : inMonth ? "bg-white hover:bg-blue-50/40"
-                            : "bg-gray-50"
+                  : !inMonth ? "bg-gray-50"
+                  : holiday ? "bg-red-100/60 hover:bg-red-100"
+                  : "bg-white hover:bg-blue-50/40"
               )}
             >
-              <span className={cn(
-                "text-xs font-bold w-5 h-5 flex items-center justify-center rounded-full",
-                isToday ? "bg-blue-600 text-white" :
-                !inMonth ? "text-gray-300" :
-                d.getDay() === 0 ? "text-red-500" : d.getDay() === 6 ? "text-blue-500" : "text-gray-700"
-              )}>{d.getDate()}</span>
+              {/* 日付と祝日の名前（サイボウズと同じく、祝日は日曜と同じ赤・マスはうすい赤） */}
+              <div className="flex items-center gap-1 min-w-0">
+                <span className={cn(
+                  "text-xs font-bold w-5 h-5 flex-shrink-0 flex items-center justify-center rounded-full",
+                  isToday ? "bg-blue-600 text-white" :
+                  !inMonth ? (redDay ? "text-red-300" : "text-gray-300") :
+                  redDay ? "text-red-500" : d.getDay() === 6 ? "text-blue-500" : "text-gray-700"
+                )}>{d.getDate()}</span>
+                {holiday && (
+                  <span className={cn("text-[11px] font-semibold truncate", inMonth ? "text-red-500" : "text-red-300")}>
+                    {lang === "en" ? HOLIDAY_EN[holiday] ?? holiday : holiday}
+                  </span>
+                )}
+              </div>
               <div className="flex flex-col gap-0.5 min-w-0">
                 {dayItems.map((it) => {
                   const staff = it.type === "personal" ? it.ownerName : it.trainerName;
@@ -1327,6 +1339,11 @@ function CalendarView({
           <span className="text-sm font-bold text-gray-700">
             {selectedKey ? fullDateStr(keyToYmd(selectedKey) + "T00:00:00+09:00", lang) : tt("日付を選択", "Pick a date")}
           </span>
+          {selectedKey && (() => {
+            const [yy, mm, dd] = keyToYmd(selectedKey).split("-").map(Number);
+            const h = holidayName(yy, mm, dd);
+            return h ? <span className="text-xs font-semibold text-red-500">{lang === "en" ? HOLIDAY_EN[h] ?? h : h}</span> : null;
+          })()}
           {selectedItems.length > 0 && <span className="text-xs text-gray-300">{selectedItems.length}{tt("件", "")}</span>}
           {selectedKey && (onAddPersonal || onAddLesson || onAddHourly) && (
             <div className="relative ml-auto flex-shrink-0">
