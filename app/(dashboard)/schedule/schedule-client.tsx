@@ -132,6 +132,28 @@ function startOfDay(d: Date) {
 function dayKey(d: Date) {
   return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 }
+
+/**
+ * その予定がかかる日（日をまたぐ予定は、終わりの日まで全部。2026-12-07 尚樹「29-30の予定がまたぐとき、30にも表示されるように」）。
+ * 終日の予定は、終わりの日（その日の0時で保存）も入れる。時刻つきの予定は、ちょうど0時に終わるならその日は入れない。
+ * 入力の間違いで何か月も続く予定にならないよう、最大31日まで。
+ */
+function spanDayKeys(it: { scheduledAt: string; endAt?: string; allDay?: boolean }): string[] {
+  const startAt = new Date(it.scheduledAt);
+  const first = startOfDay(startAt);
+  const keys = [dayKey(first)];
+  if (!it.endAt) return keys;
+  const endAt = new Date(it.endAt);
+  const lastMs = it.allDay ? endAt.getTime() : endAt.getTime() - 1;
+  if (!(lastMs > startAt.getTime())) return keys;
+  const last = startOfDay(new Date(lastMs));
+  const d = new Date(first);
+  for (let i = 0; i < 31 && d < last; i++) {
+    d.setDate(d.getDate() + 1);
+    keys.push(dayKey(d));
+  }
+  return keys;
+}
 const WD_JA = ["日", "月", "火", "水", "木", "金", "土"];
 const WD_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const wdList = (lang: Lang) => (lang === "en" ? WD_EN : WD_JA);
@@ -973,9 +995,10 @@ function CalendarView({
   const byDay = useMemo(() => {
     const map = new Map<string, ScheduleItem[]>();
     for (const it of items) {
-      const k = dayKey(new Date(it.scheduledAt));
-      if (!map.has(k)) map.set(k, []);
-      map.get(k)!.push(it);
+      for (const k of spanDayKeys(it)) {
+        if (!map.has(k)) map.set(k, []);
+        map.get(k)!.push(it);
+      }
     }
     for (const arr of map.values()) arr.sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt));
     return map;
@@ -1830,7 +1853,7 @@ function TimelineView({
 
   const key = dayKey(day);
   const dayItems = useMemo(
-    () => items.filter((it) => dayKey(new Date(it.scheduledAt)) === key && it.status !== "cancelled"),
+    () => items.filter((it) => it.status !== "cancelled" && spanDayKeys(it).includes(key)),
     [items, key],
   );
   const allDayItems = dayItems.filter((it) => it.type === "personal" && it.allDay);
@@ -1839,9 +1862,13 @@ function TimelineView({
   // 各予定の開始/終了分を求める（終了が無いものは60分）
   const blocks = useMemo(() => {
     const arr = timed.map((it) => {
-      const start = jstMinutes(it.scheduledAt);
-      let end = it.endAt ? jstMinutes(it.endAt) : start + 60;
-      if (end <= start) end = start + 60;
+      // 日をまたぐ予定は、前の日から続くなら0時から、次の日へ続くなら24時まで描く
+      const keys = spanDayKeys(it);
+      const fromPrev = keys[0] !== key;
+      const toNext = keys[keys.length - 1] !== key;
+      const start = fromPrev ? 0 : jstMinutes(it.scheduledAt);
+      let end = toNext ? 24 * 60 : it.endAt ? jstMinutes(it.endAt) : start + 60;
+      if (end <= start) end = fromPrev ? Math.max(end, 30) : start + 60;
       end = Math.min(end, 24 * 60);
       return { it, start, end, col: 0, cols: 1 };
     }).sort((a, b) => a.start - b.start || a.end - b.end);
@@ -1866,7 +1893,7 @@ function TimelineView({
       i = j + 1;
     }
     return arr;
-  }, [timed]);
+  }, [timed, key]);
 
   // 表示する時間帯（既定7-21時、予定に合わせて拡張）
   const { startHour, endHour } = useMemo(() => {
@@ -2171,13 +2198,21 @@ export function ScheduleClient({
   const groups = useMemo(() => {
     const map = new Map<string, { date: Date; items: ScheduleItem[] }>();
     for (const it of list) {
-      const d = new Date(it.scheduledAt);
-      const k = dayKey(d);
-      if (!map.has(k)) map.set(k, { date: d, items: [] });
-      map.get(k)!.items.push(it);
+      // 日をまたぐ予定は、かかる日すべてに出す
+      const start = startOfDay(new Date(it.scheduledAt));
+      spanDayKeys(it).forEach((k, i) => {
+        if (!map.has(k)) {
+          const d = new Date(start);
+          d.setDate(start.getDate() + i);
+          map.set(k, { date: i === 0 ? new Date(it.scheduledAt) : d, items: [] });
+        }
+        map.get(k)!.items.push(it);
+      });
     }
-    return Array.from(map.values());
-  }, [list]);
+    // 続きの日を足したぶん、日付の並びがずれることがあるので並べ直す（これから＝古い順、過去＝新しい順）
+    const dir = tab === "upcoming" ? 1 : -1;
+    return Array.from(map.values()).sort((a, b) => dir * (startOfDay(a.date).getTime() - startOfDay(b.date).getTime()));
+  }, [list, tab]);
 
   // 「次の予定」= まだ始まっていない最も近い予定（今日でも時刻が過ぎたものは除く）。
   // 終日予定は時刻が無いため対象外。
