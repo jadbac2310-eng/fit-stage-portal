@@ -448,9 +448,11 @@ function handoverOf(
 }
 
 function LessonCard({
-  item, isAdmin, currentMemberId, onEditPersonal, onEditLesson, onDuplicateLesson, onEditHourly,
+  item, isAdmin, currentMemberId, onEditPersonal, onEditLesson, onDuplicateLesson, onEditHourly, defaultOpen = false,
 }: {
   item: ScheduleItem;
+  /** 最初から開いた形で出す（カレンダーの予定を押したときの窓） */
+  defaultOpen?: boolean;
   isAdmin?: boolean;
   currentMemberId?: string;
   onEditPersonal?: (item: ScheduleItem) => void;
@@ -462,7 +464,7 @@ function LessonCard({
   const lang = useLang();
   const tt = ttOf(lang);
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const { locked: deleting, run: runDelete } = useSubmitLock();
   const { locked: settingStatus, run: runStatus } = useSubmitLock();
   const isTrial = item.type === "trial";
@@ -1003,6 +1005,17 @@ function CalendarView({
   const [selectedKey, setSelectedKey] = useState<string | null>(() => dayKey(startOfDay(new Date())));
   const [addOpen, setAddOpen] = useState(false);
   const [quickAddKey, setQuickAddKey] = useState<string | null>(null);
+  // カレンダーの予定を押したときに開く窓（サイボウズのように1件ずつ。2026-12-08 尚樹）。
+  // 中身は下の一覧と同じ LessonCard を、最初から開いた形で出す。データは画面にもうあるので、読み込みは無く、すぐ開く。
+  // 押したものを「種類-id」で覚えて、毎回 items から引く（保存して読み直したら、窓の中も新しい内容になる。消したら窓も閉じる）。
+  const [openItemKey, setOpenItemKey] = useState<string | null>(null);
+  const openItem = openItemKey ? items.find((x) => `${x.type}-${x.id}` === openItemKey) : undefined;
+  useEffect(() => {
+    if (!openItemKey) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpenItemKey(null); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [openItemKey]);
   const addChoices = [onAddLesson, onAddPersonal, onAddHourly].filter(Boolean).length;
   function startQuickAdd(k: string) {
     const ymd = keyToYmd(k);
@@ -1256,8 +1269,12 @@ function CalendarView({
                   return (
                     <span
                       key={`${it.type}-${it.id}`}
+                      role="button"
+                      tabIndex={0}
+                      onClick={(e) => { e.stopPropagation(); setSelectedKey(k); setOpenItemKey(`${it.type}-${it.id}`); }}
+                      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); setSelectedKey(k); setOpenItemKey(`${it.type}-${it.id}`); } }}
                       className={cn(
-                        "block min-w-0 leading-tight px-1 py-0.5 rounded-sm",
+                        "block min-w-0 leading-tight px-1 py-0.5 rounded-sm cursor-pointer hover:brightness-95 active:brightness-90",
                         it.status === "cancelled" ? "bg-gray-100 text-gray-400 line-through" :
                         it.status === "cancelled_same_day" ? "bg-amber-100 text-amber-700" :
                         it.type === "personal" ? COLOR_MAP[it.color ?? "blue"].chip :
@@ -1300,6 +1317,30 @@ function CalendarView({
       </div>
       </div>
       </div>
+
+      {/* 予定を押したとき：その1件の詳しい内容（ここから編集・完了・記録もできる） */}
+      {openItem && (
+        <div className="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-black/30" onClick={() => setOpenItemKey(null)}>
+          <div
+            className="w-full sm:max-w-lg max-h-[85vh] overflow-y-auto bg-white rounded-t-2xl sm:rounded-2xl shadow-lg pb-[env(safe-area-inset-bottom)]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="sticky top-0 z-10 flex items-center justify-between gap-2 px-4 py-3 bg-white border-b border-[var(--portal-line)]">
+              <p className="text-sm font-bold text-gray-900">
+                {fullDateStr(openItem.scheduledAt, lang)}
+              </p>
+              <button type="button" onClick={() => setOpenItemKey(null)} aria-label={tt("閉じる", "Close")}
+                className="w-8 h-8 flex items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100">
+                <X size={18} />
+              </button>
+            </div>
+            <div className="p-3">
+              <LessonCard key={openItemKey} item={openItem} isAdmin={isAdmin} defaultOpen
+                currentMemberId={currentMemberId} onEditPersonal={onEditPersonal} onEditLesson={onEditLesson} onDuplicateLesson={onDuplicateLesson} onEditHourly={onEditHourly} />
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 「＋」を押したとき：何を入れるかを選ぶ（1種類しか無い人は、すぐそのフォームが開く） */}
       {quickAddKey && (
