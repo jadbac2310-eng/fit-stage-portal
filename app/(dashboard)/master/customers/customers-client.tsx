@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { normalizeTiers, tiersLabel } from "@/lib/session-tiers-types";
 import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
@@ -681,7 +683,7 @@ function CustomerRow({ customer, isAdmin, members, fctRates, allCustomers }: { c
     <tr className="hover:bg-gray-50 transition-colors border-b border-gray-100 last:border-0">
       <td className="px-4 py-3">
         <div className="flex items-center gap-1.5">
-          <p className="text-sm font-semibold text-gray-900">{customer.fullName}</p>
+          <Link href={`/master/customers/${customer.id}`} className="text-sm font-semibold text-gray-900 underline decoration-gray-300 underline-offset-2 hover:text-blue-700">{customer.fullName}</Link>
           <span className={cn(
             "text-[10px] font-medium px-1.5 py-0.5 rounded-full",
             customer.customerType === "corporate"
@@ -757,7 +759,7 @@ function CustomerCard({ customer, isAdmin, members, fctRates, allCustomers }: { 
       <div className="flex items-start justify-between gap-2">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1.5">
-            <p className="text-sm font-bold text-gray-900">{customer.fullName}</p>
+            <Link href={`/master/customers/${customer.id}`} className="text-sm font-bold text-gray-900 underline decoration-gray-300 underline-offset-2 hover:text-blue-700">{customer.fullName}</Link>
             <span className={cn(
               "text-[10px] font-medium px-1.5 py-0.5 rounded-full",
               customer.customerType === "corporate"

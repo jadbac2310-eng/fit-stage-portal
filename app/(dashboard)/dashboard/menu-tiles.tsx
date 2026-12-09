@@ -55,8 +55,7 @@ export function QuickLinks({ isAdmin, lang = "ja" }: { isAdmin: boolean; lang?: 
     { label: t("レッスンを追加", "Add a session"), href: "/lessons/regular" },
     { label: t("体験を追加", "Add a trial"), href: "/lessons/trial" },
     { label: t("自分の歩合を見る", "See my commission"), href: "/commissions" },
-    { label: t("入会申し込みを見る", "See applications"), href: "/master/applications" },
-    { label: t("届いた同意を見る", "See consents"), href: "/master/consents" },
+    { label: t("お客様の記入を見る", "See customer forms"), href: "/intake" },
     { label: t("回数券の残りを見る", "See session passes"), href: "/plans" },
   ];
   return (

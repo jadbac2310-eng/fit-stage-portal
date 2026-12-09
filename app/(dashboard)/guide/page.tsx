@@ -32,12 +32,13 @@ const TASKS: { group: string; groupEn: string; items: Task[] }[] = [
   { group: "体験・入会", groupEn: "Trials and joining", items: [
     { ja: "体験の前に、お客様にリンクを送る（日程が決まっている人／まだの人）", en: "Send a link to a customer before the trial (date decided / not decided)", where: "お客様に送る（左のメニュー「お客さま・営業」）", whereEn: "Send to customer (menu: Customers & sales)", href: "/send?type=agree", send: true },
     { ja: "体験レッスンを入れる", en: "Add a trial session", where: "レッスン ＞ 体験レッスン", whereEn: "Lessons > Trial lessons", href: "/lessons/trial" },
-    { ja: "届いた同意を見る・同意から体験を登録する", en: "See consents received / register a trial from one", where: "同意の記録", whereEn: "Consent records", href: "/master/consents" },
+    { ja: "お客様が書いたもの（体験予約・同意・入会申込）を見る", en: "See what customers sent (trial bookings, consents, applications)", where: "お客様の記入", whereEn: "Customer forms", href: "/intake" },
+    { ja: "同意から体験を登録する", en: "Register a trial from a consent", where: "お客様の記入 ＞ 同意の記録", whereEn: "Customer forms > Consent records", href: "/master/consents" },
     { ja: "入会フォームをお客様に渡す（QR・リンク）", en: "Give a customer the membership form (QR / link)", where: "お客様に送る（左のメニュー「お客さま・営業」）", whereEn: "Send to customer (menu: Customers & sales)", href: "/send?type=join", send: true },
-    { ja: "届いた入会申し込みを見る", en: "See membership forms received", where: "入会申し込み", whereEn: "Applications", href: "/master/applications" },
+    { ja: "入会申し込みを「対応済み」にする", en: "Mark a membership form as done", where: "お客様の記入 ＞ 入会申し込み", whereEn: "Customer forms > Applications", href: "/master/applications" },
   ] },
   { group: "お客様・回数券", groupEn: "Customers and passes", items: [
-    { ja: "お客様の連絡先・メモを見る、直す", en: "See or edit a customer's contact and notes", where: "顧客", whereEn: "Customers", href: "/master/customers" },
+    { ja: "お客様の連絡先・メモを見る、直す（名前を押すと、その人のまとめ）", en: "See or edit a customer's contact and notes (tap a name for their summary)", where: "顧客", whereEn: "Customers", href: "/master/customers" },
     { ja: "回数券の残りを見る・回数券を追加する", en: "See sessions left / add a session pass", where: "回数券", whereEn: "Session passes", href: "/plans" },
   ] },
   { group: "お金・決まり", groupEn: "Money and rules", items: [

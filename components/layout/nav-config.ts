@@ -39,6 +39,10 @@ export type NavNode = {
   /** 何がある画面か（ひとこと）。目次のマウスを乗せたときと「ポータルの地図」（/guide）に出す */
   desc?:      string;
   descEn?:    string;
+  /** 目次・メニューには出さない（パンくず・選択中の判定にだけ使う）。2026-12-09 */
+  hidden?:    boolean;
+  /** パンくずで、この項目の上に出す項目（パスの上下とは別に決めたいとき） */
+  parentHref?: string;
 };
 
 export type NavGroup = { title: string; /** 英語の見出し */ en?: string; items: NavNode[] };
@@ -71,8 +75,10 @@ export const NAV_GROUPS: NavGroup[] = [
   { title: "お客さま・営業", en: "Customers & sales", items: [
     { label: "お客様に送る", en: "Send to customer", href: "/send", icon: Send, desc: "体験の前（日程が決まっている人／まだの人）・入会のときに送るリンクと文面", descEn: "Links and messages to send before a trial (date decided / not yet) or when joining" },
     { label: "顧客", en: "Customers",           href: "/master/customers",    icon: Users, desc: "お客様の名前・連絡先・メモ", descEn: "Customer names, contacts and notes" },
-    { label: "入会申し込み", en: "Applications",   href: "/master/applications", icon: FileSignature, desc: "HPの入会フォームから届いた申込書。入会フォームのQR・リンクもここ", descEn: "Membership forms sent from the website. QR codes and links for the forms are here too" },
-    { label: "同意の記録", en: "Consent records", href: "/master/consents",     icon: ClipboardCheck, desc: "届いた確認事項への同意。ここから体験レッスンを登録できる", descEn: "Consents received. You can register a trial from here" },
+    // 体験予約・同意・入会申込を1つにまとめた（2026-12-09 尚樹）。前の2画面は目次から外し、この画面からリンクで開く
+    { label: "お客様の記入", en: "Customer forms", href: "/intake", icon: ClipboardCheck, desc: "HPの体験予約・確認事項の同意・入会フォームから届いたものを、新しい順に1つで", descEn: "Trial bookings, consents and membership forms from the website, newest first" },
+    { label: "入会申し込み", en: "Applications",   href: "/master/applications", icon: FileSignature, hidden: true, parentHref: "/intake", desc: "HPの入会フォームから届いた申込書", descEn: "Membership forms sent from the website" },
+    { label: "同意の記録", en: "Consent records", href: "/master/consents",     icon: ClipboardCheck, hidden: true, parentHref: "/intake", desc: "届いた確認事項への同意。ここから体験レッスンを登録できる", descEn: "Consents received. You can register a trial from here" },
     { label: "ホテル営業", en: "Hotel sales",     href: "/sales",               icon: Building2, desc: "大阪・京都のホテルへの営業先の記録", descEn: "Hotel sales targets in Osaka and Kyoto" },
   ] },
   { title: "お金", en: "Money", items: [
@@ -101,7 +107,7 @@ export const NAV_GROUPS: NavGroup[] = [
 /** 見せてよい項目だけにしたまとまり（空になったまとまりは出さない） */
 export function visibleNavGroups(isAdmin: boolean): NavGroup[] {
   return NAV_GROUPS
-    .map((g) => ({ ...g, items: g.items.filter((n) => !n.adminOnly || isAdmin) }))
+    .map((g) => ({ ...g, items: g.items.filter((n) => !n.hidden && (!n.adminOnly || isAdmin)) }))
     .filter((g) => g.items.length > 0);
 }
 
@@ -116,7 +122,7 @@ export const NAV_TREE: NavNode[] = NAV_GROUPS.flatMap((g) => g.items);
  * 並び順ではなくパスの深さで並べ替えて、末尾がいちばん深い項目になるようにする。
  */
 export function getAncestors(pathname: string): NavNode[] {
-  return NAV_TREE
+  const found = NAV_TREE
     .filter(
       (node) =>
         !node.external &&
@@ -124,10 +130,16 @@ export function getAncestors(pathname: string): NavNode[] {
         (node.href !== "/dashboard" && pathname.startsWith(node.href + "/"))),
     )
     .sort((a, b) => a.href.length - b.href.length);
+  // 上に出す項目が決めてあれば、パスの上下ではなくそれを使う（同意の記録 → お客様の記入 ＞ 同意の記録）
+  const last = found[found.length - 1];
+  const parent = last?.parentHref ? NAV_TREE.find((n) => n.href === last.parentHref) : undefined;
+  return parent ? [parent, last] : found;
 }
 
 /** 目次で選択中にする項目。いちばん深く当てはまるもの1つだけ */
 export function getActiveHref(pathname: string): string | undefined {
   const ancestors = getAncestors(pathname);
-  return ancestors[ancestors.length - 1]?.href;
+  const last = ancestors[ancestors.length - 1];
+  // 目次に出していない画面は、上の項目（お客様の記入など）を選択中にする
+  return last?.hidden ? (last.parentHref ?? ancestors[ancestors.length - 2]?.href) : last?.href;
 }
