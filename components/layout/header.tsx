@@ -46,7 +46,7 @@ export function Header({
   return (
     <>
       {/* スマホ：濃紺の帯（スクロールしても上に残る） */}
-      <header className="md:hidden sticky top-0 z-30 print:hidden bg-navy-900 text-white border-b-[3px] border-gold-500 px-3 py-2.5 flex items-center gap-2">
+      <header className="lg:hidden sticky top-0 z-30 print:hidden bg-navy-900 text-white border-b-[3px] border-gold-500 px-3 py-2.5 flex items-center gap-2">
         <button
           onClick={onMenuOpen}
           className="p-1.5 -ml-1 text-white/90 hover:text-white transition flex-shrink-0"

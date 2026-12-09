@@ -39,7 +39,7 @@ export function Sidebar({
     <aside className={cn(
       // 濃紺の帯（会社のポータルらしい作り。2026-11-10）
       "flex-col bg-navy-900 text-white h-screen print:hidden",
-      mobile ? "flex w-[82vw] max-w-xs" : "hidden md:flex sticky top-0 w-60",
+      mobile ? "flex w-[82vw] max-w-xs" : "hidden lg:flex sticky top-0 w-60",
     )}>
       <div className="p-4 border-b-[3px] border-gold-500 flex-shrink-0">
         <div className="flex items-center gap-2.5">
