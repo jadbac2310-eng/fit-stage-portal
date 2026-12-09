@@ -13,6 +13,7 @@ import {
   getLessonFee, TRAINER_RATE, SALES_RATE, contractBonusFor, TRIAL_LESSON_COURSE_NAME,
   ONSITE_TRIAL_COURSE_NAME, ONSITE_TRIAL_PAIR_COURSE_NAME, isOnsiteTrialPrice,
   STORE_PAIR_TRIAL_COURSE_NAME, isStorePairTrialPeriod,
+  ONLINE_TRAINER_RATE, isOnlineTrainerRateLesson,
 } from "./commissions-types";
 import { isPairTrialNote } from "./trial-note";
 
@@ -235,6 +236,11 @@ export function resolveLessonFee(lesson: Lesson, ctx: CommissionContext): number
   return ctx.lessonFees?.[course] ?? getLessonFee(course);
 }
 
+/** 通常レッスン1回の歩合率（表示用）。オンライン（2026-12-09〜）は 80%、それ以外は resolveTrainerRate。 */
+export function resolveLessonTrainerRate(memberId: string, lesson: Lesson, ctx: CommissionContext): number {
+  return isOnlineTrainerRateLesson(lesson) ? ONLINE_TRAINER_RATE : resolveTrainerRate(memberId, lesson.customerId, ctx);
+}
+
 /** 担当者×顧客の組み合わせ歩合率（0〜1の割合）。未設定の組み合わせは既定 TRAINER_RATE(50%)。 */
 export function resolveTrainerRate(memberId: string, customerId: string, ctx: CommissionContext): number {
   const r = ctx.trainerRates?.find((x) => x.memberId === memberId && x.customerId === customerId);
@@ -271,6 +277,14 @@ export function resolveLessonTrainerPay(
 ): { amount: number; fixed: boolean } {
   if (isFreeTrainerPaidLesson(lesson.course)) {
     return { amount: Math.max(0, Math.round(lesson.amount ?? 0)), fixed: true };
+  }
+  // オンラインは 80%（研修中の額・固定額が決まっていればそちらが先）
+  if (isOnlineTrainerRateLesson(lesson)) {
+    const training = trainingPayFor(memberId, lesson.scheduledAt, ctx);
+    if (training != null) return { amount: training, fixed: true };
+    const r = ctx.trainerRates?.find((x) => x.memberId === memberId && x.customerId === lesson.customerId);
+    if (r?.fixedAmount != null) return { amount: Math.round(r.fixedAmount), fixed: true };
+    return { amount: Math.round(resolveLessonFee(lesson, ctx) * ONLINE_TRAINER_RATE), fixed: false };
   }
   return resolveTrainerPay(memberId, lesson.customerId, resolveLessonFee(lesson, ctx), ctx, lesson.scheduledAt);
 }

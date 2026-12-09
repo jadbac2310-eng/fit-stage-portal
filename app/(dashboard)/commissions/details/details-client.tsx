@@ -13,6 +13,7 @@ import {
   isoToMonth,
   resolveLessonFee,
   resolveTrainerRate,
+  resolveLessonTrainerRate,
   resolveTrainerPay,
   resolveLessonTrainerPay,
   resolveTrialFee,
@@ -155,7 +156,7 @@ export function DetailsClient({
       const tid = l.trainerMemberId!;
       const member = members.find((m) => m.id === tid);
       const fee = resolveLessonFee(l, ctx);
-      const rate = resolveTrainerRate(tid, l.customerId, ctx);
+      const rate = resolveLessonTrainerRate(tid, l, ctx);
       const pay = resolveLessonTrainerPay(tid, l, ctx);
       const commission = pay.amount;
 

@@ -67,6 +67,22 @@ export function isStorePairTrialPeriod(trial: { deliveryMode?: string | null; sc
 // トレーナー歩合率 (50%)
 export const TRAINER_RATE = 0.50;
 
+/**
+ * オンラインのレッスンのトレーナー歩合率（80%）。2026-12-09 尚樹「オンラインフィーに限り80%」。
+ * 実施形態が「オンライン」か、コースが「オンラインパーソナル」のレッスンで、
+ * 日本時間 2026-12-09 0:00 以降のものだけ。それより前の回は締めた額を変えないよう 50% のまま。
+ * 研修中の額・「1レッスンにつき○円」の固定額が決まっていれば、そちらが先。
+ */
+export const ONLINE_TRAINER_RATE = 0.80;
+export const ONLINE_TRAINER_RATE_FROM = "2026-12-08T15:00:00.000Z";
+
+export function isOnlineTrainerRateLesson(l: { deliveryMode?: string | null; course?: string | null; scheduledAt?: string | null }): boolean {
+  if (l.deliveryMode !== "online" && l.course !== "オンラインパーソナル") return false;
+  if (!l.scheduledAt) return false;
+  const t = new Date(l.scheduledAt).getTime();
+  return Number.isFinite(t) && t >= new Date(ONLINE_TRAINER_RATE_FROM).getTime();
+}
+
 // 営業歩合率
 export const SALES_RATE = {
   individual: 0.10,  // 個人 10%
