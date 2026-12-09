@@ -5,6 +5,7 @@ import { Send, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { TrialSendBody } from "./trial-send";
 import { JoinHandoutBody } from "./join-handout";
+import { StoreLineBody } from "./store-line";
 import { useLang } from "@/components/i18n/lang-provider";
 import { makeT } from "@/lib/i18n";
 
@@ -19,16 +20,18 @@ import { makeT } from "@/lib/i18n";
  * ① LINE・WhatsAppで日程が決まっている → 確認事項の同意のリンク（trial-send.tsx）
  * ② まだ何も決まっていない → HPの体験予約フォーム（trial-send.tsx）
  * ③ 体験のあと、入会する → 入会フォーム4枚のQR・リンク（join-handout.tsx）
+ * ④ 店舗のLINEを友だち追加してもらう → QR・リンク（store-line.tsx。2026-12-09）
  * HPのURLを変えたら、trial-send.tsx・join-handout.tsx を直す。
  */
 
-export type SendChoice = "agree" | "reserve" | "join";
+export type SendChoice = "agree" | "reserve" | "join" | "line";
 
 // 英語に切り替えている人には英語で出す（2026-12-05 尚樹「ここも英語の時は英語にできない？」）
 const CHOICES: { id: SendChoice; title: string; titleEn: string; sub: string; subEn: string }[] = [
   { id: "agree",   title: "① 日程が決まっている人",     titleEn: "① Date already decided",  sub: "LINE・WhatsAppで決まった → 同意のリンク", subEn: "Decided on LINE / WhatsApp → consent link" },
   { id: "reserve", title: "② まだ何も決まっていない人", titleEn: "② Nothing decided yet",   sub: "→ 体験予約フォーム",                      subEn: "→ Trial booking form" },
   { id: "join",    title: "③ 体験のあと、入会する人",   titleEn: "③ Joining after the trial", sub: "→ 入会フォーム（QR・リンク）",          subEn: "→ Membership form (QR / link)" },
+  { id: "line",    title: "④ 店舗のLINEを追加してもらう", titleEn: "④ Add the studio LINE",   sub: "→ 友だち追加のQR・リンク",               subEn: "→ Add-friend QR / link" },
 ];
 
 export function CustomerSendPanel({
@@ -55,7 +58,7 @@ export function CustomerSendPanel({
   const body = (
     <>
       <p className="text-[11px] font-semibold text-gray-400 tracking-wide mb-1.5">{t("どのお客様ですか？", "Which customer?")}</p>
-      <div className="grid gap-2 sm:grid-cols-3 mb-4" role="group" aria-label={t("お客様の状況", "Customer situation")}>
+      <div className="grid gap-2 grid-cols-2 lg:grid-cols-4 mb-4" role="group" aria-label={t("お客様の状況", "Customer situation")}>
         {CHOICES.map((c) => (
           <button key={c.id} type="button" onClick={() => setChoice(c.id)} aria-pressed={choice === c.id} className={choiceBtn(choice === c.id)}>
             <span className="block text-xs font-semibold text-gray-900">{en ? c.titleEn : c.title}</span>
@@ -67,7 +70,8 @@ export function CustomerSendPanel({
       {choice === "agree" && <TrialSendBody key="agree" kind="agree" />}
       {choice === "reserve" && <TrialSendBody key="reserve" kind="reserve" />}
       {choice === "join" && <JoinHandoutBody />}
-      {!choice && <p className="text-xs text-gray-500">{t("上の3つから選ぶと、送るリンクと文面が出ます。", "Pick one of the three above to get the link and message.")}</p>}
+      {choice === "line" && <StoreLineBody />}
+      {!choice && <p className="text-xs text-gray-500">{t("上から選ぶと、送るリンクと文面が出ます。", "Pick one above to get the link and message.")}</p>}
     </>
   );
 
@@ -88,7 +92,7 @@ export function CustomerSendPanel({
         </div>
         <div className="flex-1 min-w-0">
           <p className="font-semibold text-gray-900 text-sm">{t("お客様に送る", "Send to customer")}</p>
-          <p className="text-xs text-gray-500 mt-0.5">{t("体験の前・入会のときに送るリンク（日程が決まっている人／まだの人／入会する人）", "Links to send before a trial or when joining (date decided / not yet / joining)")}</p>
+          <p className="text-xs text-gray-500 mt-0.5">{t("体験の前・入会のときに送るリンク、店舗のLINEのQR", "Links to send before a trial or when joining, and the studio LINE QR")}</p>
         </div>
         <ChevronDown size={16} className={cn("text-gray-400 transition flex-shrink-0", open && "rotate-180")} />
       </button>

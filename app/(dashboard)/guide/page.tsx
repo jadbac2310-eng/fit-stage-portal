@@ -35,6 +35,7 @@ const TASKS: { group: string; groupEn: string; items: Task[] }[] = [
     { ja: "お客様が書いたもの（体験予約・同意・入会申込）を見る", en: "See what customers sent (trial bookings, consents, applications)", where: "お客様の記入", whereEn: "Customer forms", href: "/intake" },
     { ja: "同意から体験を登録する", en: "Register a trial from a consent", where: "お客様の記入 ＞ 同意の記録", whereEn: "Customer forms > Consent records", href: "/master/consents" },
     { ja: "入会フォームをお客様に渡す（QR・リンク）", en: "Give a customer the membership form (QR / link)", where: "お客様に送る（左のメニュー「お客さま・営業」）", whereEn: "Send to customer (menu: Customers & sales)", href: "/send?type=join", send: true },
+    { ja: "店舗のLINEを友だち追加してもらう（QR・リンク）", en: "Have a customer add the studio LINE (QR / link)", where: "お客様に送る（左のメニュー「お客さま・営業」）", whereEn: "Send to customer (menu: Customers & sales)", href: "/send?type=line", send: true },
     { ja: "入会申し込みを「対応済み」にする", en: "Mark a membership form as done", where: "お客様の記入 ＞ 入会申し込み", whereEn: "Customer forms > Applications", href: "/master/applications" },
   ] },
   { group: "お客様・回数券", groupEn: "Customers and passes", items: [
