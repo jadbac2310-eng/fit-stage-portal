@@ -64,6 +64,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 - 2026-11-27｜`20261125000001_invoice_done.sql`（請求書の「完了」の印 invoice_done。確認の表は 件数0）
 - 2026-11-30｜`20261130000001_consent_records.sql`（確認事項への同意の記録 `consent_records`。尚樹が 14:36 に流し、「件数 0」をスクショで確認）
 - 2026-12-08｜`20261207000001_customer_lesson_minutes.sql`（お客様ごとのレッスンの基本の長さ `customers.lesson_minutes`。確認の表は 大阪西電設株式…｜90 の1行をスクショで確認）
+- 2026-12-09｜`20261209000001_uchiyama_check.sql` → `20261209000002_uchiyama_merge.sql`（内山大義さんの重複を1件に。確認の表は 残す方 レッスン3・体験1・入金1・同意1／消す方 入会申込書1・同意1。まとめたあとの表は「内山 大義｜12/01」の1行・メールと電話が入っているのをスクショで確認）
 
 ## 公開（push）はまとめる（2026-11-19。Vercel の保存容量のため）
 
