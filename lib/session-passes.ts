@@ -88,7 +88,7 @@ export async function addSessionPass(input: {
  *
  * 契約成功で自動的に「審査中」になるが、そこから「在籍中」に変える仕組みが無く、
  * 成約した人がずっと審査中のまま在籍数にも入っていなかった。
- * 退会・在籍中の人は触らない（条件つきの1回の update なので、読んでから書くずれも無い）。
+ * 体験のみ（入会せず）の人があとで買ったときも在籍中にする（2026-12-09）。退会・在籍中の人は触らない（条件つきの1回の update なので、読んでから書くずれも無い）。
  * ここが失敗しても回数券の追加そのものは成功させる。
  */
 async function activateOnPassPurchase(customerId: string): Promise<void> {
@@ -96,7 +96,7 @@ async function activateOnPassPurchase(customerId: string): Promise<void> {
     .from("customers")
     .update({ status: "active", updated_at: new Date().toISOString() })
     .eq("id", customerId)
-    .in("status", ["pending", "trial"]);
+    .in("status", ["pending", "trial", "lost"]);
   if (error) console.error("[session-passes] 在籍中への変更に失敗", error);
 }
 

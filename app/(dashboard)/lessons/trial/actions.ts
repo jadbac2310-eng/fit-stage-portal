@@ -199,6 +199,18 @@ export async function saveContractResultAction(id: string, formData: FormData): 
       await assignPairSales(lesson.pairCustomerId, lesson.salesMemberId);
     }
 
+    // 不成立 → 「体験のみ（入会せず）」に（2026-12-09 尚樹）。体験申し込み・審査中の人だけ（在籍中・退会の人は触らない）。
+    // 2名の体験の2人目も同じ。DBの決まり（lost）がまだ無いときは何もしない（記録そのものは止めない）。
+    if (contracted === false) {
+      for (const cid of [lesson.customerId, lesson.pairCustomerId]) {
+        if (!cid) continue;
+        const c = await getCustomer(cid).catch(() => null);
+        if (c && (c.status === "trial" || c.status === "pending")) {
+          await updateCustomer(cid, { status: "lost" }).catch((e) => console.error("[trial] 体験のみへの変更に失敗", e));
+        }
+      }
+    }
+
     // 成約の瞬間は全員に知らせる（もともと成約だったものを編集しただけなら送らない）
     if (contracted === true && lesson.contracted !== true) {
       await notifyContracted({

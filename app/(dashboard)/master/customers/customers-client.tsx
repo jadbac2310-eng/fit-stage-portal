@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import {
   Customer, CustomerStatus, CustomerType, STATUS_LABEL, CUSTOMER_TYPE_LABEL,
-  FCT_SALES_VALUE, FCT_SALES_LABEL, isFctCustomer,
+  FCT_SALES_VALUE, FCT_SALES_LABEL, isFctCustomer, isGoneStatus,
 } from "@/lib/customers-types";
 import { fctLessonPay, FCT_DEFAULT_RATE } from "@/lib/fct-types";
 import {
@@ -31,7 +31,7 @@ type MemberOpt = { id: string; name: string; role?: string };
 
 /** 画面に出すラベルの英語（データの値は日本語のまま） */
 const STATUS_LABEL_EN: Record<CustomerStatus, string> = {
-  trial: "Trial request", active: "Active", inactive: "Left", pending: "Under review",
+  trial: "Trial request", active: "Active", inactive: "Left", pending: "Under review", lost: "Trial only (didn't join)",
 };
 const CUSTOMER_TYPE_LABEL_EN: Record<CustomerType, string> = { individual: "Individual", corporate: "Company" };
 function statusLabel(s: CustomerStatus, lang: Lang) {
@@ -56,6 +56,7 @@ function statusColor(status: CustomerStatus) {
   return status === "trial"   ? "bg-purple-100 text-purple-700" :
          status === "active"  ? "bg-green-100 text-green-700"   :
          status === "pending" ? "bg-yellow-100 text-yellow-700" :
+         status === "lost"    ? "bg-slate-100 text-slate-500"   :
                                 "bg-gray-100 text-gray-500";
 }
 
@@ -86,7 +87,7 @@ function StatusBadge({ status }: { status: CustomerStatus }) {
 }
 
 // ─── ステータス変更セレクト（管理者のみ） ─────────────
-const STATUS_OPTIONS: CustomerStatus[] = ["trial", "pending", "active", "inactive"];
+const STATUS_OPTIONS: CustomerStatus[] = ["trial", "pending", "active", "lost", "inactive"];
 
 function StatusSelect({ customerId, status }: { customerId: string; status: CustomerStatus }) {
   const router = useRouter();
@@ -135,7 +136,8 @@ function StatusSelect({ customerId, status }: { customerId: string; status: Cust
                 <span className={cn("inline-block w-1.5 h-1.5 rounded-full flex-shrink-0",
                   s === "trial"   ? "bg-purple-400" :
                   s === "active"  ? "bg-green-400"  :
-                  s === "pending" ? "bg-yellow-400" : "bg-gray-400"
+                  s === "pending" ? "bg-yellow-400" :
+                  s === "lost"    ? "bg-slate-300"  : "bg-gray-400"
                 )} />
                 {statusLabel(s, lang)}
               </button>
@@ -827,7 +829,7 @@ export function CustomersClient({ customers, isAdmin, members, fctRates = [FCT_D
     const rows = customers.filter((c) => {
       const matchStatus =
         filterStatus === ""           ? true :
-        filterStatus === "notInactive" ? c.status !== "inactive" :
+        filterStatus === "notInactive" ? !isGoneStatus(c.status) :
                                          c.status === filterStatus;
       const matchType = filterType === "" || c.customerType === filterType;
       return hit(c) && matchStatus && matchType;
@@ -878,11 +880,12 @@ export function CustomersClient({ customers, isAdmin, members, fctRates = [FCT_D
           onChange={(e) => setFilterStatus(e.target.value as CustomerStatus | "" | "notInactive")}
           className="px-3.5 py-2 rounded-xl border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
         >
-          <option value="notInactive">{tt("退会をのぞく", "Hide left clients")}</option>
+          <option value="notInactive">{tt("退会・体験のみをのぞく", "Hide left / trial-only")}</option>
           <option value="">{tt("全ステータス", "All statuses")}</option>
           <option value="trial">{tt("体験申し込み", "Trial request")}</option>
           <option value="active">{tt("在籍中", "Active")}</option>
           <option value="pending">{tt("審査中", "Under review")}</option>
+          <option value="lost">{tt("体験のみ（入会せず）", "Trial only (didn't join)")}</option>
           <option value="inactive">{tt("退会", "Left")}</option>
         </select>
         <select

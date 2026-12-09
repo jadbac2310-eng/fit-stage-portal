@@ -1,6 +1,15 @@
 // CustomerPlan is kept here because trial-lessons uses it for contractPlan
 export type CustomerPlan = "monthly" | "pay_as_you_go";
-export type CustomerStatus = "active" | "inactive" | "pending" | "trial";
+/**
+ * lost＝体験のみ（入会せず）。2026-12-09 尚樹「体験不成約のときのために」。
+ * 体験の契約結果を「不成立」にすると自動でこれになる（lessons/trial/actions.ts）。退会と同じく、選ぶ一覧には検索したときだけ出す。
+ */
+export type CustomerStatus = "active" | "inactive" | "pending" | "trial" | "lost";
+
+/** 通っていない人（退会・体験のみ）。選ぶ一覧では検索したときだけ出す */
+export function isGoneStatus(s: string | undefined | null): boolean {
+  return s === "inactive" || s === "lost";
+}
 export type CustomerType = "individual" | "corporate";
 /** 支払期限を、対象月の当月・翌月・翌々月のどれで見るか */
 export type PaymentDueMonth = "same" | "next" | "next2";
@@ -60,6 +69,7 @@ export const STATUS_LABEL: Record<CustomerStatus, string> = {
   active:   "在籍中",
   inactive: "退会",
   pending:  "審査中",
+  lost:     "体験のみ（入会せず）",
 };
 
 export const CUSTOMER_TYPE_LABEL: Record<CustomerType, string> = {

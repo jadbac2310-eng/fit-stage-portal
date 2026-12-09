@@ -72,7 +72,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
   const day = (ymd: string) => ymd ? ymd.slice(0, 10).replaceAll("-", "/") : "";
 
   const profile: [string, string | undefined][] = [
-    [t("状況", "Status"), lang === "en" ? ({ active: "Active", inactive: "Left", pending: "Under review", trial: "Trial" } as Record<string, string>)[customer.status] : STATUS_LABEL[customer.status]],
+    [t("状況", "Status"), lang === "en" ? ({ active: "Active", inactive: "Left", pending: "Under review", trial: "Trial", lost: "Trial only" } as Record<string, string>)[customer.status] : STATUS_LABEL[customer.status]],
     [t("電話", "Phone"), customer.phoneNumber],
     [t("メール", "Email"), customer.email],
     [t("住所", "Address"), customer.address],

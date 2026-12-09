@@ -7,7 +7,7 @@ import {
   ChevronDown, ChevronUp, CalendarRange, Ticket,
 } from "lucide-react";
 import { CustomerPlanRecord, ContractPlan, CONTRACT_PLAN_LABEL } from "@/lib/customer-plans-types";
-import { Customer } from "@/lib/customers-types";
+import { Customer, isGoneStatus } from "@/lib/customers-types";
 import { SessionPass } from "@/lib/session-passes-types";
 import {
   updatePlanAction, deletePlanAction,
@@ -427,6 +427,7 @@ function CustomerGroup({ customer, plans, passes, planDefaults, sessionPassPrice
           <div className="flex items-center gap-2 flex-wrap">
             <p className="text-sm font-bold text-gray-900">{customer.fullName}</p>
             {customer.status === "inactive" && <span className="text-[10px] text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded-full">{tt("退会", "Left")}</span>}
+            {customer.status === "lost" && <span className="text-[10px] text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded-full">{tt("体験のみ", "Trial only")}</span>}
             {totalRemaining > 0 ? (
               <span className={cn(
                 "inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full font-semibold border",
@@ -552,7 +553,7 @@ export function PlansClient({ customers, plans, sessionPasses, planDefaults, ses
           .some((f) => normalizeForSearch(f).includes(q));
       }
       if (filter === "live") return remaining > 0;
-      return customer.status !== "inactive";   // 退会した人は検索したときだけ
+      return !isGoneStatus(customer.status);   // 退会・体験のみの人は検索したときだけ
     });
     // 残っている人を上に（残り少ない＝次の券をすすめる人から）、次に最近買った人、最後に名前
     return list.sort((a, b) =>

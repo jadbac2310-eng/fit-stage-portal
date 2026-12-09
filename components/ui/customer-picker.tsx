@@ -73,13 +73,14 @@ function labelOf(c: PickerCustomer): string {
   return c.fullName ?? c.name ?? "";
 }
 
-const STATUS_RANK: Record<string, number> = { active: 0, pending: 1, trial: 1, inactive: 2 };
+const STATUS_RANK: Record<string, number> = { active: 0, pending: 1, trial: 1, inactive: 2, lost: 2 };
 const STATUS_CHIP: Record<string, { label: string; cls: string }> = {
   pending:  { label: "審査中", cls: "bg-amber-50 text-amber-700" },
   trial:    { label: "体験",   cls: "bg-purple-50 text-purple-700" },
   inactive: { label: "退会",   cls: "bg-gray-100 text-gray-500" },
+  lost:     { label: "体験のみ", cls: "bg-slate-100 text-slate-500" },
 };
-const STATUS_CHIP_EN: Record<string, string> = { pending: "Pending", trial: "Trial", inactive: "Left" };
+const STATUS_CHIP_EN: Record<string, string> = { pending: "Pending", trial: "Trial", inactive: "Left", lost: "Trial only" };
 
 export function CustomerPicker({
   customers, name, value, defaultValue, onChange, required, placeholder: placeholderProp,
@@ -137,7 +138,7 @@ export function CustomerPicker({
       return [{ key: "hits", title: tt(`${matches.length}件`, `${matches.length} found`), items: [...matches].sort((a, b) => starts(a) - starts(b) || (rank(a) === 2 ? 1 : 0) - (rank(b) === 2 ? 1 : 0) || byName(a, b)) }];
     }
 
-    const recentItems = recent.map((id) => pool.find((c) => c.id === id)).filter((c): c is PickerCustomer => !!c && c.status !== "inactive");
+    const recentItems = recent.map((id) => pool.find((c) => c.id === id)).filter((c): c is PickerCustomer => !!c && (STATUS_RANK[c.status ?? "active"] ?? 0) !== 2);
     const recentSet = new Set(recentItems.map((c) => c.id));
     const rest = matches.filter((c) => !recentSet.has(c.id));
     const active  = rest.filter((c) => (STATUS_RANK[c.status ?? "active"] ?? 0) === 0).sort(byName);
@@ -149,7 +150,7 @@ export function CustomerPicker({
     return out;
   }, [pool, query, recent, tt]);
 
-  const inactiveCount = useMemo(() => pool.filter((c) => c.status === "inactive").length, [pool]);
+  const inactiveCount = useMemo(() => pool.filter((c) => (STATUS_RANK[c.status ?? "active"] ?? 0) === 2).length, [pool]);
 
   function pick(id: string) {
     if (!controlled) setInner(id);
@@ -237,7 +238,7 @@ export function CustomerPicker({
               </p>
             )}
             {!query && inactiveCount > 0 && (
-              <p className="px-3 py-2 text-[10px] text-gray-400 border-t border-gray-100">{tt(`退会した人（${inactiveCount}人）は、名前で検索すると出ます`, `Former clients (${inactiveCount}) show up when you search by name`)}</p>
+              <p className="px-3 py-2 text-[10px] text-gray-400 border-t border-gray-100">{tt(`退会・体験のみの人（${inactiveCount}人）は、名前で検索すると出ます`, `Former / trial-only clients (${inactiveCount}) show up when you search by name`)}</p>
             )}
           </div>
         </div>
