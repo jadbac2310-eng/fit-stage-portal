@@ -68,7 +68,7 @@ export default async function TrialConfirmPage({ searchParams }: { searchParams:
         <Box>
           <p className="text-sm font-bold mb-1">お時間の変更・お問い合わせ</p>
           <p className="text-sm text-gray-600 leading-relaxed mb-3">
-            下記のLINEにてお願いいたします。お電話でも承ります。前日21時までのご連絡なら、変更・キャンセルは無料です。
+            下記のLINEにてお願いいたします。お電話でも承ります。前日21時までのご連絡なら、変更・キャンセルは無料です。それ以降のキャンセル・無断キャンセルは1回分の消化となります。
           </p>
           <div className="grid grid-cols-2 gap-2">
             <a href={STORE_LINE_URL} className="text-center rounded-md bg-[#06C755] text-white text-sm font-bold py-3">LINEで連絡</a>

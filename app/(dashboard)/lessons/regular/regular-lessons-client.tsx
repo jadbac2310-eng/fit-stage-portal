@@ -1193,7 +1193,7 @@ export function LessonForm({
           <select name="status" defaultValue={defaultValues?.status ?? "scheduled"} className={inputClass}>
             <option value="scheduled">{tt("予定", "Scheduled")}</option>
             <option value="completed">{tt("完了", "Done")}</option>
-            <option value="cancelled_same_day">{tt("当日キャンセル（前日21時以降・実施扱い・売上/歩合あり）", "Late cancel (after 9 pm the day before — counted, you get paid)")}</option>
+            <option value="cancelled_same_day">{tt("当日キャンセル（前日21時以降のキャンセル・無断キャンセル。実施扱い・売上/歩合あり）", "Late cancel / no-show (after 9 pm the day before — counted, you get paid)")}</option>
             <option value="cancelled">{tt("キャンセル（白紙）", "Cancelled (not counted)")}</option>
           </select>
         </div>
