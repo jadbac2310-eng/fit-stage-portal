@@ -17,6 +17,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
   `on conflict do nothing` など）を用意し、尚樹に **Supabase の SQL Editor に貼って Run** してもらう。
   アプリのデプロイとは別作業なので、反映が必要なことを最後に必ず伝える。
 - SQL Editor で反映したら、下の「反映済みのDB変更」に日付とファイル名を書き足す。
+- **このセッションには Supabase のコネクタがつながっている（2026-12-11 から）。** 読むだけ（確認・洗い出し）は Claude が自分でしてよい。書きかえる SQL は、今までどおり尚樹に渡すのが基本で、尚樹が「そっちで流して」と言ったときだけ Claude がコネクタで流す（流す前に偽のDBで試し、流したあとの確認の表を尚樹に見せる）。
 - **新しいテーブルを作ったら、必ず `alter table ... enable row level security;` も書く。** ポリシーは作らない（ポータルは service role で読むので RLS を無視する）。
   RLS が切れていると、ブラウザに渡している公開キーだけで誰でも読み書きできてしまう（2026-11-04 に Supabase から警告が来て全テーブルを有効化）。
 
@@ -66,6 +67,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 - 2026-12-08｜`20261207000001_customer_lesson_minutes.sql`（お客様ごとのレッスンの基本の長さ `customers.lesson_minutes`。確認の表は 大阪西電設株式…｜90 の1行をスクショで確認）
 - 2026-12-09｜`20261209000001_uchiyama_check.sql` → `20261209000002_uchiyama_merge.sql`（内山大義さんの重複を1件に。確認の表は 残す方 レッスン3・体験1・入金1・同意1／消す方 入会申込書1・同意1。まとめたあとの表は「内山 大義｜12/01」の1行・メールと電話が入っているのをスクショで確認）
 - 2026-12-09｜`20261209000003_customer_status_lost.sql`（顧客の状況に「体験のみ（入会せず）」lost を足す。確認の表は 体験のみにした人 多田俊之（11/10登録）・澤村渚沙（11/29登録）の2名をスクショで確認）
+- 2026-12-11｜`20261211000002_wiki_cancel_policy_unify.sql`（ハンドブックのキャンセル規定に「店舗・出張とも」「無断キャンセル」。**尚樹「そっちで流されへんの？」で、Claude が Supabase のコネクタ（`execute_sql`）から流した**。確認の表は 古い言い方0・0・0／前日24時0／新しい言い方3）
 
 ## 公開（push）はまとめる（2026-11-19。Vercel の保存容量のため）
 
