@@ -484,6 +484,15 @@ This version has breaking changes — APIs, conventions, and file structure may 
 - **フェーズ**：1 読むだけ（今）→ 2 要確認に下書き・承認待ち（ポータル＋LINE で OK／修正／NG）→ 3 定型の自動返信（最初の2週間は1日5件まで、スレッドに1回まで）。フェーズごとに尚樹の OK を待つ。
 - Claude の API キーは前払い・自動チャージなし（残高が上限）。ほかのキーと共通の財布なので、残高が0になるとメール担当も止まる。
 
+## 公式LINEの受信（2026-12-11 尚樹「頼むわ」。お客様用の公式LINEに届いたメッセージをポータルに残す）
+
+- 公式LINEのトークはアプリでしか見られず、ポータル（と Claude）から読めなかったため。**保存するだけで、返信・自動応答はしない**。
+- お客様用の公式LINEは2つ：店舗（@372zzede、`STORE_LINE_URL`）と出張（`ONSITE_LINE_URL`）。**スタッフ通知用のアカウント（`/api/line/webhook`・`LINE_CHANNEL_*`）とは別**。1つの公式アカウントに Webhook は1つなので、受け口もアカウントごと：`/api/line/inbox/store`・`/api/line/inbox/onsite`（`app/api/line/inbox/[account]/route.ts`。`middleware.ts` の `PUBLIC_PATHS` に入れた）。
+- 鍵は Vercel の `LINE_STORE_CHANNEL_SECRET`（署名の確認。無いと 401 で何も残さない）・`LINE_STORE_CHANNEL_ACCESS_TOKEN`（表示名を取るためだけ。無くても保存はする）。出張は `LINE_ONSITE_…`。
+- 表 `line_inbox_messages`（`supabase/migrations/20261211000001_line_inbox_messages.sql`）。残すのはメッセージのイベントだけ（友だち追加・ブロックは残さない）：アカウント・LINE の userId・表示名・種類・文（テキストのときだけ）・LINE のメッセージ番号・時刻。画像やファイルの中身は保存しない。`webhookEventId` で二重を防ぐ。
+- 画面は `/line-inbox`（管理者だけ。目次「お客さま・営業」）。直近60日・最大500件を新しい順、店舗／出張のタブ。
+- **LINE 側の設定（尚樹がやる）**：LINE Official Account Manager でそのアカウントの Messaging API を有効にする → LINE Developers の Messaging API 設定で Webhook URL を上の受け口にして「Webhook の利用」をオン → 応答設定で「チャット」はオンのまま（アプリでの返信は今までどおり）。届くのはつないだあとのメッセージから（前のトークは入らない）。
+
 ## 2名で受けた体験の「2人目」（2026-11-23 尚樹：夫婦で体験→2人とも入会。引き継ぎをそれぞれ書けるように）
 
 - 体験は1件のまま（料金も2名の額のまま）。体験の登録・編集に「一緒に受ける方（2名のとき）」を足した（`trial_lessons.pair_customer_id`。もう1人も顧客として登録して選ぶ）。

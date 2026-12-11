@@ -40,6 +40,7 @@ const TASKS: { group: string; groupEn: string; items: Task[] }[] = [
   ] },
   { group: "お客様・回数券", groupEn: "Customers and passes", items: [
     { ja: "お客様の連絡先・メモを見る、直す（名前を押すと、その人のまとめ）", en: "See or edit a customer's contact and notes (tap a name for their summary)", where: "顧客", whereEn: "Customers", href: "/master/customers" },
+    { ja: "お客様が公式LINE（店舗・出張）に送ってきたメッセージを見る", en: "See messages customers sent to the official LINE", where: "公式LINEの受信", whereEn: "LINE inbox", href: "/line-inbox", adminOnly: true },
     { ja: "回数券の残りを見る・回数券を追加する", en: "See sessions left / add a session pass", where: "回数券", whereEn: "Session passes", href: "/plans" },
   ] },
   { group: "お金・決まり", groupEn: "Money and rules", items: [
