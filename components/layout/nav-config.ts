@@ -94,7 +94,7 @@ export const NAV_GROUPS: NavGroup[] = [
     { label: "ビジョン・ルール", en: "Vision & rules", href: "/wiki",      icon: BookOpen, desc: "会社の考え方・ハンドブック・料金やキャンセルの決まり", descEn: "Company vision, handbook, prices and cancellation rules" },
     { label: "今日の一手", en: "Today's move",     href: "/fortune",     icon: MoonStar, desc: "今日の運気と、今日やることを1つ", descEn: "Today's luck and one thing to do today" },
     { label: "アシスタント", en: "Assistant",   href: "/assistant",   icon: Sparkles, desc: "ポータルのデータについて AI に聞ける", descEn: "Ask AI about the portal's data" },
-    { label: "AI部署", en: "AI office",         href: "/ai-office",   icon: Bot,         adminOnly: true, desc: "AI の担当と、今日の報告" },
+    { label: "AI部署", en: "AI office",         href: "/ai-office",   icon: Bot,         adminOnly: true, desc: "案件ボードへの入口と、業務チェック・HP の報告" },
     { label: "AIメール担当", en: "AI mail",     href: "/ai-mail",     icon: Mail,        adminOnly: true, desc: "届いたメール・お問い合わせの AI の仕分け" },
   ] },
   { title: "設定", en: "Settings", items: [

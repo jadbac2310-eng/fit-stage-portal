@@ -87,3 +87,23 @@ export const AI_DEPARTMENTS: AiDepartment[] = [
     state: "active",
   },
 ];
+
+/**
+ * 案件ボード（claude.ai の「FIT STAGE 案件ボード」）。2026-12-11 尚樹「2つあってややこしい。合理的で効率がいい方に統一」で、
+ * AI の仕事の置き場はボードに一本化した。ボードがポータルのやること・指示・業務チェックを読みにいって一緒に並べる。
+ * ポータルのこの画面は、ボードへの入口と、ボードが読む元の報告（業務チェック・HP の提案）だけを残す。
+ * ボードのリンクは尚樹本人にしか開けない（claude.ai のログインが要る）。
+ */
+export const BOARD_URL = "https://claude.ai/artifact/BZa7rsba8SUm8VW9fhm8Mg";
+
+/** ボードの席と同じ顔ぶれ（役割＋監督名。監督名が決まっていない席は空）。ボードの ROLES を変えたら、ここも直す */
+export const BOARD_SEATS: { role: string; person?: string; does: string }[] = [
+  { role: "まとめ役", person: "統括本部長 スティーブン・スピルバーグ", does: "仕事を分けて、まとめる・朝のLINEを1通に" },
+  { role: "HP担当", person: "スティーヴ・ムック", does: "ページの修正・追加・検索の提案" },
+  { role: "点検担当", person: "クリストファー・ノーラン", does: "公開前の確認・業務チェック" },
+  { role: "ポータル担当", person: "黒澤明", does: "社内ポータルの修正" },
+  { role: "ブログ担当", does: "記事を書く・直す" },
+  { role: "調査担当", does: "検索・アクセスを調べる" },
+  { role: "英語担当", does: "英語ページ・英語の返信" },
+  { role: "事務担当", does: "日本語の返信文" },
+];
