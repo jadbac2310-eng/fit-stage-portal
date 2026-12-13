@@ -25,6 +25,7 @@ import {
   Map,
   Send,
   MessageCircle,
+  Inbox,
   type LucideIcon,
 } from "lucide-react";
 
@@ -81,6 +82,8 @@ export const NAV_GROUPS: NavGroup[] = [
     { label: "入会申し込み", en: "Applications",   href: "/master/applications", icon: FileSignature, hidden: true, parentHref: "/intake", desc: "HPの入会フォームから届いた申込書", descEn: "Membership forms sent from the website" },
     { label: "同意の記録", en: "Consent records", href: "/master/consents",     icon: ClipboardCheck, hidden: true, parentHref: "/intake", desc: "届いた確認事項への同意。ここから体験レッスンを登録できる", descEn: "Consents received. You can register a trial from here" },
     { label: "公式LINEの受信", en: "LINE inbox", href: "/line-inbox", icon: MessageCircle, adminOnly: true, desc: "お客様用の公式LINE（店舗・出張）に届いたメッセージ" },
+    // スタッフにも出す（スタッフに見えるのは、英語のメールとトレーナーの応募だけ。絞り込みは画面のサーバー側。2026-12-13）
+    { label: "メールの受信箱", en: "Mail inbox", href: "/mail-inbox", icon: Inbox, desc: "FIT STAGE に届いたメール（info@ 宛てなど）を読む。スタッフに出るのは、英語のメールとトレーナーの応募だけ", descEn: "Read emails sent to FIT STAGE (info@ etc.). Staff see English emails and trainer applications only" },
     { label: "ホテル営業", en: "Hotel sales",     href: "/sales",               icon: Building2, desc: "大阪・京都のホテルへの営業先の記録", descEn: "Hotel sales targets in Osaka and Kyoto" },
   ] },
   { title: "お金", en: "Money", items: [

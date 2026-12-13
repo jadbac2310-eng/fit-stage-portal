@@ -8,8 +8,9 @@ const BUILD_ID = process.env.VERCEL_GIT_COMMIT_SHA || process.env.VERCEL_DEPLOYM
 
 const nextConfig: NextConfig = {
   env: { NEXT_PUBLIC_BUILD_ID: BUILD_ID },
-  // @react-pdf/renderer は fontkit 等を含むためバンドルせず実行時に require する
-  serverExternalPackages: ["@react-pdf/renderer"],
+  // @react-pdf/renderer は fontkit 等を含むためバンドルせず実行時に require する。
+  // imapflow・mailparser（メールの受信箱 /mail-inbox）も、Node の net/tls・文字コードの表を使うので同じ扱いにする
+  serverExternalPackages: ["@react-pdf/renderer", "imapflow", "mailparser"],
   experimental: {
     serverActions: {
       bodySizeLimit: "10mb",
