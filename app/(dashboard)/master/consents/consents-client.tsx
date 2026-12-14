@@ -41,7 +41,7 @@ const FORM_EN: Record<string, string> = {
   "入会": "Join",
 };
 
-export function ConsentsClient({ ready, records, trainers, isAdmin }: { ready: boolean; records: ConsentRecord[]; trainers: { id: string; name: string }[]; isAdmin: boolean }) {
+export function ConsentsClient({ ready, records, trainers, isAdmin, stores = [] }: { ready: boolean; records: ConsentRecord[]; trainers: { id: string; name: string }[]; isAdmin: boolean; stores?: { id: string; name: string }[] }) {
   const lang = useLang();
   const tt = makeT(lang);
   const [q, setQ] = useState("");
@@ -166,7 +166,7 @@ export function ConsentsClient({ ready, records, trainers, isAdmin }: { ready: b
                       {r.healthDetail}
                     </p>
                   )}
-                  <TrialFromConsent record={r} trainers={trainers} />
+                  <TrialFromConsent record={r} trainers={trainers} stores={stores} />
                   {isAdmin && <DeleteConsent record={r} />}
                 </div>
               ))}

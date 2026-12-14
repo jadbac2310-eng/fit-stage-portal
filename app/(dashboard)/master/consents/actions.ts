@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { getConsentRecord, linkConsentRecordToCustomer, deleteConsentRecord } from "@/lib/consent-records";
 import { addCustomer } from "@/lib/customers";
 import { addTrialLesson } from "@/lib/trial-lessons";
+import { getStores } from "@/lib/stores";
+import type { DeliveryMode } from "@/lib/lessons-types";
 import { requireAdmin, getCurrentMember } from "@/lib/members";
 import { logActivity } from "@/lib/activity-logs";
 import { notifyLessonAdded, notifyOwnerCustomerCreated } from "@/lib/lesson-notify";
@@ -34,7 +36,7 @@ function jstShort(iso: string): string {
  */
 export async function createTrialFromConsentAction(
   recordId: string,
-  input: { scheduledAt: string; trainerMemberId?: string; people?: string; location?: string },
+  input: { scheduledAt: string; trainerMemberId?: string; people?: string; location?: string; mode?: string; email?: string },
 ): Promise<ActionResult> {
   return runAction(async () => {
     // 2026-12-05 からスタッフ全員が登録できる（尚樹「皆が体験を入れられるように」）。金額はここでは決めない（体験の決まった料金のまま）
@@ -56,10 +58,26 @@ export async function createTrialFromConsentAction(
     if (!fullName) throw new ActionError("お名前が空です");
 
     const people = input.people === "2名" ? "2名" : "1名";
-    const location = (input.location ?? "").trim().slice(0, 200);
+
+    // 実施形態：出張（既定）／店舗（店舗マスタのどれか）／オンライン（2026-12-14 尚樹「出張しか登録できひん。不便」）
+    const modeRaw = (input.mode ?? "onsite").trim();
+    let store: { id: string; name: string; fee: number } | null = null;
+    if (modeRaw.startsWith("store:")) {
+      const id = modeRaw.slice("store:".length);
+      store = (await getStores()).find((s) => s.id === id) ?? null;
+      if (!store) throw new ActionError("店舗が見つかりません。画面を読み込み直してください");
+    }
+    const deliveryMode: DeliveryMode = store ? "store" : modeRaw === "online" ? "online" : "onsite";
+    // 店舗なら場所は店舗名。出張・オンラインは書いてもらった場所
+    const location = store ? store.name : (input.location ?? "").trim().slice(0, 200);
+
+    // メールは任意（同意ボタンはメールを聞かない。確定メールを送るときにここで入れる）
+    const emailIn = (input.email ?? "").trim();
+    if (emailIn && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailIn)) throw new ActionError("メールアドレスの形が正しくありません");
+    const email = emailIn || record.email || undefined;
 
     const customer = await addCustomer({
-      email: record.email,
+      email,
       fullName,
       phoneNumber: record.phoneNumber,
       status: "trial",
@@ -71,7 +89,7 @@ export async function createTrialFromConsentAction(
     // 「利用人数: 2名」は、出張の体験料金（2名 13,500円）の見分けに使われる。
     const note = [
       `利用人数: ${people}`,
-      location ? `場所: ${location}` : null,
+      !store && location ? `場所: ${location}` : null,
       `確認事項: 同意済み（同意ボタン・${jstShort(record.agreedAt)}）`,
       signer ? `ご記入者: ${signer}` : null,
       "経路: 確認事項の同意ボタン",
@@ -82,7 +100,10 @@ export async function createTrialFromConsentAction(
       scheduledAt: iso,
       trainerMemberId: (input.trainerMemberId ?? "").trim() || undefined,
       location: location || undefined,
-      deliveryMode: "onsite",
+      deliveryMode,
+      storeId: store?.id ?? null,
+      // 画面で店舗を選んだときと同じく、店舗の利用料はマスタの金額
+      storeFee: store ? store.fee : null,
       note,
     });
 

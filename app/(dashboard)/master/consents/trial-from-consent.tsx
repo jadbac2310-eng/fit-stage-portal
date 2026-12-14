@@ -11,11 +11,13 @@ import { makeT } from "@/lib/i18n";
 import { DateTimeSelect } from "@/components/ui/time-select";
 
 /**
- * 同意の記録1件から、顧客と体験レッスン（出張）を作る小さな欄。
+ * 同意の記録1件から、顧客と体験レッスンを作る小さな欄。
+ * 実施形態は 出張／店舗（店舗マスタから）／オンライン を選べる（2026-12-14 尚樹「ここから出張しか登録できひん。不便」）。
+ * メールアドレスも任意で入れられる（同意ボタンはメールを聞かないので、確定メールを送るため）。
  * 顧客とつながっていない記録（＝同意ボタンで届いた分）にだけ「体験レッスンを登録」が出る。
  * つながっている記録には、体験レッスンの画面へのリンクを出す。
  */
-export function TrialFromConsent({ record, trainers }: { record: ConsentRecord; trainers: { id: string; name: string }[] }) {
+export function TrialFromConsent({ record, trainers, stores = [] }: { record: ConsentRecord; trainers: { id: string; name: string }[]; stores?: { id: string; name: string }[] }) {
   const router = useRouter();
   const lang = useLang();
   const tt = makeT(lang);
@@ -24,6 +26,9 @@ export function TrialFromConsent({ record, trainers }: { record: ConsentRecord; 
   const [trainerId, setTrainerId] = useState("");
   const [people, setPeople] = useState("1名");
   const [location, setLocation] = useState("");
+  // 実施形態："onsite"・"online"・"store:<店舗のid>"
+  const [mode, setMode] = useState("onsite");
+  const [email, setEmail] = useState(record.email ?? "");
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
   const [pending, start] = useTransition();
@@ -71,7 +76,7 @@ export function TrialFromConsent({ record, trainers }: { record: ConsentRecord; 
         setError("");
         start(async () => {
           const r = await createTrialFromConsentAction(record.id, {
-            scheduledAt: when, trainerMemberId: trainerId || undefined, people, location,
+            scheduledAt: when, trainerMemberId: trainerId || undefined, people, location, mode, email,
           });
           if (!r.ok) { setError(r.error); return; }
           setDone(true);
@@ -81,8 +86,8 @@ export function TrialFromConsent({ record, trainers }: { record: ConsentRecord; 
     >
       <p className="text-xs text-gray-600 leading-relaxed">
         {lang === "en"
-          ? `Creates a client "${name}" and an on-site trial. The name and phone number are copied as received.`
-          : `「${name}」様の顧客と、体験レッスン（出張）を作ります。お名前と電話番号は、届いた内容がそのまま入ります。`}
+          ? `Creates a client "${name}" and a trial. The name and phone number are copied as received.`
+          : `「${name}」様の顧客と、体験レッスンを作ります。お名前と電話番号は、届いた内容がそのまま入ります。`}
       </p>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
@@ -104,8 +109,22 @@ export function TrialFromConsent({ record, trainers }: { record: ConsentRecord; 
           </select>
         </div>
         <div>
-          <label className={label} htmlFor={`place-${record.id}`}>{tt("場所（任意）", "Location (optional)")}</label>
-          <input id={`place-${record.id}`} type="text" value={location} onChange={(e) => setLocation(e.target.value)} placeholder={tt("例：ご自宅（尼崎市）", "e.g. client's home (Amagasaki)")} maxLength={200} className={field} />
+          <label className={label} htmlFor={`mode-${record.id}`}>{tt("実施形態", "Where")}</label>
+          <select id={`mode-${record.id}`} value={mode} onChange={(e) => setMode(e.target.value)} className={field}>
+            <option value="onsite">{tt("出張", "On-site")}</option>
+            {stores.map((s) => <option key={s.id} value={`store:${s.id}`}>{tt(`店舗：${s.name}`, `Studio: ${s.name}`)}</option>)}
+            <option value="online">{tt("オンライン", "Online")}</option>
+          </select>
+        </div>
+        {!mode.startsWith("store:") && (
+          <div>
+            <label className={label} htmlFor={`place-${record.id}`}>{tt("場所（任意）", "Location (optional)")}</label>
+            <input id={`place-${record.id}`} type="text" value={location} onChange={(e) => setLocation(e.target.value)} placeholder={mode === "online" ? tt("例：Zoom", "e.g. Zoom") : tt("例：ご自宅（尼崎市）", "e.g. client's home (Amagasaki)")} maxLength={200} className={field} />
+          </div>
+        )}
+        <div className="sm:col-span-2">
+          <label className={label} htmlFor={`email-${record.id}`}>{tt("メールアドレス（任意・確定メールを送るとき）", "Email (optional — for the confirmation email)")}</label>
+          <input id={`email-${record.id}`} type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="info@example.com" maxLength={200} autoComplete="off" className={field} />
         </div>
       </div>
       {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
@@ -118,7 +137,7 @@ export function TrialFromConsent({ record, trainers }: { record: ConsentRecord; 
         </button>
       </div>
       <p className="text-[11px] text-gray-500 leading-relaxed">
-        {tt("実施形態は「出張」で入ります。店舗で受ける方・住所など細かい所は、登録のあと体験レッスンの画面で直してください。メールアドレスは入らないので、確定メールを送る方は顧客の画面で足してください。", "It is saved as on-site. For studio trials or details like the address, edit it on the Trials screen afterwards. No email is saved, so add one on the Clients screen if you want to send a confirmation email.")}
+        {tt("店舗を選ぶと、場所と店舗の利用料は店舗マスタのとおりに入ります。体験料金は実施形態で決まります（店舗 6,600円・出張 9,900円。2名はそれぞれの2名の額）。メールアドレスは、確定メールを送るときに入れてください（入会フォームを書いてもらえば、そのときにも入ります）。", "Choosing a studio fills in the location and studio fee from the studio list. The trial price follows the type (studio ¥6,600 / on-site ¥9,900; pair prices for 2 people). Add an email if you want to send the confirmation email (it is also filled in when they submit the membership form).")}
       </p>
     </form>
   );
