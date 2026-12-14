@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { findJoinCustomer, normPhone } from "@/lib/join-match";
 import { addConsentRecord, hasConsent } from "@/lib/consent-records";
 import { addCustomer, getCustomers, updateCustomer } from "@/lib/customers";
 import { addMembershipApplication } from "@/lib/membership-applications";
@@ -116,12 +117,6 @@ async function notifyAdmins(a: {
   }
 }
 
-/** 名前が同じか（半角・全角の空白は無視する。「内山 大義」と「内山大義」を同じとみる） */
-function sameName(a: string, b: string): boolean {
-  const n = (x: string) => x.replace(/[\s　]/g, "");
-  return !!n(a) && n(a) === n(b);
-}
-
 export async function POST(req: NextRequest) {
   // 体験予約と同じ合言葉を使う。HP側の設定を1つにしておくため。
   // 前後の空白は落としてから比べる（設定画面に貼るときに紛れ込むため）。
@@ -171,39 +166,36 @@ export async function POST(req: NextRequest) {
   let customerId: string | undefined;
   try {
     const allCustomers = await getCustomers();
-    const existing = email
-      ? allCustomers.find((c) => c.email?.trim().toLowerCase() === email.toLowerCase())
-      : undefined;
-    // メールで見つからないときは、名前（空白を除く）が同じで「メールが入っていない」顧客を探す。
-    // 同意ボタン → 体験レッスンを登録 で作った顧客はメールを持たないので、メールだけで探すと
-    // 入会フォームのたびに同じ人がもう1人できていた（2026-12-09 内山さんで発覚・尚樹）。
-    // 1人に決まるときだけ使う（同じ名前が2人以上なら、今までどおり新しく作る）。退会の人は除く。
-    const byName = existing ? [] : allCustomers.filter((c) =>
-      !c.email?.trim() && c.status !== "inactive" && sameName(c.fullName, fullName));
-    const nameMatch = byName.length === 1 ? byName[0] : undefined;
+    // もういる顧客を探す（メール → 電話 → 名前。lib/join-match.ts）。体験のときに作った人に入会の内容を入れ、二重に作らない
+    const found = findJoinCustomer(allCustomers, { email, phone: trim(body.phone_number), fullName });
 
-    if (nameMatch) {
-      await updateCustomer(nameMatch.id, {
+    if (found) {
+      const c = found.customer;
+      const phone = trim(body.phone_number);
+      const notes: string[] = [];
+      // メール：空なら入れる。違うときは入会フォーム（お客様が自分で書いたもの）に入れかえ、前のメールはメモに残す
+      let newEmail: string | undefined;
+      if (email && c.email?.trim().toLowerCase() !== email.toLowerCase()) {
+        newEmail = email;
+        if (c.email?.trim()) notes.push(`前のメール: ${c.email.trim()}（入会フォームのメールに入れかえ）`);
+      }
+      // 電話：メールで見つかった人は今までどおり入会フォームの番号に。ほかは、空のときだけ入れ、違えばメモに残す
+      let newPhone: string | undefined;
+      if (phone && normPhone(phone) !== normPhone(c.phoneNumber)) {
+        if (found.by === "email" || !c.phoneNumber) newPhone = phone;
+        else notes.push(`入会フォームの電話: ${phone}`);
+      }
+      await updateCustomer(c.id, {
         fullName,
-        ...(email ? { email } : {}),
+        ...(newEmail ? { email: newEmail } : {}),
+        ...(newPhone ? { phoneNumber: newPhone } : {}),
         ...(trim(body.date_of_birth) ? { dateOfBirth: trim(body.date_of_birth) } : {}),
         ...(address ? { address } : {}),
-        // 電話は、同意ボタンで入れた番号があればそちらを残す（無いときだけ入会フォームの番号）
-        ...(!nameMatch.phoneNumber && trim(body.phone_number) ? { phoneNumber: trim(body.phone_number) } : {}),
+        // 同じ申込が2回届いても、同じ行を重ねて書かない
+        ...(notes.some((l) => !c.note?.includes(l)) ? { note: [c.note?.trim(), ...notes.filter((l) => !c.note?.includes(l))].filter(Boolean).join("\n") } : {}),
         agreedToTerms: true,
       });
-      customerId = nameMatch.id;
-    } else if (existing) {
-      // 体験のときに作られた顧客に、申込書の内容を上書きする。
-      // 在籍ステータスは触らない（入金確認後に担当者が変える運用）。
-      await updateCustomer(existing.id, {
-        fullName,
-        ...(trim(body.date_of_birth) ? { dateOfBirth: trim(body.date_of_birth) } : {}),
-        ...(address ? { address } : {}),
-        ...(trim(body.phone_number) ? { phoneNumber: trim(body.phone_number) } : {}),
-        agreedToTerms: true,
-      });
-      customerId = existing.id;
+      customerId = c.id;
     } else {
       const created = await addCustomer({
         email,
