@@ -33,12 +33,17 @@ function readPlaceAndCourse(formData: FormData) {
   const fsfRaw     = (formData.get("fctStoreFee") as string)?.trim();
   const avenirStoreId = (formData.get("avenirStoreId") as string)?.trim() || null;
   const asfRaw        = (formData.get("avenirStoreFee") as string)?.trim();
+  const storeIdRaw    = (formData.get("storeId") as string)?.trim() || null;
+  // 会場（店舗など）を選んでいるのに「出張」のまま届いたら、店舗の体験として保存する。
+  // 出張のままだと体験料が出張の額（9,900円）になり、入会金も付かない（2026-12-15 平山さん：庄内店なのに出張で保存されていた）。
+  let deliveryMode = toDeliveryMode(formData.get("deliveryMode") as string);
+  if (deliveryMode === "onsite" && (storeIdRaw || rentalGymId || fctStoreId || avenirStoreId)) deliveryMode = "store";
   return {
     rentalGymId,
     rentalGymFee: rentalGymId && rgfRaw ? parseInt(rgfRaw, 10) : null,
     storeId:      (formData.get("storeId") as string)?.trim() || null,
     storeFee:     (formData.get("storeId") as string)?.trim() && storeFeeRaw ? parseInt(storeFeeRaw, 10) : null,
-    deliveryMode: toDeliveryMode(formData.get("deliveryMode") as string),
+    deliveryMode,
     fctStoreId,
     fctStoreFee:  fctStoreId && fsfRaw ? parseInt(fsfRaw, 10) : null,
     avenirStoreId,
