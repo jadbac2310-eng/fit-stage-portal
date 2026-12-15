@@ -34,10 +34,10 @@ function readPlaceAndCourse(formData: FormData) {
   const avenirStoreId = (formData.get("avenirStoreId") as string)?.trim() || null;
   const asfRaw        = (formData.get("avenirStoreFee") as string)?.trim();
   const storeIdRaw    = (formData.get("storeId") as string)?.trim() || null;
-  // 会場（店舗など）を選んでいるのに「出張」のまま届いたら、店舗の体験として保存する。
+  // FIT STAGE の店舗を選んでいるのに「出張」のまま届いたら、店舗の体験として保存する（レンタルジム等は出張のこともあるので触らない）。
   // 出張のままだと体験料が出張の額（9,900円）になり、入会金も付かない（2026-12-15 平山さん：庄内店なのに出張で保存されていた）。
   let deliveryMode = toDeliveryMode(formData.get("deliveryMode") as string);
-  if (deliveryMode === "onsite" && (storeIdRaw || rentalGymId || fctStoreId || avenirStoreId)) deliveryMode = "store";
+  if (deliveryMode === "onsite" && storeIdRaw) deliveryMode = "store";
   return {
     rentalGymId,
     rentalGymFee: rentalGymId && rgfRaw ? parseInt(rgfRaw, 10) : null,
@@ -117,7 +117,7 @@ export async function createTrialLessonAction(formData: FormData): Promise<Actio
     const scheduledAt     = (formData.get("scheduledAt")     as string)?.trim();
     const location        = (formData.get("location")        as string)?.trim() || undefined;
     const note            = (formData.get("note")            as string)?.trim() || undefined;
-    const { rentalGymId, rentalGymFee, storeId, storeFee, fctStoreId, fctStoreFee, avenirStoreId, avenirStoreFee, course, amount } = readPlaceAndCourse(formData);
+    const { rentalGymId, rentalGymFee, storeId, storeFee, fctStoreId, fctStoreFee, avenirStoreId, avenirStoreFee, course, amount, deliveryMode } = readPlaceAndCourse(formData);
 
     if (!customerId || !salesMemberId || !scheduledAt) return;
     const pairCustomerId = readPairCustomerId(formData, customerId);
@@ -126,7 +126,7 @@ export async function createTrialLessonAction(formData: FormData): Promise<Actio
     const member = await getCurrentMember();
     const created = await addTrialLesson({
       customerId, salesMemberId, trainerMemberId, scheduledAt, location, note,
-      rentalGymId, rentalGymFee, storeId, storeFee, fctStoreId, fctStoreFee, avenirStoreId, avenirStoreFee, course,
+      rentalGymId, rentalGymFee, storeId, storeFee, fctStoreId, fctStoreFee, avenirStoreId, avenirStoreFee, course, deliveryMode,
       amount: member?.isAdmin ? amount : null,
       pairCustomerId,
     });
@@ -154,14 +154,14 @@ export async function updateTrialLessonAction(id: string, formData: FormData): P
     const scheduledAt     = (formData.get("scheduledAt")     as string)?.trim();
     const location        = (formData.get("location")        as string)?.trim() || null;
     const note            = (formData.get("note")            as string)?.trim() || null;
-    const { rentalGymId, rentalGymFee, storeId, storeFee, fctStoreId, fctStoreFee, avenirStoreId, avenirStoreFee, course, amount } = readPlaceAndCourse(formData);
+    const { rentalGymId, rentalGymFee, storeId, storeFee, fctStoreId, fctStoreFee, avenirStoreId, avenirStoreFee, course, amount, deliveryMode } = readPlaceAndCourse(formData);
 
     if (!customerId || !salesMemberId || !scheduledAt) return;
     const pairCustomerId = readPairCustomerId(formData, customerId);
 
     await updateTrialLesson(id, {
       customerId, salesMemberId, trainerMemberId, scheduledAt, location, note,
-      rentalGymId, rentalGymFee, storeId, storeFee, fctStoreId, fctStoreFee, avenirStoreId, avenirStoreFee, course, amount,
+      rentalGymId, rentalGymFee, storeId, storeFee, fctStoreId, fctStoreFee, avenirStoreId, avenirStoreFee, course, amount, deliveryMode,
       pairCustomerId,
     });
     await assignPairSales(pairCustomerId, salesMemberId);
