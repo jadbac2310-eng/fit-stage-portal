@@ -13,7 +13,7 @@ import {
   getLessonFee, TRAINER_RATE, SALES_RATE, contractBonusFor, TRIAL_LESSON_COURSE_NAME,
   ONSITE_TRIAL_COURSE_NAME, ONSITE_TRIAL_PAIR_COURSE_NAME, isOnsiteTrialPrice,
   STORE_PAIR_TRIAL_COURSE_NAME, isStorePairTrialPeriod,
-  ONLINE_TRAINER_RATE, isOnlineTrainerRateLesson,
+  ONLINE_TRAINER_RATE, ONLINE_TRAINING_PAY, ONLINE_TRAINING_PAY_FROM, isOnlineTrainerRateLesson,
 } from "./commissions-types";
 import { isPairTrialNote } from "./trial-note";
 
@@ -281,7 +281,12 @@ export function resolveLessonTrainerPay(
   // オンラインは 80%（研修中の額・固定額が決まっていればそちらが先）
   if (isOnlineTrainerRateLesson(lesson)) {
     const training = trainingPayFor(memberId, lesson.scheduledAt, ctx);
-    if (training != null) return { amount: training, fixed: true };
+    if (training != null) {
+      // 研修中のオンラインは 2,000円（2026-12-17 から。それより前は研修の額のまま）
+      const t = lesson.scheduledAt ? new Date(lesson.scheduledAt).getTime() : NaN;
+      const onlineTraining = Number.isFinite(t) && t >= new Date(ONLINE_TRAINING_PAY_FROM).getTime();
+      return { amount: onlineTraining ? ONLINE_TRAINING_PAY : training, fixed: true };
+    }
     const r = ctx.trainerRates?.find((x) => x.memberId === memberId && x.customerId === lesson.customerId);
     if (r?.fixedAmount != null) return { amount: Math.round(r.fixedAmount), fixed: true };
     return { amount: Math.round(resolveLessonFee(lesson, ctx) * ONLINE_TRAINER_RATE), fixed: false };

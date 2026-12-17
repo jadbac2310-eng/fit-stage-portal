@@ -76,6 +76,14 @@ export const TRAINER_RATE = 0.50;
 export const ONLINE_TRAINER_RATE = 0.80;
 export const ONLINE_TRAINER_RATE_FROM = "2026-12-08T15:00:00.000Z";
 
+/**
+ * 研修中のトレーナーがオンライン（40分）を担当したときの支払額（2,000円）。2026-12-17 尚樹「2,000円」。
+ * 対面の研修の額（既定 1回3,000円・60分）を40分に時間で割った額。延長があっても 2,000円のまま。
+ * 日本時間 2026-12-17 0:00 以降のオンラインの回から。それより前の回は担当者マスタの研修の額のまま（締めた額を変えないため）。
+ */
+export const ONLINE_TRAINING_PAY = 2000;
+export const ONLINE_TRAINING_PAY_FROM = "2026-12-16T15:00:00.000Z";
+
 export function isOnlineTrainerRateLesson(l: { deliveryMode?: string | null; course?: string | null; scheduledAt?: string | null }): boolean {
   if (l.deliveryMode !== "online" && l.course !== "オンラインパーソナル") return false;
   if (!l.scheduledAt) return false;
