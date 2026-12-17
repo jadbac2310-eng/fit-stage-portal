@@ -10,7 +10,7 @@ import { requireAdmin } from "@/lib/members";
 import { addSessionPass, updateSessionPass, deleteSessionPass } from "@/lib/session-passes";
 import { attachPendingLessonsToPass } from "@/lib/pass-pending";
 import type { ContractPlan } from "@/lib/customer-plans-types";
-import { runAction, ActionError, type ActionResult } from "@/lib/action-result";
+import { runAction, ActionError, type ActionResult } from "@/lib/run-action";
 
 async function checkOverlap(
   customerId: string,

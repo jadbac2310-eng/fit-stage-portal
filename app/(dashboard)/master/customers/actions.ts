@@ -1,4 +1,5 @@
 "use server";
+import { localizeError } from "@/lib/run-action";
 
 import { revalidatePath } from "next/cache";
 import { addCustomer, updateCustomer, deleteCustomer } from "@/lib/customers";
@@ -87,7 +88,7 @@ export async function createCustomerAction(formData: FormData): Promise<Customer
     const singleSessionPrice = sspRaw ? parseInt(sspRaw, 10) : undefined;
     const { salesMemberId, salesChannel } = readSales(formData);
 
-    if (!fullName) return { ok: false, error: "氏名を入力してください" };
+    if (!fullName) return { ok: false, error: await localizeError("氏名を入力してください") };
 
     const created = await addCustomer({
       fullName, email, dateOfBirth, address, phoneNumber, desiredStartDate, singleSessionPrice,
@@ -118,7 +119,7 @@ export async function updateCustomerAction(id: string, formData: FormData): Prom
     const sspRaw           = (formData.get("singleSessionPrice") as string)?.trim();
     const singleSessionPrice = sspRaw ? parseInt(sspRaw, 10) : null;
     const { salesMemberId, salesChannel } = readSales(formData);
-    if (!fullName) return { ok: false, error: "氏名を入力してください" };
+    if (!fullName) return { ok: false, error: await localizeError("氏名を入力してください") };
 
     await updateCustomer(id, {
       fullName, email, dateOfBirth, address, phoneNumber, desiredStartDate, customerType, note,

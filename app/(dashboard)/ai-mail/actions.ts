@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { getCurrentMember } from "@/lib/members";
-import { ActionError, runAction, type ActionResult } from "@/lib/action-result";
+import { ActionError, runAction, type ActionResult } from "@/lib/run-action";
 import { setHumanCategory, setKillSwitch, setMonthlyBudget } from "@/lib/ai-mail";
 import { MAIL_CATEGORIES, type MailCategory } from "@/lib/ai-mail-types";
 

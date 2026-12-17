@@ -11,7 +11,9 @@ import { getCustomer } from "@/lib/customers";
 import { Handover } from "../handover";
 import { getCurrentIsAdmin, getCurrentMember } from "@/lib/members";
 import { LessonNoteEditor } from "../lesson-note";
-import { LESSON_STATUS_LABEL } from "@/lib/lessons-types";
+import { LESSON_STATUS_LABEL, isPassPendingLesson } from "@/lib/lessons-types";
+import { PASS_UNPAID_FROM } from "@/lib/session-passes-types";
+import { getPaidSourceIds } from "@/lib/payments";
 import { STATUS_LABEL as TRIAL_STATUS_LABEL, CONTRACT_LABEL } from "@/lib/trial-lessons-types";
 import { getLang } from "@/lib/i18n-server";
 import { makeT, dateLocale, courseLabel, type Lang } from "@/lib/i18n";
@@ -61,6 +63,10 @@ export default async function ScheduleDetailPage({ params }: { params: Promise<{
       getCustomerLessonHistory(lesson.customerId, lesson.scheduledAt, 50),
       getFirstTrialLesson(lesson.customerId),
     ]);
+    // 回数券の未払い（スケジュールと同じ決まり。PASS_UNPAID_FROM より後に追加した券で、入金の記録が無い）
+    const passUnpaid = !!lesson.sessionPassId && !!passUsage?.createdAt && passUsage.createdAt >= PASS_UNPAID_FROM
+      && !(await getPaidSourceIds("session_pass", [lesson.sessionPassId])).has(lesson.sessionPassId);
+    const passPending = isPassPendingLesson(lesson);
     return (
       <div className="p-4 md:p-6 max-w-lg mx-auto">
         <Link href="/schedule" className="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-800 transition mb-4">
@@ -95,6 +101,14 @@ export default async function ScheduleDetailPage({ params }: { params: Promise<{
               {passUsage && (
                 <span className="ml-1.5 font-semibold text-blue-600">
                   {t(`${passUsage.ordinal}回目 / 全${passUsage.totalCount}回`, `#${passUsage.ordinal} of ${passUsage.totalCount}`)}
+                </span>
+              )}
+              {passUnpaid && (
+                <span className="ml-1.5 font-semibold text-red-600">{t("未払い（入金の記録がありません）", "Unpaid (no payment recorded)")}</span>
+              )}
+              {passPending && (
+                <span className="ml-1.5 font-semibold text-red-600">
+                  {lesson.status === "scheduled" ? t("仮押さえ（回数券がありません）", "Hold (no session pass)") : t("回数券がありません", "No session pass")}
                 </span>
               )}
             </Row>

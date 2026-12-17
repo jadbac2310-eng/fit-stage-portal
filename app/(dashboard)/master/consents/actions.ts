@@ -9,7 +9,7 @@ import type { DeliveryMode } from "@/lib/lessons-types";
 import { requireAdmin, getCurrentMember } from "@/lib/members";
 import { logActivity } from "@/lib/activity-logs";
 import { notifyLessonAdded, notifyOwnerCustomerCreated } from "@/lib/lesson-notify";
-import { runAction, ActionError, type ActionResult } from "@/lib/action-result";
+import { runAction, ActionError, type ActionResult } from "@/lib/run-action";
 
 /** 画面の日時（日本時間の「2026-12-04T17:30」）を ISO にする */
 function jstLocalToISO(value: string): string | null {

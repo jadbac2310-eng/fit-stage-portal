@@ -16,7 +16,7 @@ import { parseTrialNote } from "@/lib/trial-note";
 import { writePersonalNote } from "@/lib/trial-personal-note";
 import { notifyLessonAdded, notifyContracted, notifyOwnerCustomerCreated } from "@/lib/lesson-notify";
 import { TRIAL_LESSON_COURSE_NAME } from "@/lib/commissions-types";
-import { runAction, ActionError, type ActionResult } from "@/lib/action-result";
+import { runAction, ActionError, type ActionResult, localizeError } from "@/lib/run-action";
 
 /**
  * 場所（店舗・レンタルジム）と料金区分をフォームから読む。
@@ -83,13 +83,13 @@ async function assignPairSales(pairCustomerId: string | null, salesMemberId: str
 export async function createQuickCustomerAction(input: { fullName: string; phoneNumber?: string; email?: string }): Promise<{ ok: true; id: string; name: string } | { ok: false; error: string }> {
   try {
     const me = await getCurrentMember();
-    if (!me) return { ok: false, error: "ログインし直してください" };
+    if (!me) return { ok: false, error: await localizeError("ログインし直してください") };
     const fullName = (input.fullName ?? "").trim().slice(0, 100);
     const phoneNumber = (input.phoneNumber ?? "").trim().slice(0, 40);
     const email = (input.email ?? "").trim().slice(0, 200);
-    if (!fullName) return { ok: false, error: "お名前を入れてください" };
-    if (!phoneNumber && !email) return { ok: false, error: "電話番号かメールのどちらかを入れてください" };
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: "メールの形を確かめてください" };
+    if (!fullName) return { ok: false, error: await localizeError("お名前を入れてください") };
+    if (!phoneNumber && !email) return { ok: false, error: await localizeError("電話番号かメールのどちらかを入れてください") };
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: await localizeError("メールの形を確かめてください") };
 
     const customer = await addCustomer({
       fullName,
@@ -105,7 +105,7 @@ export async function createQuickCustomerAction(input: { fullName: string; phone
     return { ok: true, id: customer.id, name: customer.fullName };
   } catch (e) {
     console.error("[trial] createQuickCustomerAction", e);
-    return { ok: false, error: "顧客を登録できませんでした。時間をおいて試すか、管理者に連絡してください" };
+    return { ok: false, error: await localizeError("顧客を登録できませんでした。時間をおいて試すか、管理者に連絡してください") };
   }
 }
 
@@ -314,26 +314,26 @@ export async function sendTrialConfirmMailAction(
   opts?: { force?: boolean },
 ): Promise<{ ok: true; to: string } | { ok: false; error: string; duplicate?: boolean }> {
   const [lesson, member] = await Promise.all([getTrialLesson(id), getCurrentMember()]);
-  if (!member) return { ok: false, error: "ログインが必要です" };
-  if (!lesson) return { ok: false, error: "体験レッスンが見つかりません" };
+  if (!member) return { ok: false, error: await localizeError("ログインが必要です") };
+  if (!lesson) return { ok: false, error: await localizeError("体験レッスンが見つかりません") };
   const allowed = member.isAdmin
     || (!!lesson.trainerMemberId && lesson.trainerMemberId === member.id)
     || (!!lesson.salesMemberId && lesson.salesMemberId === member.id);
-  if (!allowed) return { ok: false, error: "送れるのは担当トレーナー・担当営業または管理者のみです" };
+  if (!allowed) return { ok: false, error: await localizeError("送れるのは担当トレーナー・担当営業または管理者のみです") };
 
   const to = mail.to.trim();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return { ok: false, error: "宛先のメールアドレスを確認してください" };
-  if (!mail.subject.trim()) return { ok: false, error: "件名が空です" };
-  if (!mail.body.trim()) return { ok: false, error: "本文が空です" };
-  if (/（ここに場所を入れてください）/.test(mail.body)) return { ok: false, error: "本文の「場所」がまだ空です" };
-  if (!isMailConfigured("store")) return { ok: false, error: "Gmail の送信設定がまだありません（Vercel に STORE_GMAIL_USER と STORE_GMAIL_APP_PASSWORD を入れてください）" };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return { ok: false, error: await localizeError("宛先のメールアドレスを確認してください") };
+  if (!mail.subject.trim()) return { ok: false, error: await localizeError("件名が空です") };
+  if (!mail.body.trim()) return { ok: false, error: await localizeError("本文が空です") };
+  if (/（ここに場所を入れてください）/.test(mail.body)) return { ok: false, error: await localizeError("本文の「場所」がまだ空です") };
+  if (!isMailConfigured("store")) return { ok: false, error: await localizeError("Gmail の送信設定がまだありません（Vercel に STORE_GMAIL_USER と STORE_GMAIL_APP_PASSWORD を入れてください）") };
 
   if (!opts?.force) {
     const last = (await getTrialConfirmMailSent())[id];
     if (last) {
       const minutes = Math.floor((Date.now() - new Date(last.at).getTime()) / 60000);
       if (minutes < 10) {
-        return { ok: false, duplicate: true, error: `${minutes < 1 ? "ついさっき" : `${minutes}分前に`}このお客様へ確定メールを送っています。もう一度送りますか？` };
+        return { ok: false, duplicate: true, error: await localizeError(`${minutes < 1 ? "ついさっき" : `${minutes}分前に`}このお客様へ確定メールを送っています。もう一度送りますか？`) };
       }
     }
   }
@@ -358,8 +358,8 @@ export async function sendTrialConfirmMailAction(
  */
 export async function suggestTrialPersonalNoteAction(id: string): Promise<{ ok: true; text: string; by: "ai" | "template" } | { ok: false; error: string }> {
   const [lesson, member] = await Promise.all([getTrialLesson(id), getCurrentMember()]);
-  if (!member) return { ok: false, error: "ログインが必要です" };
-  if (!lesson) return { ok: false, error: "体験レッスンが見つかりません" };
+  if (!member) return { ok: false, error: await localizeError("ログインが必要です") };
+  if (!lesson) return { ok: false, error: await localizeError("体験レッスンが見つかりません") };
   const items = parseTrialNote(lesson.note).items;
   const get = (l: string) => items.find((x) => x.label === l)?.value;
   const r = await writePersonalNote({

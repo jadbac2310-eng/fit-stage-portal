@@ -10,6 +10,8 @@ import { getAvenirStores } from "@/lib/avenir-stores";
 import { getCustomerVenueFees } from "@/lib/customer-venue-fees";
 import { getTrialLessons } from "@/lib/trial-lessons";
 import { RegularLessonsClient } from "./regular-lessons-client";
+import { PASS_UNPAID_FROM } from "@/lib/session-passes-types";
+import { getPaidSourceIds } from "@/lib/payments";
 
 export const dynamic = "force-dynamic";
 
@@ -33,8 +35,13 @@ export default async function RegularLessonsPage({
     getTrialLessons(),
     getCurrentMember(),
   ]);
+  // 回数券の未払い（2026-12-17 尚樹。スケジュールと同じ決まり：PASS_UNPAID_FROM より後に追加した券で、入金管理に入金の記録が無い）
+  const candidates = sessionPasses.filter((p) => p.createdAt >= PASS_UNPAID_FROM).map((p) => p.id);
+  const paid = await getPaidSourceIds("session_pass", candidates);
+  const unpaidPassIds = candidates.filter((id) => !paid.has(id));
   return (
     <RegularLessonsClient
+      unpaidPassIds={unpaidPassIds}
       lessons={lessons}
       customers={customers}
       members={members}

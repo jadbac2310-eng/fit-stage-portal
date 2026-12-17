@@ -134,7 +134,7 @@ export async function deleteSessionPass(id: string): Promise<void> {
   if (error) throw error;
 }
 
-export type SessionPassUsage = { ordinal: number; totalCount: number };
+export type SessionPassUsage = { ordinal: number; totalCount: number; createdAt?: string };
 
 // 指定レッスンがその回数券の何回目の利用かを返す（同じ回数券のレッスンを日時順に数えた序数）。
 // 取得に失敗した場合は null を返し、呼び出し元の描画は落とさない。
@@ -142,7 +142,7 @@ export async function getSessionPassUsage(passId: string, lessonId: string): Pro
   try {
     const client = createAdminClient();
     const [passRes, lessonsRes] = await Promise.all([
-      client.from("session_passes").select("total_count").eq("id", passId).single(),
+      client.from("session_passes").select("total_count, created_at").eq("id", passId).single(),
       // status も読む。キャンセルした回は消費しない＝何回目かの数にも入れないため
       client.from("lessons").select("id, scheduled_at, created_at, status").eq("session_pass_id", passId),
     ]);
@@ -152,7 +152,8 @@ export async function getSessionPassUsage(passId: string, lessonId: string): Pro
       rows.map((r) => ({ id: r.id, scheduledAt: r.scheduled_at, createdAt: r.created_at, status: r.status }))
     ).get(lessonId);
     if (!ordinal) return null;
-    return { ordinal, totalCount: (passRes.data as { total_count: number }).total_count };
+    const p = passRes.data as { total_count: number; created_at?: string };
+    return { ordinal, totalCount: p.total_count, createdAt: p.created_at };
   } catch {
     return null;
   }

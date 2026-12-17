@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/members";
 import { setMemberCustomerRate, deleteMemberCustomerRate } from "@/lib/commission-rates";
 import { logActivity } from "@/lib/activity-logs";
-import { runAction, ActionError, type ActionResult } from "@/lib/action-result";
+import { runAction, ActionError, type ActionResult } from "@/lib/run-action";
 
 // 担当者×顧客の支払い条件を設定する。管理者のみ。
 // fixedAmount を渡すと「1レッスンにつき○円」の固定払いになり、歩合率は使われない。

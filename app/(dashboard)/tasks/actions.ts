@@ -8,7 +8,7 @@ import { getCurrentMember, getMembers, type Member } from "@/lib/members";
 import { notifyMembersByLine } from "@/lib/line-notify";
 import { scheduleLink } from "@/lib/line-login";
 import { logActivity } from "@/lib/activity-logs";
-import { runAction, ActionError, type ActionResult } from "@/lib/action-result";
+import { runAction, ActionError, type ActionResult } from "@/lib/run-action";
 
 const PATH = "/tasks";
 

@@ -1,4 +1,5 @@
 "use server";
+import { localizeError } from "@/lib/run-action";
 
 import { revalidatePath } from "next/cache";
 import { addMember, updateMember, deleteMember, getMember, getCurrentIsAdmin, getCurrentMember, requireAdmin } from "@/lib/members";
@@ -102,7 +103,7 @@ export async function createMember(formData: FormData): Promise<{ error: string 
   const isAdmin = callerIsAdmin && formData.get("isAdmin") === "on";
 
   if (password && password.length < 6) {
-    return { error: "パスワードは6文字以上で入力してください" };
+    return { error: await localizeError("パスワードは6文字以上で入力してください") };
   }
 
   const avatarFile = formData.get("avatar") as File | null;
@@ -131,7 +132,7 @@ export async function createMember(formData: FormData): Promise<{ error: string 
       if (existing) authUserId = existing.id;
     } else if (error) {
       // 認証アカウントの作成に失敗したら担当者は作らず、エラーを返す
-      return { error: `ログイン用アカウントの作成に失敗しました: ${error.message}` };
+      return { error: await localizeError(`ログイン用アカウントの作成に失敗しました: ${error.message}`) };
     }
   }
 
@@ -166,7 +167,7 @@ export async function updateMemberAction(id: string, formData: FormData): Promis
   const lineNotify     = formData.get("lineNotify")     === "on";
 
   if (newPassword && newPassword.length < 6) {
-    return { error: "パスワードは6文字以上で入力してください" };
+    return { error: await localizeError("パスワードは6文字以上で入力してください") };
   }
 
   const avatarFile = formData.get("avatar") as File | null;
@@ -188,7 +189,7 @@ export async function updateMemberAction(id: string, formData: FormData): Promis
         ...(newPassword && { password: newPassword }),
         ...(email && { email }),
       });
-      if (error) return { error: `ログイン用アカウントの更新に失敗しました: ${error.message}` };
+      if (error) return { error: await localizeError(`ログイン用アカウントの更新に失敗しました: ${error.message}`) };
     } else if (email) {
       const { data, error } = await admin.auth.admin.createUser({
         email,
@@ -202,7 +203,7 @@ export async function updateMemberAction(id: string, formData: FormData): Promis
         const found = list?.users.find((u) => u.email === email);
         if (found) authUserId = found.id;
       } else if (error) {
-        return { error: `ログイン用アカウントの作成に失敗しました: ${error.message}` };
+        return { error: await localizeError(`ログイン用アカウントの作成に失敗しました: ${error.message}`) };
       }
     }
   } else if (email && authUserId && email !== existing?.email) {

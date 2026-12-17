@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { addSideJob, updateSideJob, deleteSideJob } from "@/lib/side-jobs";
 import { requireAdmin, getCurrentMember } from "@/lib/members";
 import { logActivity } from "@/lib/activity-logs";
-import { runAction, ActionError, type ActionResult } from "@/lib/action-result";
+import { runAction, ActionError, type ActionResult } from "@/lib/run-action";
 
 function toInt(raw: FormDataEntryValue | null): number {
   const s = ((raw as string) ?? "").replace(/[,，\s円¥￥]/g, "").trim();

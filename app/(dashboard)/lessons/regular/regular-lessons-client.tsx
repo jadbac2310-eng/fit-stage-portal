@@ -1,6 +1,9 @@
 "use client";
 
-import { useState, useMemo, useId } from "react";
+import { useState, useMemo, useId, createContext, useContext } from "react";
+
+/** 入金の記録が無い回数券（未払い）の id。ページで作って、一覧の奥の行まで配る */
+const UnpaidPassContext = createContext<Set<string>>(new Set());
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import {
@@ -1256,6 +1259,7 @@ export function LessonForm({
 function SessionPassSection({ passes }: { passes: SessionPass[] }) {
   const lang = useLang();
   const tt = makeT(lang);
+  const unpaid = useContext(UnpaidPassContext);
   return (
     <div className="py-3 border-t border-gray-100">
       <p className="text-xs font-bold text-gray-500 flex items-center gap-1.5 mb-2">
@@ -1286,6 +1290,7 @@ function SessionPassSection({ passes }: { passes: SessionPass[] }) {
                   {tt(`残り${pass.remainingCount}回`, `${pass.remainingCount} left`)}
                 </span>
                 {pass.remainingCount === 0 && <span className="ml-1 text-gray-400">{tt("（使い切り）", "(used up)")}</span>}
+                {unpaid.has(pass.id) && <span className="ml-2 font-bold text-red-600">{tt("未払い", "Unpaid")}</span>}
               </div>
               <div className="text-gray-400 text-right">
                 <p>{pass.purchasedAt}</p>
@@ -1323,6 +1328,7 @@ function LessonItem({ lesson, customers, members, sessionPasses, customerPlans, 
     : undefined;
 
   const linkedPass = lesson.sessionPassId ? sessionPasses.find((p) => p.id === lesson.sessionPassId) : undefined;
+  const unpaidPassIds = useContext(UnpaidPassContext);
   // この回数券レッスンが何回目か。キャンセルした回は消費しないので数に入らない（0になる）
   // （スケジュール画面と同じ passUsageOrdinals を使い、画面ごとに回数がズレないようにする）
   const passLessons = linkedPass ? allLessons.filter((l) => l.sessionPassId === linkedPass.id) : [];
@@ -1384,6 +1390,13 @@ function LessonItem({ lesson, customers, members, sessionPasses, customerPlans, 
             {sessionNumber > 0 && <span className="font-semibold whitespace-nowrap">{tt(`の${sessionNumber}回目`, ` · #${sessionNumber}`)}</span>}
             {sessionNumber === 0 && <span className="whitespace-nowrap">{tt("・消化なし", " · not used")}</span>}
             <span className="whitespace-nowrap">{overConsumed ? tt("・回数超過", " · over the limit") : tt(`・残り${remainingAfter}回`, ` · ${remainingAfter} left`)}</span>
+          </p>
+        )}
+        {lesson.sessionPassId && unpaidPassIds.has(lesson.sessionPassId) && (
+          // 回数券の未払い（入金管理に入金の記録が無い）
+          <p className="text-xs mt-0.5 text-red-600 font-semibold">
+            <AlertTriangle size={10} className="inline-block align-[-1px] mr-1" />
+            {tt("回数券 未払い（入金の記録がありません）", "Pass unpaid (no payment recorded)")}
           </p>
         )}
         {isPassPendingLesson(lesson) && (
@@ -1581,15 +1594,17 @@ function CustomerGroup({ customer, lessons, trialLessons, sessionPasses, custome
 }
 
 // ─── メインコンポーネント ─────────────────────────────
-export function RegularLessonsClient({ lessons, trialLessons = [], customers, members, sessionPasses, customerPlans, rentalGyms = [], stores = [], fctStores = [], avenirStores = [], venueFees = [], isAdmin, currentMemberId, initialSearch = "" }: {
+export function RegularLessonsClient({ lessons, trialLessons = [], customers, members, sessionPasses, customerPlans, rentalGyms = [], stores = [], fctStores = [], avenirStores = [], venueFees = [], isAdmin, currentMemberId, initialSearch = "", unpaidPassIds = [] }: {
   lessons: Lesson[]; trialLessons?: TrialLesson[]; customers: Customer[]; members: Member[];
   sessionPasses: SessionPass[]; customerPlans: CustomerPlanRecord[]; rentalGyms?: RentalGym[]; stores?: Store[]; fctStores?: FctStore[];
   avenirStores?: AvenirStore[];
   venueFees?: CustomerVenueFee[]; isAdmin: boolean; currentMemberId?: string;
   initialSearch?: string;
+  unpaidPassIds?: string[];
 }) {
   const lang = useLang();
   const tt = makeT(lang);
+  const unpaidSet = useMemo(() => new Set(unpaidPassIds), [unpaidPassIds]);
   const [showAdd, setShowAdd] = useState(false);
   const [search, setSearch] = useState(initialSearch);
 
@@ -1628,6 +1643,7 @@ export function RegularLessonsClient({ lessons, trialLessons = [], customers, me
   );
 
   return (
+    <UnpaidPassContext.Provider value={unpaidSet}>
     <div className="p-4 md:p-6 max-w-4xl mx-auto">
       <PageTitle
         title={tt("通常レッスン", "Lessons")}
@@ -1705,5 +1721,6 @@ export function RegularLessonsClient({ lessons, trialLessons = [], customers, me
         </BottomSheet>
       )}
     </div>
+    </UnpaidPassContext.Provider>
   );
 }

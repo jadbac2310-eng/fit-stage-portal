@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/members";
 import { logActivity } from "@/lib/activity-logs";
-import { runAction, ActionError, type ActionResult } from "@/lib/action-result";
+import { runAction, ActionError, type ActionResult } from "@/lib/run-action";
 import { setCustomerVenueFee, deleteCustomerVenueFee } from "@/lib/customer-venue-fees";
 import type { VenueKind } from "@/lib/lessons-types";
 

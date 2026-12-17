@@ -11,7 +11,7 @@ import { requireAdmin, getCurrentMember } from "@/lib/members";
 import { logActivity } from "@/lib/activity-logs";
 import { notifyLessonAdded } from "@/lib/lesson-notify";
 import type { Lesson, LessonStatus } from "@/lib/lessons-types";
-import { runAction, ActionError, type ActionResult } from "@/lib/action-result";
+import { runAction, ActionError, type ActionResult } from "@/lib/run-action";
 
 // レッスンの編集/削除は「管理者」または「追加した本人」のみ許可する。
 // 作成者が記録されていない（旧データ）場合は管理者のみ。

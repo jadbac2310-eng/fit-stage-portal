@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { addFctStore, updateFctStore, deleteFctStore, FCT_DEFAULT_RATE } from "@/lib/fct-stores";
 import { requireAdmin } from "@/lib/members";
 import { logActivity } from "@/lib/activity-logs";
-import { runAction, type ActionResult } from "@/lib/action-result";
+import { runAction, type ActionResult } from "@/lib/run-action";
 
 /** 歩合率（%）。未入力・範囲外は既定の45% */
 function readRate(formData: FormData): number {

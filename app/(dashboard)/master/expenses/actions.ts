@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { addExpense, updateExpense, deleteExpense } from "@/lib/expenses";
 import { requireAdmin, getCurrentMember } from "@/lib/members";
 import { logActivity } from "@/lib/activity-logs";
-import { runAction, ActionError, type ActionResult } from "@/lib/action-result";
+import { runAction, ActionError, type ActionResult } from "@/lib/run-action";
 
 /** フォームから経費の入力値を取り出す。金額は0以上の整数のみ受け付ける */
 function readForm(formData: FormData) {

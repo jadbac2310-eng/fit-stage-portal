@@ -13,7 +13,7 @@ import {
   addHourlyTask, updateHourlyTask, deleteHourlyTask, getHourlyTask,
 } from "@/lib/hourly-tasks";
 import type { HourlyTaskStatus } from "@/lib/hourly-tasks-types";
-import { runAction, ActionError, type ActionResult } from "@/lib/action-result";
+import { runAction, ActionError, type ActionResult } from "@/lib/run-action";
 
 // 予定の日時ラベル（日本時間）
 function whenLabel(startAt: string, allDay: boolean): string {

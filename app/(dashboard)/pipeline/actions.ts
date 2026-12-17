@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { getCurrentMember, requireAdmin } from "@/lib/members";
-import { runAction, ActionError, type ActionResult } from "@/lib/action-result";
+import { runAction, ActionError, type ActionResult } from "@/lib/run-action";
 import { isStatusOf, APPLICANT_MANUAL_SOURCES, type PipelineKind } from "@/lib/pipeline-types";
 import {
   syncPipeline, setPipelineStatus, setPipelineContacted, setPipelineInterview, setPipelineMemo, setPipelineHidden,
