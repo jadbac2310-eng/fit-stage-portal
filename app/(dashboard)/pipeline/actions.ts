@@ -26,7 +26,7 @@ async function guard(body: () => Promise<void>): Promise<void> {
     if (e instanceof PipelineNotFound) throw new ActionError("見つかりません。画面を読み込み直してください");
     throw e;
   }
-  revalidatePath("/pipeline");
+  revalidatePath("/recruits"); revalidatePath("/leads");
 }
 
 /** 画面の日時（日本時間の「2026-12-21T10:00」）を ISO にする */
@@ -42,7 +42,7 @@ export async function refreshPipelineAction(): Promise<ActionResult> {
     await requireMember();
     const r = await syncPipeline({ force: true });
     if (r.tableMissing) throw new ActionError("表がまだありません（SQL の反映待ち）");
-    revalidatePath("/pipeline");
+    revalidatePath("/recruits"); revalidatePath("/leads");
   });
 }
 
@@ -106,6 +106,6 @@ export async function addApplicantAction(input: {
       if (e instanceof PipelineDuplicate) throw new ActionError("同じメールアドレスの応募者がもう一覧にいます");
       throw e;
     }
-    revalidatePath("/pipeline");
+    revalidatePath("/recruits"); revalidatePath("/leads");
   });
 }

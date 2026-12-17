@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * マスタ管理は、設定にあたるもの（担当者・素材・回数券の種類・店舗・レンタルジムなど）だけを並べる。
- * 「顧客」「入会申し込み」「同意の記録」は左のメニュー「お客さま・営業」から入る
+ * 「顧客」「入会申し込み」「同意の記録」は左のメニュー「お客さま」から入る
  * （2026-12-05 尚樹「ポータルの整理、ぜんぶ」。同じ画面への入口が2か所あって迷うため、ここからは外した）。
  */
 export default async function MasterPage() {
@@ -37,7 +37,7 @@ export default async function MasterPage() {
         title={t("マスタ管理", "Master data")}
         sub={t("店舗・回数券の種類・担当者などの設定", "Settings: studios, session pass types, staff and more")}
       />
-      <p className="text-xs text-gray-500 mb-3">{t("顧客・入会申し込み・同意の記録は、左のメニューの「お客さま・営業」にあります。", "Clients, applications and consent records are under \"Customers & sales\" in the left menu.")}</p>
+      <p className="text-xs text-gray-500 mb-3">{t("顧客・入会申し込み・同意の記録は、左のメニューの「お客さま」にあります。", "Clients, applications and consent records are under \"Customers\" in the left menu.")}</p>
 
       <div className="space-y-2">
         <Link

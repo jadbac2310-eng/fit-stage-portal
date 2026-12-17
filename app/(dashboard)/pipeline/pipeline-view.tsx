@@ -4,7 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDown, Plus, RefreshCw } from "lucide-react";
-import { PageTitle, tabsWrap, tabButton, tabCount } from "@/components/ui/page-title";
+import { PageTitle } from "@/components/ui/page-title";
 import { useLang, useT } from "@/components/i18n/lang-provider";
 import { weekdayLabel, type Lang, type T } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
@@ -127,11 +127,12 @@ function useAction() {
 }
 
 export function PipelineView({
-  isAdmin, entries, initialTab, showHidden, tableMissing, mailProblem, failed, now,
+  isAdmin, entries, kind, showHidden, tableMissing, mailProblem, failed, now,
 }: {
   isAdmin: boolean;
   entries: PipelineEntry[];
-  initialTab: PipelineKind;
+  /** トレーナー応募（applicant）か、新規のお客さま（lead）か。2026-12-17 に画面を分けた */
+  kind: PipelineKind;
   showHidden: boolean;
   tableMissing: boolean;
   /** Gmail を読めなかった理由（管理者だけ。スタッフは "hidden"） */
@@ -142,7 +143,7 @@ export function PipelineView({
 }) {
   const t = useT();
   const lang = useLang();
-  const [tab, setTab] = useState<PipelineKind>(initialTab);
+  const tab = kind;
   const [filter, setFilter] = useState<Filter>("all");
   const [stage, setStage] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
@@ -161,7 +162,6 @@ export function PipelineView({
     });
   const stageOrder = (tab === "applicant" ? APPLICANT_STATUSES : LEAD_STATUSES) as readonly string[];
   const active = ofTab.filter((e) => !e.hidden);
-  const count = (k: PipelineKind) => entries.filter((e) => e.kind === k && !e.hidden).length;
 
   const filters: { key: Filter; label: string }[] = tab === "applicant"
     ? [
@@ -178,16 +178,18 @@ export function PipelineView({
       { key: "closed", label: t("入会・見送り", "Joined / closed") },
     ];
 
-  const hiddenHref = `/pipeline?tab=${tab}${showHidden ? "" : "&hidden=1"}`;
+  const base = tab === "applicant" ? "/recruits" : "/leads";
+  const hiddenHref = `${base}${showHidden ? "" : "?hidden=1"}`;
 
   return (
     <div className="p-4 md:p-6 max-w-6xl mx-auto pb-10 space-y-3">
       <PageTitle
-        title={t("応募者・新規のお客さま", "Applicants & new clients")}
-        sub={t(
-          "トレーナーの応募と、LINE・メールで話している新規のお客さま。開くたびに Gmail・公式LINE・お問い合わせ・スケジュールから自動で更新します",
-          "Trainer applications and prospective clients on LINE / email. Updated automatically from Gmail, LINE, the contact form and the schedule",
-        )}
+        title={tab === "applicant" ? t("トレーナー応募", "Trainer applicants") : t("新規のお客さま", "New clients")}
+        sub={tab === "applicant"
+          ? t("トレーナーに応募してきた人。連絡・面談の日程・採用までを、開くたびに Gmail・スケジュールから自動で更新します",
+            "People who applied to be trainers. Contact, interview dates and hiring are updated from Gmail and the schedule each time you open this page")
+          : t("LINE・メール・お問い合わせで話している、まだ顧客でない人。開くたびに Gmail・公式LINE・お問い合わせから自動で更新します",
+            "People talking to us on LINE, email or the contact form who are not clients yet. Updated from Gmail, LINE and the contact form each time you open this page")}
         right={
           <button
             type="button" disabled={refresh.pending || tableMissing}
@@ -222,17 +224,6 @@ export function PipelineView({
             </p>
           )}
 
-          <div className={tabsWrap}>
-            {(["applicant", "lead"] as PipelineKind[]).map((k) => (
-              <button
-                key={k} type="button" className={tabButton(tab === k, "sm")}
-                onClick={() => { setTab(k); setFilter("all"); setStage(null); setOpen(null); setAdding(false); }}
-              >
-                {k === "applicant" ? t("トレーナー応募", "Trainer applicants") : t("新規のお客さま（LINE・メール）", "New clients (LINE / email)")}
-                <span className={tabCount(tab === k)}>{count(k)}</span>
-              </button>
-            ))}
-          </div>
 
           <p className="border border-[var(--portal-line)] bg-gold-50 px-3 py-2 text-xs text-gray-800 leading-relaxed">
             {tab === "applicant"

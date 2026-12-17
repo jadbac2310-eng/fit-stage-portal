@@ -1,69 +1,12 @@
-import { getCurrentIsAdmin, getCurrentMember } from "@/lib/members";
-import { getLang } from "@/lib/i18n-server";
-import { makeT } from "@/lib/i18n";
-import { loadPipeline, syncPipeline } from "@/lib/pipeline";
-import type { PipelineSyncReport } from "@/lib/pipeline-types";
-import { PipelineView } from "./pipeline-view";
+import { redirect } from "next/navigation";
 
-export const dynamic = "force-dynamic";
-// Gmail につなぐので Node で動かす（Gmail の待ちは20秒で打ち切る）
-export const runtime = "nodejs";
-export const maxDuration = 30;
-
-/**
- * 応募者・新規のお客さま（2026-12-17 尚樹「トレーナー応募は全部ポータルにリストアップ。連絡がついているか、日程が決まっているかを
- * 全部確認できるように。LINE と Gmail でやり取りしている新規のお客さんもリストアップ。全部随時更新で」）。
- * 開いたときに取り込み（60秒に1回まで）、表から読んで出す。管理者とスタッフが見られる（ログインが要る）。
- * 外した行（hidden）は、管理者が「外した行も見る」を押したときだけ渡す。
- */
-export default async function PipelinePage({
+/** 前の「応募者・新規のお客さま」のURL。2026-12-17 に2つの画面に分けたので、古いリンクはそちらへ送る */
+export default async function PipelineRedirect({
   searchParams,
 }: {
   searchParams: Promise<{ tab?: string; hidden?: string }>;
 }) {
-  const [me, isAdmin, lang] = await Promise.all([getCurrentMember(), getCurrentIsAdmin(), getLang()]);
-  const t = makeT(lang);
-  if (!me) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-[60vh] gap-3">
-        <p className="text-4xl">🔒</p>
-        <p className="text-sm font-semibold text-gray-600">{t("ログインしている担当者だけが見られます", "Only signed-in staff can see this page")}</p>
-      </div>
-    );
-  }
-
   const { tab, hidden } = await searchParams;
-  const showHidden = isAdmin && hidden === "1";
-
-  let report: PipelineSyncReport = { tableMissing: false };
-  try {
-    report = await syncPipeline();
-  } catch {
-    report = { tableMissing: false, failed: true };
-  }
-  let entries: Awaited<ReturnType<typeof loadPipeline>>["entries"] = [];
-  let tableMissing = report.tableMissing;
-  try {
-    const loaded = await loadPipeline({ includeHidden: showHidden });
-    entries = loaded.entries;
-    tableMissing = tableMissing || loaded.tableMissing;
-  } catch {
-    report = { ...report, failed: true };
-  }
-
-  const renderedAt = new Date().getTime();
-
-  return (
-    <PipelineView
-      isAdmin={isAdmin}
-      entries={entries}
-      initialTab={tab === "lead" ? "lead" : "applicant"}
-      showHidden={showHidden}
-      tableMissing={tableMissing}
-      // Gmail が読めなかった理由は管理者にだけ（スタッフには「メールの分は少し古いかも」だけ）
-      mailProblem={report.mailProblem ? (isAdmin ? report.mailProblem : "hidden") : undefined}
-      failed={!!report.failed}
-      now={renderedAt}
-    />
-  );
+  const q = hidden === "1" ? "?hidden=1" : "";
+  redirect(tab === "lead" ? `/leads${q}` : `/recruits${q}`);
 }

@@ -30,12 +30,12 @@ const TASKS: { group: string; groupEn: string; items: Task[] }[] = [
     { ja: "やることを確かめる", en: "Check your to-do list", where: "やること", whereEn: "To-do", href: "/tasks" },
   ] },
   { group: "体験・入会", groupEn: "Trials and joining", items: [
-    { ja: "体験の前に、お客様にリンクを送る（日程が決まっている人／まだの人）", en: "Send a link to a customer before the trial (date decided / not decided)", where: "お客様に送る（左のメニュー「お客さま・営業」）", whereEn: "Send to customer (menu: Customers & sales)", href: "/send?type=agree", send: true },
+    { ja: "体験の前に、お客様にリンクを送る（日程が決まっている人／まだの人）", en: "Send a link to a customer before the trial (date decided / not decided)", where: "お客様に送る（左のメニュー「お客さま」）", whereEn: "Send to customer (menu: Customers)", href: "/send?type=agree", send: true },
     { ja: "体験レッスンを入れる", en: "Add a trial session", where: "レッスン ＞ 体験レッスン", whereEn: "Lessons > Trial lessons", href: "/lessons/trial" },
     { ja: "お客様が書いたもの（体験予約・同意・入会申込）を見る", en: "See what customers sent (trial bookings, consents, applications)", where: "お客様の記入", whereEn: "Customer forms", href: "/intake" },
     { ja: "同意から体験を登録する", en: "Register a trial from a consent", where: "お客様の記入 ＞ 同意の記録", whereEn: "Customer forms > Consent records", href: "/master/consents" },
-    { ja: "入会フォームをお客様に渡す（QR・リンク）", en: "Give a customer the membership form (QR / link)", where: "お客様に送る（左のメニュー「お客さま・営業」）", whereEn: "Send to customer (menu: Customers & sales)", href: "/send?type=join", send: true },
-    { ja: "店舗のLINEを友だち追加してもらう（QR・リンク）", en: "Have a customer add the studio LINE (QR / link)", where: "お客様に送る（左のメニュー「お客さま・営業」）", whereEn: "Send to customer (menu: Customers & sales)", href: "/send?type=line", send: true },
+    { ja: "入会フォームをお客様に渡す（QR・リンク）", en: "Give a customer the membership form (QR / link)", where: "お客様に送る（左のメニュー「お客さま」）", whereEn: "Send to customer (menu: Customers)", href: "/send?type=join", send: true },
+    { ja: "店舗のLINEを友だち追加してもらう（QR・リンク）", en: "Have a customer add the studio LINE (QR / link)", where: "お客様に送る（左のメニュー「お客さま」）", whereEn: "Send to customer (menu: Customers)", href: "/send?type=line", send: true },
     { ja: "入会申し込みを「対応済み」にする", en: "Mark a membership form as done", where: "お客様の記入 ＞ 入会申し込み", whereEn: "Customer forms > Applications", href: "/master/applications" },
   ] },
   { group: "お客様・回数券", groupEn: "Customers and passes", items: [
@@ -43,8 +43,12 @@ const TASKS: { group: string; groupEn: string; items: Task[] }[] = [
     { ja: "お客様が公式LINE（店舗・出張）に送ってきたメッセージを見る", en: "See messages customers sent to the official LINE", where: "公式LINEの受信", whereEn: "LINE inbox", href: "/line-inbox", adminOnly: true },
     { ja: "メールを読む（FIT STAGE に届いたメール。info@ 宛てなど）", en: "Read emails sent to FIT STAGE (info@ etc.)", where: "メールの受信箱", whereEn: "Mail inbox", href: "/mail-inbox", adminOnly: true },
     { ja: "メールを読む（英語のメールと、トレーナーの応募）", en: "Read emails (English emails and trainer applications)", where: "メールの受信箱", whereEn: "Mail inbox", href: "/mail-inbox", staffOnly: true },
-    { ja: "トレーナーの応募者・新規のお客さまの連絡と面談の日程を確かめる", en: "Check trainer applicants and new clients (contact and interview dates)", where: "応募者・新規のお客さま", whereEn: "Applicants & new clients", href: "/pipeline" },
+    { ja: "LINE・メールで話している新規のお客さまが、どこまで進んでいるか確かめる", en: "Check how far each new client on LINE / email has got", where: "新規のお客さま", whereEn: "New clients", href: "/leads" },
     { ja: "回数券の残りを見る・回数券を追加する", en: "See sessions left / add a session pass", where: "回数券", whereEn: "Session passes", href: "/plans" },
+  ] },
+  { group: "トレーナー・採用", groupEn: "Trainers and hiring", items: [
+    { ja: "トレーナーの応募者に連絡したか・面談の日程を確かめる", en: "Check trainer applicants (contacted or not, interview dates)", where: "トレーナー応募", whereEn: "Trainer applicants", href: "/recruits" },
+    { ja: "いまいるトレーナー・スタッフを見る", en: "See current trainers and staff", where: "トレーナー・スタッフ", whereEn: "Trainers & staff", href: "/master/members" },
   ] },
   { group: "お金・決まり", groupEn: "Money and rules", items: [
     { ja: "自分の歩合を見る", en: "See your commission", where: "歩合", whereEn: "Commission", href: "/commissions" },

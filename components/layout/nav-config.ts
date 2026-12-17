@@ -27,6 +27,8 @@ import {
   MessageCircle,
   Inbox,
   UserPlus,
+  UserCheck,
+  Contact,
   type LucideIcon,
 } from "lucide-react";
 
@@ -75,19 +77,28 @@ export const NAV_GROUPS: NavGroup[] = [
     { label: "回数券", en: "Session passes",         href: "/plans",       icon: Ticket, desc: "回数券の販売と、残りの回数", descEn: "Session passes sold and sessions left" },
     { label: "やること", en: "To-do",       href: "/tasks",       icon: ListChecks, desc: "自分と全体のやることリスト", descEn: "Your to-do list and the team's" },
   ] },
-  { title: "お客さま・営業", en: "Customers & sales", items: [
+  // 2026-12-17 尚樹「お客さんとトレーナーの応募を同じところに入れないで。お客様とトレーナー系はまず別」で、
+  // 「お客さま」「受信（LINE・メール）」「トレーナー・採用」の3つに分けた（前は「お客さま・営業」に全部入っていた）
+  { title: "お客さま", en: "Customers", items: [
     { label: "お客様に送る", en: "Send to customer", href: "/send", icon: Send, desc: "体験の前（日程が決まっている人／まだの人）・入会のときに送るリンクと文面", descEn: "Links and messages to send before a trial (date decided / not yet) or when joining" },
+    // LINE・メールで話している、まだ顧客でない人（2026-12-17）
+    { label: "新規のお客さま", en: "New clients", href: "/leads", icon: UserPlus, desc: "LINE・メール・お問い合わせで話している、まだ顧客でない人。返信・体験・入会まで、どこまで進んだか", descEn: "People talking to us on LINE, email or the contact form who are not clients yet, and how far each has got" },
     { label: "顧客", en: "Customers",           href: "/master/customers",    icon: Users, desc: "お客様の名前・連絡先・メモ", descEn: "Customer names, contacts and notes" },
     // 体験予約・同意・入会申込を1つにまとめた（2026-12-09 尚樹）。前の2画面は目次から外し、この画面からリンクで開く
     { label: "お客様の記入", en: "Customer forms", href: "/intake", icon: ClipboardCheck, desc: "HPの体験予約・確認事項の同意・入会フォームから届いたものを、新しい順に1つで", descEn: "Trial bookings, consents and membership forms from the website, newest first" },
     { label: "入会申し込み", en: "Applications",   href: "/master/applications", icon: FileSignature, hidden: true, parentHref: "/intake", desc: "HPの入会フォームから届いた申込書", descEn: "Membership forms sent from the website" },
     { label: "同意の記録", en: "Consent records", href: "/master/consents",     icon: ClipboardCheck, hidden: true, parentHref: "/intake", desc: "届いた確認事項への同意。ここから体験レッスンを登録できる", descEn: "Consents received. You can register a trial from here" },
+    { label: "ホテル営業", en: "Hotel sales",     href: "/sales",               icon: Building2, desc: "大阪・京都のホテルへの営業先の記録", descEn: "Hotel sales targets in Osaka and Kyoto" },
+  ] },
+  { title: "受信（LINE・メール）", en: "Inbox (LINE / email)", items: [
     { label: "公式LINEの受信", en: "LINE inbox", href: "/line-inbox", icon: MessageCircle, adminOnly: true, desc: "お客様用の公式LINE（店舗・出張）に届いたメッセージ" },
     // スタッフにも出す（スタッフに見えるのは、英語のメールとトレーナーの応募だけ。絞り込みは画面のサーバー側。2026-12-13）
     { label: "メールの受信箱", en: "Mail inbox", href: "/mail-inbox", icon: Inbox, desc: "FIT STAGE に届いたメール（info@ 宛てなど）を読む。スタッフに出るのは、英語のメールとトレーナーの応募だけ", descEn: "Read emails sent to FIT STAGE (info@ etc.). Staff see English emails and trainer applications only" },
-    // 応募者・新規のお客さま（2026-12-17）。管理者にもスタッフにも出す
-    { label: "応募者・新規のお客さま", en: "Applicants & new clients", href: "/pipeline", icon: UserPlus, desc: "トレーナーの応募と、LINE・メールで話している新規のお客さま。連絡・面談の日程・状況を自動で更新", descEn: "Trainer applicants and prospective clients on LINE / email, with contact, interview and status kept up to date" },
-    { label: "ホテル営業", en: "Hotel sales",     href: "/sales",               icon: Building2, desc: "大阪・京都のホテルへの営業先の記録", descEn: "Hotel sales targets in Osaka and Kyoto" },
+  ] },
+  { title: "トレーナー・採用", en: "Trainers & hiring", items: [
+    // トレーナーに応募してきた人（2026-12-17）。管理者にもスタッフにも出す
+    { label: "トレーナー応募", en: "Trainer applicants", href: "/recruits", icon: UserCheck, desc: "トレーナーの応募者。連絡したか・面談の日程・採用まで、どこまで進んだか", descEn: "Trainer applicants: contacted or not, interview date, and how far each has got" },
+    { label: "トレーナー・スタッフ", en: "Trainers & staff", href: "/master/members", icon: Contact, desc: "いまいるトレーナー・スタッフの一覧（足す・直すのは管理者）", descEn: "Current trainers and staff (admins add and edit)" },
   ] },
   { title: "お金", en: "Money", items: [
     { label: "歩合", en: "Commission",           href: "/commissions",     icon: PiggyBank, desc: "トレーナーごとの歩合（報酬）と明細", descEn: "Trainer commission and statements" },
