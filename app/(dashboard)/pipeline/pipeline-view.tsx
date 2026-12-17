@@ -335,6 +335,11 @@ function HeaderRow({ kind, t }: { kind: PipelineKind; t: T }) {
   );
 }
 
+/** 公式LINEから来た人か。LINE はこちらの返信が記録されないので、メッセージの文は一覧に出さない（2026-12-17 尚樹「向こうから来たやつしか見られへんから分かりにくい」） */
+function isLineLead(e: PipelineEntry): boolean {
+  return e.source === "line_store" || e.source === "line_onsite";
+}
+
 /** スマホだけに出す小さな見出し */
 function L({ children }: { children: React.ReactNode }) {
   return <span className="md:hidden text-[10px] text-gray-500 mr-1">{children}</span>;
@@ -345,6 +350,15 @@ function LastContact({ e, lang, t }: { e: PipelineEntry; lang: Lang; t: T }) {
   const outMs = e.lastOutAt ? new Date(e.lastOutAt).getTime() : 0;
   if (!inMs && !outMs) return <span className="text-gray-400">—</span>;
   const theirs = inMs >= outMs;
+  if (isLineLead(e)) {
+    // LINE はこちらの返信が残らないので「相手から／こちらから」と比べない。届いた日時だけ
+    return inMs ? (
+      <span className="text-xs text-gray-700">
+        {t("最後に届いた ", "Last received ")}<span className="tabular-nums">{jst(e.lastInAt, lang)}</span>
+        {outMs > 0 && inMs > outMs && <span className={cn(badge, "ml-1 bg-red-50 text-red-700 border-red-300")}>{t("返事あり", "New reply")}</span>}
+      </span>
+    ) : <span className="text-gray-400">—</span>;
+  }
   return (
     <span className="text-xs text-gray-700">
       {theirs ? t("相手から ", "From them ") : t("こちらから ", "From us ")}
@@ -391,7 +405,9 @@ function Row({ e, step, isAdmin, lang, t, open, onToggle }: {
               {e.detail && <span className="block text-gray-500 line-clamp-2">{e.detail}</span>}
             </>
           ) : (
-            <span className="line-clamp-2">{e.detail || <span className="text-gray-400">—</span>}</span>
+            isLineLead(e)
+              ? <span className="text-gray-600">{t(`${e.source === "line_onsite" ? "出張" : "店舗"}のLINEでやりとり中（中身は公式LINEのアプリで）`, `Talking on the ${e.source === "line_onsite" ? "on-site" : "studio"} LINE (see the LINE app)`)}</span>
+              : <span className="line-clamp-2">{e.detail || <span className="text-gray-400">—</span>}</span>
           )}
           {e.memo && <span className="block mt-0.5 text-[11px] text-blue-800 line-clamp-2">{t("メモ：", "Memo: ")}{e.memo}</span>}
         </div>
@@ -432,7 +448,7 @@ function Editor({ e, isAdmin, lang, t }: { e: PipelineEntry; isAdmin: boolean; l
   const [interview, setInterview] = useState(toLocalInput(e.interviewAt));
   const [memo, setMemo] = useState(e.memo ?? "");
   const statuses = applicant ? APPLICANT_STATUSES : LEAD_STATUSES;
-  const isLine = e.source === "line_store" || e.source === "line_onsite";
+  const isLine = isLineLead(e);
 
   const field = "border border-[var(--portal-line)] bg-white px-2 py-1.5 text-sm";
   const small = "border px-2.5 py-1.5 text-xs font-bold disabled:opacity-50";
@@ -445,7 +461,12 @@ function Editor({ e, isAdmin, lang, t }: { e: PipelineEntry; isAdmin: boolean; l
           {e.phone && <a className="underline" href={`tel:${e.phone.replace(/[^\d+]/g, "")}`}>{e.phone}</a>}
         </p>
       )}
-      {e.detail && <p className="text-xs text-gray-600 whitespace-pre-wrap break-words">{e.detail}</p>}
+      {e.detail && (isLine ? (
+        <details className="text-xs text-gray-600">
+          <summary className="cursor-pointer select-none text-gray-500">{t("最初に届いたメッセージを見る（こちらの返信はここに出ません）", "Show their first message (our replies don't appear here)")}</summary>
+          <p className="mt-1 whitespace-pre-wrap break-words">{e.detail}</p>
+        </details>
+      ) : <p className="text-xs text-gray-600 whitespace-pre-wrap break-words">{e.detail}</p>)}
 
       <div className="grid gap-3 md:grid-cols-2">
         <label className="block">

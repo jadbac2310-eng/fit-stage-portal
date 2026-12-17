@@ -466,7 +466,12 @@ export async function setPipelineStatus(id: string, status: string | "auto"): Pr
 export async function setPipelineContacted(id: string, contacted: boolean): Promise<void> {
   const row = await getRow(id);
   if (!row) throw new PipelineNotFound();
-  await update(id, { contacted, contacted_manual: contacted, status: forwardStatus(row, contacted, row.interview_at) });
+  // 公式LINEはこちらの返信が記録されないので、「返信済み」を押した時刻を「こちらから送った時刻」として残す。
+  // そのあと相手からまた届くと、一覧に「返事あり」と出て「こちらの番」に戻る（2026-12-17）
+  const line = row.source === "line_store" || row.source === "line_onsite";
+  const nowIso = new Date().toISOString();
+  const lastOut = contacted && line && (!row.last_out_at || row.last_out_at < nowIso) ? { last_out_at: nowIso } : {};
+  await update(id, { contacted, contacted_manual: contacted, status: forwardStatus(row, contacted, row.interview_at), ...lastOut });
 }
 
 /** 面談の日時。null で消すと、スケジュールからの自動に戻る */
