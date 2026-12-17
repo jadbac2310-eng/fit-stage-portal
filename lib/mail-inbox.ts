@@ -244,6 +244,11 @@ interface BuiltMessage extends MailMessageView {
 export interface InboxThread extends MailThreadView {
   /** スタッフには出さない「こちらのメール」（このスレッドの相手とは別の人あてのもの）の id */
   staffHidden: string[];
+  /**
+   * こちらのメールの宛先（To・Cc のアドレス。メールの id → アドレス）。画面には送らない。
+   * 応募者・新規のお客さま（lib/pipeline.ts）で「こちらから連絡したか」を見るのに使う。
+   */
+  recipients: Record<string, string[]>;
 }
 
 function idList(v: string | string[] | undefined): string[] {
@@ -326,6 +331,8 @@ export async function buildThreads(raws: RawMail[], own: string[]): Promise<Inbo
     // Gmail が、同じ件名の別のお客様あてのメール（確定メールなど）を1つのスレッドにまとめることがあるため
     const contacts = new Set(group.flatMap((m) => m.contacts));
     const staffHidden = group.filter((m) => m.kind === "outgoing" && !m.recipients.some((a) => contacts.has(a))).map((m) => m.id);
+    const recipients: Record<string, string[]> = {};
+    for (const m of group) if (m.kind === "outgoing") recipients[m.id] = m.recipients;
     const last = group[group.length - 1];
     const lastIncoming = [...group].reverse().find((m) => m.kind !== "outgoing");
     const head = lastIncoming ?? last;
@@ -337,6 +344,7 @@ export async function buildThreads(raws: RawMail[], own: string[]): Promise<Inbo
       snippet: snippetOf(head.text),
       flags,
       staffHidden,
+      recipients,
       messages: group.map((m) => ({
         id: m.id, at: m.at, kind: m.kind, fromName: m.fromName, fromAddress: m.fromAddress, toLabel: m.toLabel,
         subject: m.subject, text: m.text, truncated: m.truncated, attachments: m.attachments,
@@ -351,7 +359,7 @@ export async function buildThreads(raws: RawMail[], own: string[]): Promise<Inbo
  * 管理者は全部。スタッフは staffVisible のスレッドだけ（英語の人のメール・トレーナーの応募）。
  */
 export function threadsFor(threads: InboxThread[], isAdmin: boolean): MailThreadView[] {
-  // サーバーの中だけで使う印（staffHidden）は、画面に送る形から外す
+  // サーバーの中だけで使う印（staffHidden・recipients）は、画面に送る形から外す
   const view = (t: InboxThread): MailThreadView => ({
     id: t.id, subject: t.subject, lastAt: t.lastAt, who: t.who, snippet: t.snippet, flags: t.flags, messages: t.messages,
   });

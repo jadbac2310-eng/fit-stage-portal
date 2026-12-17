@@ -43,6 +43,7 @@ const TASKS: { group: string; groupEn: string; items: Task[] }[] = [
     { ja: "お客様が公式LINE（店舗・出張）に送ってきたメッセージを見る", en: "See messages customers sent to the official LINE", where: "公式LINEの受信", whereEn: "LINE inbox", href: "/line-inbox", adminOnly: true },
     { ja: "メールを読む（FIT STAGE に届いたメール。info@ 宛てなど）", en: "Read emails sent to FIT STAGE (info@ etc.)", where: "メールの受信箱", whereEn: "Mail inbox", href: "/mail-inbox", adminOnly: true },
     { ja: "メールを読む（英語のメールと、トレーナーの応募）", en: "Read emails (English emails and trainer applications)", where: "メールの受信箱", whereEn: "Mail inbox", href: "/mail-inbox", staffOnly: true },
+    { ja: "トレーナーの応募者・新規のお客さまの連絡と面談の日程を確かめる", en: "Check trainer applicants and new clients (contact and interview dates)", where: "応募者・新規のお客さま", whereEn: "Applicants & new clients", href: "/pipeline" },
     { ja: "回数券の残りを見る・回数券を追加する", en: "See sessions left / add a session pass", where: "回数券", whereEn: "Session passes", href: "/plans" },
   ] },
   { group: "お金・決まり", groupEn: "Money and rules", items: [

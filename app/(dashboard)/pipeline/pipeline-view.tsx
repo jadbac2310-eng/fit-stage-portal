@@ -1,0 +1,491 @@
+"use client";
+
+import { useMemo, useState, useTransition } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ChevronDown, Plus, RefreshCw } from "lucide-react";
+import { PageTitle, tabsWrap, tabButton, tabCount } from "@/components/ui/page-title";
+import { useLang, useT } from "@/components/i18n/lang-provider";
+import { weekdayLabel, type Lang, type T } from "@/lib/i18n";
+import { cn } from "@/lib/cn";
+import {
+  APPLICANT_MANUAL_SOURCES, APPLICANT_STATUSES, LEAD_STATUSES, sourceLabel, statusLabel,
+  type PipelineEntry, type PipelineKind,
+} from "@/lib/pipeline-types";
+import {
+  addApplicantAction, refreshPipelineAction, setContactedAction, setHiddenAction, setInterviewAction, setMemoAction, setStatusAction,
+} from "./actions";
+
+/**
+ * 応募者・新規のお客さまの画面。
+ * スマホは1人1枚のカード、パソコンは表の形（同じ部品を幅で並べ替えるだけ）。
+ * 並べる中身はサーバー（page.tsx）で決めてある。外した行は管理者が「外した行も見る」のときだけ来る。
+ */
+
+const MONTH_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function jstParts(iso: string) {
+  const d = new Date(new Date(iso).getTime() + 9 * 3600 * 1000);
+  return { y: d.getUTCFullYear(), mo: d.getUTCMonth(), d: d.getUTCDate(), wd: d.getUTCDay(), h: d.getUTCHours(), mi: d.getUTCMinutes() };
+}
+const p2 = (n: number) => String(n).padStart(2, "0");
+
+/** 日本時間の「12/21(月)」「12/21(月) 10:00」 */
+function jst(iso: string | undefined, lang: Lang, withTime = false): string {
+  if (!iso) return "";
+  const x = jstParts(iso);
+  const wd = weekdayLabel(lang, x.wd);
+  const day = lang === "en" ? `${MONTH_EN[x.mo]} ${x.d} (${wd})` : `${x.mo + 1}/${x.d}(${wd})`;
+  return withTime ? `${day} ${p2(x.h)}:${p2(x.mi)}` : day;
+}
+
+/** 入力欄の値（日本時間の 2026-12-21T10:00） */
+function toLocalInput(iso: string | undefined): string {
+  if (!iso) return "";
+  const x = jstParts(iso);
+  return `${x.y}-${p2(x.mo + 1)}-${p2(x.d)}T${p2(x.h)}:${p2(x.mi)}`;
+}
+
+const badge = "inline-block border font-bold whitespace-nowrap text-[10px] px-1 leading-4";
+
+function statusTone(kind: PipelineKind, s: string): string {
+  if (s === "declined") return "bg-gray-100 text-gray-500 border-gray-300";
+  if (s === "hired" || s === "joined") return "bg-emerald-600 text-white border-emerald-600";
+  if (s === "new") return "bg-red-50 text-red-700 border-red-300";
+  if ((kind === "applicant" && s === "scheduled") || (kind === "lead" && s === "trial")) return "bg-gold-50 text-gold-600 border-gold-500";
+  if (s === "interviewed") return "bg-navy-900 text-white border-navy-900";
+  return "bg-blue-50 text-blue-800 border-blue-300";
+}
+
+const TERMINAL: Record<PipelineKind, string[]> = { applicant: ["hired", "declined"], lead: ["joined", "declined"] };
+
+type Filter = "all" | "todo" | "nodate" | "closed";
+
+function matches(e: PipelineEntry, f: Filter): boolean {
+  const closed = TERMINAL[e.kind].includes(e.status);
+  if (f === "closed") return closed;
+  if (f === "todo") return !closed && !e.contacted;
+  if (f === "nodate") return !closed && e.contacted && !e.interviewAt && e.status !== "interviewed";
+  return true;
+}
+
+function useAction() {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [error, setError] = useState("");
+  const run = (fn: () => Promise<{ ok: true } | { ok: false; error: string }>, after?: () => void) => {
+    setError("");
+    start(async () => {
+      const r = await fn();
+      if (!r.ok) { setError(r.error); return; }
+      after?.();
+      router.refresh();
+    });
+  };
+  return { pending, error, run };
+}
+
+export function PipelineView({
+  isAdmin, entries, initialTab, showHidden, tableMissing, mailProblem, failed,
+}: {
+  isAdmin: boolean;
+  entries: PipelineEntry[];
+  initialTab: PipelineKind;
+  showHidden: boolean;
+  tableMissing: boolean;
+  /** Gmail を読めなかった理由（管理者だけ。スタッフは "hidden"） */
+  mailProblem?: string;
+  failed: boolean;
+}) {
+  const t = useT();
+  const lang = useLang();
+  const [tab, setTab] = useState<PipelineKind>(initialTab);
+  const [filter, setFilter] = useState<Filter>("all");
+  const [open, setOpen] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const refresh = useAction();
+
+  const ofTab = useMemo(() => entries.filter((e) => e.kind === tab), [entries, tab]);
+  const shown = ofTab.filter((e) => matches(e, filter));
+  const count = (k: PipelineKind) => entries.filter((e) => e.kind === k && !e.hidden).length;
+
+  const filters: { key: Filter; label: string }[] = tab === "applicant"
+    ? [
+      { key: "all", label: t("すべて", "All") },
+      { key: "todo", label: t("未連絡", "Not contacted") },
+      { key: "nodate", label: t("日程未定", "No interview date") },
+      { key: "closed", label: t("採用・見送り", "Hired / closed") },
+    ]
+    : [
+      { key: "all", label: t("すべて", "All") },
+      { key: "todo", label: t("未返信", "Not replied") },
+      { key: "closed", label: t("入会・見送り", "Joined / closed") },
+    ];
+
+  const hiddenHref = `/pipeline?tab=${tab}${showHidden ? "" : "&hidden=1"}`;
+
+  return (
+    <div className="p-4 md:p-6 max-w-6xl mx-auto pb-10 space-y-3">
+      <PageTitle
+        title={t("応募者・新規のお客さま", "Applicants & new clients")}
+        sub={t(
+          "トレーナーの応募と、LINE・メールで話している新規のお客さま。開くたびに Gmail・公式LINE・お問い合わせ・スケジュールから自動で更新します",
+          "Trainer applications and prospective clients on LINE / email. Updated automatically from Gmail, LINE, the contact form and the schedule",
+        )}
+        right={
+          <button
+            type="button" disabled={refresh.pending || tableMissing}
+            onClick={() => refresh.run(() => refreshPipelineAction())}
+            className="inline-flex items-center gap-1.5 border border-[var(--portal-navy)] bg-white px-3 py-2 text-xs font-bold text-blue-700 hover:bg-blue-50 disabled:opacity-60"
+          >
+            <RefreshCw size={14} className={refresh.pending ? "animate-spin" : undefined} />
+            {refresh.pending ? t("更新中…", "Updating…") : t("更新", "Refresh")}
+          </button>
+        }
+      />
+      {refresh.error && <p className="text-xs text-red-600">{refresh.error}</p>}
+
+      {tableMissing ? (
+        <p className="border border-amber-300 bg-amber-50 px-3 py-3 text-sm text-amber-900">
+          {t(
+            "まだ使えません。データベースの準備（SQL：20261217000002_pipeline_entries.sql）が済むと出ます。",
+            "Not available yet. It appears once the database is set up (SQL 20261217000002_pipeline_entries.sql).",
+          )}
+        </p>
+      ) : (
+        <>
+          {(mailProblem || failed) && (
+            <p className="border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              {failed
+                ? t("いま自動の更新ができませんでした。一覧は前に取り込んだときのままです。少し待って「更新」を押してください。",
+                  "Could not update automatically just now. The list is from the last update. Wait a moment and press Refresh.")
+                : mailProblem === "hidden"
+                  ? t("いま Gmail を読めないので、メールの分は少し古いかもしれません。", "Gmail can't be read right now, so email-based info may be slightly old.")
+                  : t(`Gmail を読めませんでした（${mailProblem}）。メールの受信箱の画面に理由が出ます。メールの分は前のままです。`,
+                    `Could not read Gmail (${mailProblem}). See the Mail inbox page for the reason. Email-based info is from the last update.`)}
+            </p>
+          )}
+
+          <div className={tabsWrap}>
+            {(["applicant", "lead"] as PipelineKind[]).map((k) => (
+              <button
+                key={k} type="button" className={tabButton(tab === k, "sm")}
+                onClick={() => { setTab(k); setFilter("all"); setOpen(null); setAdding(false); }}
+              >
+                {k === "applicant" ? t("トレーナー応募", "Trainer applicants") : t("新規のお客さま（LINE・メール）", "New clients (LINE / email)")}
+                <span className={tabCount(tab === k)}>{count(k)}</span>
+              </button>
+            ))}
+          </div>
+
+          <p className="border border-[var(--portal-line)] bg-gold-50 px-3 py-2 text-xs text-gray-800 leading-relaxed">
+            {tab === "applicant"
+              ? t(
+                "HP の応募フォームと、info@ に直接届いた応募メールが自動で入ります。こちらから Gmail で返信すると「連絡済み」、スケジュールに「面談」と名前の入った予定を入れると面談の日時が自動で入ります。Instagram などで来た人は「手で足す」から。",
+                "Applications from the website form and emails sent directly to info@ are added automatically. Replying from Gmail marks them \"Contacted\"; a schedule entry with \"面談\" and their name fills in the interview time. Add Instagram etc. applicants by hand.",
+              )
+              : t(
+                "公式LINE・メール・HP のお問い合わせで話している、まだ顧客でない人です。メールはこちらから返すと自動で「返信済み」。LINEは返信が記録されないので、返したら「返信済み」を押してください。体験の予約・入会はメールアドレスで顧客とつながると自動で進みます。",
+                "People talking to us on LINE, email or the contact form who are not clients yet. Email replies mark them \"Replied\" automatically. LINE replies are not recorded, so press \"Replied\" after you answer on LINE. Trial bookings and joining update automatically when the email matches a client.",
+              )}
+          </p>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {filters.map((f) => {
+              const n = ofTab.filter((e) => matches(e, f.key)).length;
+              return (
+                <button
+                  key={f.key} type="button" onClick={() => setFilter(f.key)}
+                  className={cn(
+                    "border px-2.5 py-1 text-xs font-bold",
+                    filter === f.key ? "bg-navy-900 text-white border-navy-900" : "bg-white text-blue-700 border-[var(--portal-line)] hover:bg-blue-50",
+                  )}
+                >
+                  {f.label} <span className="tabular-nums opacity-80">{n}</span>
+                </button>
+              );
+            })}
+            <span className="ml-auto flex items-center gap-2">
+              {isAdmin && (
+                <Link href={hiddenHref} className="text-[11px] text-gray-500 underline">
+                  {showHidden ? t("外した行を隠す", "Hide removed rows") : t("外した行も見る", "Show removed rows")}
+                </Link>
+              )}
+              {tab === "applicant" && (
+                <button
+                  type="button" onClick={() => setAdding((v) => !v)}
+                  className="inline-flex items-center gap-1 border border-[var(--portal-navy)] bg-navy-900 px-2.5 py-1.5 text-xs font-bold text-white"
+                >
+                  <Plus size={13} /> {t("手で足す", "Add by hand")}
+                </button>
+              )}
+            </span>
+          </div>
+
+          {adding && tab === "applicant" && <AddApplicant t={t} lang={lang} onDone={() => setAdding(false)} />}
+
+          {shown.length === 0 ? (
+            <p className="text-sm text-gray-500 bg-white border border-[var(--portal-line)] px-4 py-6 text-center">
+              {t("ここに出る人はいません。", "No one to show here.")}
+            </p>
+          ) : (
+            <div className="bg-white border border-[var(--portal-line)]">
+              <HeaderRow kind={tab} t={t} />
+              <ul className="divide-y divide-[var(--portal-line)]">
+                {shown.map((e) => (
+                  <Row
+                    key={e.id} e={e} isAdmin={isAdmin} lang={lang} t={t}
+                    open={open === e.id} onToggle={() => setOpen(open === e.id ? null : e.id)}
+                  />
+                ))}
+              </ul>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+const COLS: Record<PipelineKind, string> = {
+  applicant: "md:grid md:grid-cols-[5.5rem_minmax(0,1.3fr)_minmax(0,1.2fr)_5.5rem_8rem_6rem_7rem_1.25rem] md:gap-2 md:items-start",
+  lead: "md:grid md:grid-cols-[5.5rem_minmax(0,1.1fr)_minmax(0,1.6fr)_5.5rem_7rem_7rem_1.25rem] md:gap-2 md:items-start",
+};
+
+function HeaderRow({ kind, t }: { kind: PipelineKind; t: T }) {
+  const cells = kind === "applicant"
+    ? [t("届いた日", "Received"), t("名前・経路", "Name / via"), t("地域・希望エリア", "Area"), t("連絡", "Contact"), t("日程", "Interview"), t("状況", "Status"), t("最後のやりとり", "Last contact"), ""]
+    : [t("最初の連絡", "First contact"), t("名前・経路", "Name / via"), t("内容", "Message"), t("返信", "Reply"), t("状況", "Status"), t("最後のやりとり", "Last contact"), ""];
+  return (
+    <div className={cn("hidden px-3 py-2 border-b border-[var(--portal-line)] bg-gray-50 text-[11px] font-bold text-gray-600", COLS[kind])}>
+      {cells.map((c, i) => <span key={i}>{c}</span>)}
+    </div>
+  );
+}
+
+/** スマホだけに出す小さな見出し */
+function L({ children }: { children: React.ReactNode }) {
+  return <span className="md:hidden text-[10px] text-gray-500 mr-1">{children}</span>;
+}
+
+function LastContact({ e, lang, t }: { e: PipelineEntry; lang: Lang; t: T }) {
+  const inMs = e.lastInAt ? new Date(e.lastInAt).getTime() : 0;
+  const outMs = e.lastOutAt ? new Date(e.lastOutAt).getTime() : 0;
+  if (!inMs && !outMs) return <span className="text-gray-400">—</span>;
+  const theirs = inMs >= outMs;
+  return (
+    <span className="text-xs text-gray-700">
+      {theirs ? t("相手から ", "From them ") : t("こちらから ", "From us ")}
+      <span className="tabular-nums">{jst(theirs ? e.lastInAt : e.lastOutAt, lang)}</span>
+      {theirs && outMs > 0 && <span className={cn(badge, "ml-1 bg-red-50 text-red-700 border-red-300")}>{t("返事あり", "New reply")}</span>}
+    </span>
+  );
+}
+
+function Row({ e, isAdmin, lang, t, open, onToggle }: {
+  e: PipelineEntry; isAdmin: boolean; lang: Lang; t: T; open: boolean; onToggle: () => void;
+}) {
+  const en = lang === "en";
+  const applicant = e.kind === "applicant";
+  const closed = TERMINAL[e.kind].includes(e.status);
+  const contactText = applicant
+    ? (e.contacted ? t("連絡済み", "Contacted") : t("未連絡", "Not yet"))
+    : (e.contacted ? t("返信済み", "Replied") : t("未返信", "Not yet"));
+  return (
+    <li className={cn(e.hidden && "opacity-60")}>
+      <button type="button" onClick={onToggle} aria-expanded={open} className={cn("w-full text-left px-3 py-3 hover:bg-gray-50 transition", COLS[e.kind], open && "bg-gray-50")}>
+        <div className="hidden md:block text-xs tabular-nums text-gray-700">{jst(e.firstAt, lang)}</div>
+        <div className="min-w-0">
+          <div className="flex items-baseline gap-2">
+            <span className="font-bold text-gray-900 text-sm break-words min-w-0">{e.name || t("（名前なし）", "(no name)")}</span>
+            <span className={cn(badge, "md:hidden ml-auto", statusTone(e.kind, e.status))}>{statusLabel(e.kind, e.status, en)}</span>
+          </div>
+          <div className="mt-0.5 flex flex-wrap items-center gap-1">
+            <span className={cn(badge, "bg-white text-gray-600 border-gray-300")}>{sourceLabel(e.source, en)}</span>
+            {e.hidden && <span className={cn(badge, "bg-gray-100 text-gray-500 border-gray-300")}>{t("一覧から外した", "Removed")}</span>}
+            <span className="md:hidden text-[11px] text-gray-500 tabular-nums">{t("届いた日 ", "Received ")}{jst(e.firstAt, lang)}</span>
+          </div>
+        </div>
+        <div className="mt-1 md:mt-0 text-xs text-gray-700 break-words min-w-0">
+          {applicant ? (
+            <>
+              {e.area && <><L>{t("地域", "Area")}</L>{e.area}</>}
+              {e.detail && <span className="block text-gray-500 line-clamp-2">{e.detail}</span>}
+            </>
+          ) : (
+            <span className="line-clamp-2">{e.detail || <span className="text-gray-400">—</span>}</span>
+          )}
+          {e.memo && <span className="block mt-0.5 text-[11px] text-blue-800 line-clamp-2">{t("メモ：", "Memo: ")}{e.memo}</span>}
+        </div>
+        <div className="mt-1 md:mt-0 flex flex-wrap items-center gap-x-3 gap-y-1 md:block">
+          <span className="text-xs">
+            <L>{applicant ? t("連絡", "Contact") : t("返信", "Reply")}</L>
+            <span className={cn(badge, e.contacted ? "bg-emerald-50 text-emerald-800 border-emerald-300" : "bg-red-50 text-red-700 border-red-300")}>{contactText}</span>
+          </span>
+          {applicant && (
+            <span className="md:hidden text-xs">
+              <L>{t("日程", "Interview")}</L>
+              {e.interviewAt ? <span className="tabular-nums">{jst(e.interviewAt, lang, true)}</span> : <span className="text-gray-400">{closed ? "—" : t("未定", "Not set")}</span>}
+            </span>
+          )}
+          <span className="md:hidden text-xs"><LastContact e={e} lang={lang} t={t} /></span>
+        </div>
+        {applicant && (
+          <div className="hidden md:block text-xs tabular-nums">
+            {e.interviewAt ? jst(e.interviewAt, lang, true) : <span className="text-gray-400">{closed ? "—" : t("未定", "Not set")}</span>}
+          </div>
+        )}
+        <div className="hidden md:block"><span className={cn(badge, statusTone(e.kind, e.status))}>{statusLabel(e.kind, e.status, en)}</span></div>
+        <div className="hidden md:block"><LastContact e={e} lang={lang} t={t} /></div>
+        <ChevronDown size={16} className={cn("hidden md:block text-gray-400 mt-0.5 transition-transform", open && "rotate-180")} />
+      </button>
+      {open && <Editor e={e} isAdmin={isAdmin} lang={lang} t={t} />}
+    </li>
+  );
+}
+
+function Editor({ e, isAdmin, lang, t }: { e: PipelineEntry; isAdmin: boolean; lang: Lang; t: T }) {
+  const en = lang === "en";
+  const applicant = e.kind === "applicant";
+  const act = useAction();
+  const [interview, setInterview] = useState(toLocalInput(e.interviewAt));
+  const [memo, setMemo] = useState(e.memo ?? "");
+  const statuses = applicant ? APPLICANT_STATUSES : LEAD_STATUSES;
+  const isLine = e.source === "line_store" || e.source === "line_onsite";
+
+  const field = "border border-[var(--portal-line)] bg-white px-2 py-1.5 text-sm";
+  const small = "border px-2.5 py-1.5 text-xs font-bold disabled:opacity-50";
+
+  return (
+    <div className="px-3 pb-4 pt-2 bg-gray-50 space-y-3 text-sm">
+      {(e.email || e.phone) && (
+        <p className="text-xs text-gray-700 flex flex-wrap gap-x-4 gap-y-1">
+          {e.email && <a className="underline break-all" href={`mailto:${e.email}`}>{e.email}</a>}
+          {e.phone && <a className="underline" href={`tel:${e.phone.replace(/[^\d+]/g, "")}`}>{e.phone}</a>}
+        </p>
+      )}
+      {e.detail && <p className="text-xs text-gray-600 whitespace-pre-wrap break-words">{e.detail}</p>}
+
+      <div className="grid gap-3 md:grid-cols-2">
+        <label className="block">
+          <span className="block text-[11px] font-bold text-gray-600 mb-1">{t("状況", "Status")}</span>
+          <select
+            className={cn(field, "w-full")} disabled={act.pending}
+            value={e.statusManual ? e.status : "auto"}
+            onChange={(ev) => act.run(() => setStatusAction(e.id, e.kind, ev.target.value))}
+          >
+            <option value="auto">{t(`自動（いま：${statusLabel(e.kind, e.status, false)}）`, `Automatic (now: ${statusLabel(e.kind, e.status, true)})`)}</option>
+            {statuses.map((s) => <option key={s} value={s}>{statusLabel(e.kind, s, en)}</option>)}
+          </select>
+          <span className="block text-[10px] text-gray-500 mt-0.5">
+            {t("「自動」のあいだは、連絡・面談の日時に合わせて進みます。選ぶと、その状況のまま止まります。",
+              "While \"Automatic\", it moves forward with contact and interview dates. Picking one keeps it there.")}
+          </span>
+        </label>
+
+        <div>
+          <span className="block text-[11px] font-bold text-gray-600 mb-1">{applicant ? t("連絡", "Contact") : t("返信", "Reply")}</span>
+          <div className="flex gap-1.5">
+            {[false, true].map((v) => (
+              <button
+                key={String(v)} type="button" disabled={act.pending || e.contacted === v && e.contactedManual}
+                onClick={() => act.run(() => setContactedAction(e.id, v))}
+                className={cn(small, e.contacted === v ? "bg-navy-900 text-white border-navy-900" : "bg-white text-blue-700 border-[var(--portal-line)]")}
+              >
+                {applicant ? (v ? t("連絡済み", "Contacted") : t("未連絡", "Not contacted")) : (v ? t("返信済み", "Replied") : t("未返信", "Not replied"))}
+              </button>
+            ))}
+          </div>
+          <span className="block text-[10px] text-gray-500 mt-0.5">
+            {isLine
+              ? t("LINEは返信が記録されないので、返したら「返信済み」を押してください。", "LINE replies are not recorded — press \"Replied\" after you answer.")
+              : e.contactedManual
+                ? t("手で決めた値です（自動では変わりません）。", "Set by hand (won't change automatically).")
+                : t("Gmail でこちらから送ると、自動で済みになります。", "Becomes done automatically when we email them from Gmail.")}
+          </span>
+        </div>
+
+        {applicant && (
+          <div>
+            <span className="block text-[11px] font-bold text-gray-600 mb-1">{t("面談の日時", "Interview time")}</span>
+            <div className="flex flex-wrap gap-1.5">
+              <input type="datetime-local" step={300} className={field} value={interview} onChange={(ev) => setInterview(ev.target.value)} />
+              <button type="button" disabled={act.pending || !interview} onClick={() => act.run(() => setInterviewAction(e.id, interview))}
+                className={cn(small, "bg-navy-900 text-white border-navy-900")}>{t("保存", "Save")}</button>
+              {e.interviewAt && (
+                <button type="button" disabled={act.pending} onClick={() => act.run(() => setInterviewAction(e.id, ""), () => setInterview(""))}
+                  className={cn(small, "bg-white text-blue-700 border-[var(--portal-line)]")}>{t("消す", "Clear")}</button>
+              )}
+            </div>
+            <span className="block text-[10px] text-gray-500 mt-0.5">
+              {e.interviewManual
+                ? t("手で入れた日時です。消すと、スケジュールの「面談」の予定から自動で入ります。", "Entered by hand. Clear it to take the time from a \"面談\" schedule entry.")
+                : t("スケジュールに「面談」と名前の入った予定があれば、自動で入ります。", "Filled automatically from a schedule entry with \"面談\" and their name.")}
+            </span>
+          </div>
+        )}
+
+        <div className={cn(!applicant && "md:col-span-2")}>
+          <span className="block text-[11px] font-bold text-gray-600 mb-1">{t("メモ", "Memo")}</span>
+          <textarea rows={2} className={cn(field, "w-full")} value={memo} onChange={(ev) => setMemo(ev.target.value)} maxLength={2000} />
+          <button type="button" disabled={act.pending || memo === (e.memo ?? "")} onClick={() => act.run(() => setMemoAction(e.id, memo))}
+            className={cn(small, "mt-1 bg-navy-900 text-white border-navy-900")}>{t("メモを保存", "Save memo")}</button>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        {act.error && <p className="text-xs text-red-600">{act.error}</p>}
+        {act.pending && <p className="text-xs text-gray-500">{t("保存しています…", "Saving…")}</p>}
+        {isAdmin && (
+          <button
+            type="button" disabled={act.pending}
+            onClick={() => act.run(() => setHiddenAction(e.id, !e.hidden))}
+            className={cn(small, "ml-auto bg-white text-gray-600 border-gray-300")}
+          >
+            {e.hidden
+              ? t("一覧に戻す", "Put back on the list")
+              : applicant ? t("一覧から外す", "Remove from the list") : t("お客さまではない（一覧から外す）", "Not a client (remove from the list)")}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function AddApplicant({ t, lang, onDone }: { t: T; lang: Lang; onDone: () => void }) {
+  const act = useAction();
+  const [f, setF] = useState({ name: "", source: "instagram", email: "", phone: "", area: "", detail: "", firstAt: "" });
+  const set = (k: keyof typeof f) => (ev: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: ev.target.value });
+  const field = "border border-[var(--portal-line)] bg-white px-2 py-1.5 text-sm w-full";
+  const lbl = "block text-[11px] font-bold text-gray-600 mb-1";
+  return (
+    <div className="border border-[var(--portal-navy)] bg-white p-3 space-y-2">
+      <p className="text-sm font-bold text-gray-900">{t("応募者を手で足す（Instagram・LINE・紹介など）", "Add an applicant by hand (Instagram, LINE, referral…)")}</p>
+      <div className="grid gap-2 md:grid-cols-3">
+        <label><span className={lbl}>{t("名前（必須）", "Name (required)")}</span><input className={field} value={f.name} onChange={set("name")} maxLength={100} /></label>
+        <label>
+          <span className={lbl}>{t("経路", "Via")}</span>
+          <select className={field} value={f.source} onChange={set("source")}>
+            {APPLICANT_MANUAL_SOURCES.map((s) => <option key={s} value={s}>{sourceLabel(s, lang === "en")}</option>)}
+          </select>
+        </label>
+        <label><span className={lbl}>{t("届いた日", "Received")}</span><input type="date" className={field} value={f.firstAt} onChange={set("firstAt")} /></label>
+        <label><span className={lbl}>{t("メール（あれば）", "Email (optional)")}</span><input type="email" className={field} value={f.email} onChange={set("email")} /></label>
+        <label><span className={lbl}>{t("電話（あれば）", "Phone (optional)")}</span><input className={field} value={f.phone} onChange={set("phone")} maxLength={40} /></label>
+        <label><span className={lbl}>{t("地域・希望エリア", "Area")}</span><input className={field} value={f.area} onChange={set("area")} maxLength={200} /></label>
+        <label className="md:col-span-3"><span className={lbl}>{t("ひとこと（どんな人か）", "Note")}</span><input className={field} value={f.detail} onChange={set("detail")} maxLength={300} /></label>
+      </div>
+      <div className="flex items-center gap-2">
+        <button
+          type="button" disabled={act.pending || !f.name.trim()}
+          onClick={() => act.run(() => addApplicantAction(f), onDone)}
+          className="border border-[var(--portal-navy)] bg-navy-900 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50"
+        >
+          {act.pending ? t("足しています…", "Adding…") : t("足す", "Add")}
+        </button>
+        <button type="button" onClick={onDone} className="text-xs text-gray-500 underline">{t("やめる", "Cancel")}</button>
+        {act.error && <p className="text-xs text-red-600">{act.error}</p>}
+      </div>
+    </div>
+  );
+}

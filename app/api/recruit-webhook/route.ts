@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getMembers } from "@/lib/members";
 import { pushLineMessage } from "@/lib/line";
 import { canNotifyByLine } from "@/lib/line-notify";
+import { recordApplicantFromWebhook } from "@/lib/pipeline";
 
 /**
  * HPの英語対応トレーナー募集の応募フォーム（/recruit/english-trainer/apply/ と
@@ -10,7 +11,8 @@ import { canNotifyByLine } from "@/lib/line-notify";
  * 呼び出し元は fit-stage サイトの Vercel Function（api/recruit.js）で、
  * ブラウザからは直接呼ばれない（秘密キーをHTMLに置かずに済むため）。
  *
- * 応募者はお客様ではないので、顧客データやDBには何も保存しない（通知するだけ）。
+ * 応募者はお客様ではないので、顧客データには入れない。2026-12-17 から、ポータルの「応募者・新規のお客さま」（/pipeline）の
+ * 一覧（表 pipeline_entries）にだけ1行残す（lib/pipeline.ts。失敗しても通知とこの受け口は止めない）。
  * 応募内容はメール（Formspree）でも別経路で届いているため、ここで失敗しても
  * HP側には成功として返し、再送させない。
  */
@@ -61,6 +63,9 @@ export async function POST(req: NextRequest) {
   if (!fullName || !email) {
     return NextResponse.json({ error: "full_name and email are required" }, { status: 400 });
   }
+
+  // 応募者の一覧（/pipeline）に残す。表が無い・失敗したときも、ここでは何もしない（中で握る）。LINE の通知を止めていても残す
+  await recordApplicantFromWebhook(body);
 
   // 体験予約の通知と同じ設定で止められるようにする（通数が気になるとき用）
   if ((process.env.LINE_NOTIFY_RECRUIT ?? "").trim().toLowerCase() === "off") {

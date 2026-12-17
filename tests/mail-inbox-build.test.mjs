@@ -110,6 +110,9 @@ test("スレッドにまとまり、見分けが付く（管理者には下書�
   // サーバーの中だけで使う印（staffHidden）は、画面に送る形には入らない
   assert.equal(JSON.stringify(threadsFor(threads, true)).includes("staffHidden"), false);
   assert.equal(JSON.stringify(threadsFor(threads, false)).includes("staffHidden"), false);
+  // こちらのメールの宛先（recipients。応募者・新規のお客さまの「連絡したか」に使う）も、画面に送る形には入らない
+  assert.equal(JSON.stringify(threadsFor(threads, true)).includes('"recipients"'), false);
+  assert.equal(threads.some((t) => Object.values(t.recipients).some((a) => a.includes("alex.sample@example.com"))), true);
 });
 
 test("同じスレッドに別の人あての「こちらのメール」が混ざっていたら、スタッフにはその1通を出さない", async () => {

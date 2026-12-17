@@ -1,0 +1,213 @@
+// 応募者・新規のお客さま（/pipeline）の「計算だけ」の部分のテスト（ネット・DB につながない。名前・アドレスは作り物）。
+// 走らせ方： npm test
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createJiti } from "jiti";
+
+const jiti = createJiti(import.meta.url);
+const L = await jiti.import("../lib/pipeline-logic.ts");
+
+const H = 3600_000;
+const NOW = Date.UTC(2026, 11, 17, 3, 0); // 2026-12-17 12:00 JST
+
+// ─── Formspree の本文 ─────────────────────────────────
+
+test("Formspree の本文（項目名の次の行に値がある形）を読む", () => {
+  const body = [
+    "Hey there,", "", "Someone just submitted your form.", "",
+    "お名前:", "Jordan Sample", "",
+    "メールアドレス:", "Jordan.Sample@Example.com", "",
+    "電話番号:", "000-0000-0000", "",
+    "お住まいの地域:", "東京都中野区", "",
+    "在留資格:", "留学", "",
+    "経歴_自己PR:", "Applying for: Tokyo", "", "Five years of coaching.", "Second line.", "",
+    "フォーム言語:", "en",
+  ].join("\n");
+  const f = L.parseFormFields(body);
+  assert.equal(f["お名前"], "Jordan Sample");
+  assert.equal(f["メールアドレス"], "Jordan.Sample@Example.com");
+  assert.equal(f["フォーム言語"], "en");
+  const a = L.applicantFromFormMail(body);
+  assert.equal(a.name, "Jordan Sample");
+  assert.equal(a.email, "jordan.sample@example.com");
+  assert.equal(a.phone, "000-0000-0000");
+  assert.equal(a.area, "東京都中野区・Tokyo・留学");
+  assert.equal(a.detail, "Five years of coaching.");
+});
+
+test("Formspree の本文（同じ行に値がある形）と、日本語の希望エリア", () => {
+  const body = "お名前: 見本 太郎\nメールアドレス: taro.sample@example.jp\nお住まいの地域: 名古屋市\n経歴_自己PR: 希望エリア：名古屋・愛知\n指導歴5年です。\n種別: 業務委託トレーナーへの応募";
+  const a = L.applicantFromFormMail(body);
+  assert.equal(a.name, "見本 太郎");
+  assert.equal(a.email, "taro.sample@example.jp");
+  assert.equal(a.area, "名古屋市・名古屋・愛知");
+  assert.equal(a.detail, "指導歴5年です。");
+});
+
+test("本文の途中の「：」入りの文は、知らない項目名なので値の続きになる", () => {
+  const f = L.parseFormFields("経歴_自己PR:\n目標：お客様の笑顔\nメモ: そのまま\nお名前: A");
+  assert.equal(f["経歴_自己PR"], "目標：お客様の笑顔\nメモ: そのまま");
+  assert.equal(f["お名前"], "A");
+});
+
+test("メールが読めない通知は、メールを空にする", () => {
+  assert.equal(L.applicantFromFormMail("お名前: X\nメールアドレス: not-an-email").email, "");
+});
+
+test("受け口の中身（自己PR の先頭の在留資格・希望エリア）を読む", () => {
+  const a = L.applicantFromWebhook({
+    full_name: " Alex Sample ", email: "ALEX@example.com", area: "京都市左京区",
+    message: "【業務委託トレーナー（日本語ページ）からの応募】\n在留資格: ワーキングホリデー（目安: 制限あり）\n\n希望エリア：京都\nI coached boxing for 4 years.",
+  });
+  assert.equal(a.name, "Alex Sample");
+  assert.equal(a.email, "alex@example.com");
+  assert.equal(a.area, "京都市左京区・京都・ワーキングホリデー");
+  assert.equal(a.detail, "I coached boxing for 4 years.");
+});
+
+test("HP のお問い合わせの控えから、電話と1行", () => {
+  const r = L.contactFormInfo("種別: 出張パーソナル（お住まいの地域のご相談）\nお名前: 見本 花子\n電話: 000-1111-2222\n\n父のために相談したいです。\n二行目", "HPのお問い合わせ");
+  assert.equal(r.phone, "000-1111-2222");
+  assert.equal(r.detail, "出張パーソナル（お住まいの地域のご相談）／父のために相談したいです。");
+});
+
+// ─── 鍵 ───────────────────────────────────────────────
+
+test("鍵：メールは小文字・空白なし、LINE はアカウントと userId", () => {
+  assert.equal(L.emailKey("  Sam.Sample@Example.COM "), "email:sam.sample@example.com");
+  assert.equal(L.lineKey("store", "U123"), "line:store:U123");
+  assert.equal(L.manualKey("instagram-x"), "manual:instagram-x");
+  assert.equal(L.normEmail("mailto:A@B.co"), "a@b.co");
+  assert.equal(L.normEmail("nope"), "");
+});
+
+test("お客さまに入れない会社のドメイン", () => {
+  assert.equal(L.isBlockedLeadAddress("someone@grantia.co.jp"), true);
+  assert.equal(L.isBlockedLeadAddress("x@mail.freeside.co.jp"), true);
+  assert.equal(L.isBlockedLeadAddress("info@fitstage.jp"), true);
+  assert.equal(L.isBlockedLeadAddress("hanako@example.jp"), false);
+});
+
+// ─── 名前と面談 ───────────────────────────────────────
+
+test("名前の言葉：かっこ書きを落とし、漢字だけの名前は名字の2字も", () => {
+  assert.deepEqual(L.nameTokens("あやぽよ（Instagram）").sort(), ["あやぽよ"]);
+  assert.ok(L.nameTokens("藤島秀伍").includes("藤島"));
+  assert.ok(L.nameTokens("Daniel Frith").includes("daniel"));
+  assert.ok(L.nameTokens("Daniel Frith").includes("frith"));
+  assert.deepEqual(L.nameTokens("A"), []);
+});
+
+test("面談の予定：題に「面談」と名前があれば、これからの一番近いもの", () => {
+  const events = [
+    { title: "Daniel 面談（オンライン）", startMs: NOW + 4 * 24 * H },
+    { title: "Daniel 面談 予備", startMs: NOW + 9 * 24 * H },
+    { title: "Daniel とランチ", startMs: NOW + 1 * H },          // 面談ではない
+    { title: "藤島さん 面談", startMs: NOW - 24 * H },
+    { title: "応募者 あやぽよ さん", startMs: NOW + 22 * H },
+  ];
+  assert.equal(L.findInterview("Daniel Frith", events, NOW), NOW + 4 * 24 * H);
+  assert.equal(L.findInterview("藤島秀伍", events, NOW, NOW - 4 * 24 * H), NOW - 24 * H);
+  assert.equal(L.findInterview("あやぽよ（Instagram）", events, NOW), NOW + 22 * H);
+  assert.equal(L.findInterview("Nobody Here", events, NOW), undefined);
+});
+
+test("面談の予定：応募より前に過ぎた予定は使わない", () => {
+  const events = [{ title: "Sam 面談", startMs: NOW - 30 * 24 * H }];
+  assert.equal(L.findInterview("Sam Sample", events, NOW, NOW - 2 * 24 * H), undefined);
+});
+
+// ─── 連絡したか ───────────────────────────────────────
+
+test("連絡済み：応募のあとにこちらから送ったメールがある", () => {
+  assert.equal(L.contactedAfter([], NOW), false);
+  assert.equal(L.contactedAfter([NOW - H], NOW), false);   // 応募より前の送信は数えない
+  assert.equal(L.contactedAfter([NOW - H, NOW + H], NOW), true);
+  assert.equal(L.contactedAfter([NOW], undefined), true);
+});
+
+// ─── 状況 ─────────────────────────────────────────────
+
+test("応募者の自動の状況", () => {
+  assert.equal(L.autoApplicantStatus({ contacted: false, now: NOW }), "new");
+  assert.equal(L.autoApplicantStatus({ contacted: true, now: NOW }), "contacted");
+  assert.equal(L.autoApplicantStatus({ contacted: true, interviewAtMs: NOW + H, now: NOW }), "scheduled");
+  assert.equal(L.autoApplicantStatus({ contacted: true, interviewAtMs: NOW - H, now: NOW }), "interviewed");
+});
+
+test("状況は前にだけ進む。手で決めた状況・採用・見送りは動かさない", () => {
+  assert.equal(L.advanceStatus("applicant", "new", "contacted", false), "contacted");
+  assert.equal(L.advanceStatus("applicant", "scheduled", "contacted", false), "scheduled"); // 戻さない
+  assert.equal(L.advanceStatus("applicant", "contacted", "interviewed", true), "contacted"); // 手で決めた
+  assert.equal(L.advanceStatus("applicant", "declined", "interviewed", false), "declined");
+  assert.equal(L.advanceStatus("applicant", "hired", "scheduled", false), "hired");
+  assert.equal(L.advanceStatus("lead", "talking", "trial", false), "trial");
+  assert.equal(L.advanceStatus("lead", "declined", "joined", false), "declined");
+});
+
+test("お客さまの自動の状況", () => {
+  assert.equal(L.autoLeadStatus({ replied: false }), "new");
+  assert.equal(L.autoLeadStatus({ replied: true }), "talking");
+  assert.equal(L.autoLeadStatus({ replied: false, trial: true }), "trial");
+  assert.equal(L.autoLeadStatus({ replied: true, trial: true, joined: true }), "joined");
+});
+
+// ─── 1行の取り込み ───────────────────────────────────
+
+const stored = (over = {}) => ({
+  id: "r1", kind: "applicant", source: "hp_form", dedupe_key: "email:a@example.com", name: "A Sample", email: "a@example.com",
+  phone: null, area: null, detail: null, first_at: new Date(NOW - 48 * H).toISOString(), last_in_at: null, last_out_at: null,
+  contacted: false, contacted_manual: null, interview_at: null, interview_manual: false, status: "new", status_manual: false,
+  hidden: false, gmail_thread_ids: [], ...over,
+});
+
+test("新しい行：連絡の証拠と未来の面談があれば「日程決定」", () => {
+  const r = L.newRow({ kind: "applicant", source: "email", key: "email:b@example.com", name: "B", email: "b@example.com",
+    firstAtMs: NOW - H, contactedSeen: true, interviewAtMs: NOW + 24 * H, threadIds: ["t:1", "t:1"] }, NOW);
+  assert.equal(r.status, "scheduled");
+  assert.equal(r.contacted, true);
+  assert.deepEqual(r.gmail_thread_ids, ["t:1"]);
+  assert.equal(r.first_at, new Date(NOW - H).toISOString());
+});
+
+test("事実だけ足す：空の欄を埋め、連絡済みにし、状況を進める", () => {
+  const p = L.patchRow(stored(), { kind: "applicant", source: "email", key: "email:a@example.com", name: "Other", area: "Tokyo",
+    contactedSeen: true, lastOutMs: NOW - H, threadIds: ["t:9"] }, NOW);
+  assert.equal(p.name, undefined); // 名前はもう入っているので変えない
+  assert.equal(p.area, "Tokyo");
+  assert.equal(p.contacted, true);
+  assert.equal(p.status, "contacted");
+  assert.deepEqual(p.gmail_thread_ids, ["t:9"]);
+});
+
+test("手で決めた連絡・面談・状況は、自動で上書きしない", () => {
+  const row = stored({ contacted: false, contacted_manual: false, interview_at: new Date(NOW + 5 * 24 * H).toISOString(), interview_manual: true,
+    status: "contacted", status_manual: true });
+  const p = L.patchRow(row, { kind: "applicant", source: "hp_form", key: row.dedupe_key, contactedSeen: true, interviewAtMs: NOW + 24 * H }, NOW);
+  assert.equal(p, null);
+});
+
+test("自動の連絡済みは、証拠が見えなくなっても未連絡に戻さない", () => {
+  const p = L.patchRow(stored({ contacted: true, status: "contacted" }), { kind: "applicant", source: "hp_form", key: "email:a@example.com" }, NOW);
+  assert.equal(p, null);
+});
+
+test("面談の時刻が過ぎたら「面談済み」へ（スケジュールから）", () => {
+  const row = stored({ contacted: true, status: "scheduled", interview_at: new Date(NOW - H).toISOString() });
+  const p = L.patchRow(row, { kind: "applicant", source: "hp_form", key: row.dedupe_key, interviewAtMs: NOW - H }, NOW);
+  assert.equal(p.status, "interviewed");
+  assert.equal(p.interview_at, undefined); // 同じ時刻なので書きかえない
+});
+
+test("お客さま：顧客とつながったら体験予約済み → 入会", () => {
+  const row = stored({ kind: "lead", source: "email", status: "talking", contacted: true });
+  assert.equal(L.patchRow(row, { kind: "lead", source: "email", key: row.dedupe_key, trial: true }, NOW).status, "trial");
+  assert.equal(L.patchRow(row, { kind: "lead", source: "email", key: row.dedupe_key, trial: true, joined: true }, NOW).status, "joined");
+});
+
+test("最初の連絡の日は早いほう、最後のやりとりは遅いほう", () => {
+  const row = stored({ last_in_at: new Date(NOW - 10 * H).toISOString() });
+  const p = L.patchRow(row, { kind: "applicant", source: "email", key: row.dedupe_key, firstAtMs: NOW - 72 * H, lastInMs: NOW - 2 * H }, NOW);
+  assert.equal(p.first_at, new Date(NOW - 72 * H).toISOString());
+  assert.equal(p.last_in_at, new Date(NOW - 2 * H).toISOString());
+});

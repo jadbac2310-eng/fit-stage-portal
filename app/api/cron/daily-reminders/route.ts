@@ -21,6 +21,7 @@ import { buildStalledMessage } from "@/lib/ai-orders";
 import { getTasks } from "@/lib/tasks";
 import { CHIEF } from "@/app/(dashboard)/ai-office/departments";
 import { sendTrialReminderMails } from "@/lib/trial-reminder-mail";
+import { syncPipeline } from "@/lib/pipeline";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -58,6 +59,20 @@ export async function GET(req: NextRequest) {
     if (r.sent > 0 || r.skipped.length > 0) console.log("[daily-reminders] 体験の前日リマインド", r);
   } catch (e) {
     console.error("[daily-reminders] 体験の前日リマインドに失敗", e);
+  }
+
+  // 応募者・新規のお客さま（/pipeline）の取り込み（2026-12-17〜。lib/pipeline.ts）。1日1回だけ（送信済みの記録で数える）。
+  // 画面を開いたときにも取り込むので、ここは「だれも開かない日」の分。失敗しても、ほかの知らせは止めない。
+  try {
+    const p = jstParts(now);
+    const ref = `pipeline-sync:${p.year}-${String(p.month).padStart(2, "0")}-${String(p.day).padStart(2, "0")}`;
+    const owner = (await getMembers()).find((m) => m.isOwner || m.isAdmin);
+    if (owner && !(await fetchSentKeys("daily", [ref])).has(`${ref}__${owner.id}`)) {
+      const r = await syncPipeline({ force: true });
+      if (!r.failed) await markSent("daily", ref, owner.id);
+    }
+  } catch {
+    console.error("[daily-reminders] 応募者・新規のお客さまの取り込みに失敗");
   }
 
   if (!staffNotifyEnabled("daily")) return NextResponse.json({ ok: true, sent: 0, disabled: true });

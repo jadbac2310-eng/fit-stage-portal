@@ -1,0 +1,511 @@
+import { randomUUID } from "crypto";
+import { createAdminClient, fetchAllRows } from "./supabase";
+import { loadMailInbox, type InboxThread } from "./mail-inbox";
+import { getInboxMessages } from "./line-inbox";
+import { lineMessageTypeLabel } from "./line-inbox-types";
+import { getMembers } from "./members";
+import {
+  applicantFromFormMail, applicantFromWebhook, autoApplicantStatus, autoLeadStatus, advanceStatus, contactFormInfo,
+  contactedAfter, emailKey, findInterview, isBlockedLeadAddress, lineKey, manualKey, newRow, normEmail, patchRow,
+  type EntryFacts, type ScheduleEvent, type StoredRow,
+} from "./pipeline-logic";
+import type { PipelineEntry, PipelineSyncReport } from "./pipeline-types";
+
+/**
+ * 応募者・新規のお客さま（/pipeline。2026-12-17 尚樹）。
+ *
+ * 表 pipeline_entries に1人1行で残し、次のものから「随時」足していく（syncPipeline）：
+ *   応募者   … HP の応募フォーム（/api/recruit-webhook がその場で1行入れる）／Gmail の応募フォームの通知（Formspree）／
+ *              info@ への直接の応募メール（メールの受信箱の「トレーナーの応募」の見分け）
+ *   お客さま … 公式LINE の受信（line_inbox_messages）／Gmail の人からのメール（応募・取引先を除く）／
+ *              HP のお問い合わせ（mail_messages の contact_form）
+ * 自動で決めるのは事実だけ（届いた日・最後のやりとり・連絡したか・面談の日時・状況）。計算は lib/pipeline-logic.ts。
+ * 手で直した所は上書きしない。一覧から外した行（hidden）は、取り込み直しても外したまま。
+ *
+ * 取り込むのは、画面を開いたとき（60秒に1回まで）・「更新」・毎日の cron（app/api/cron/daily-reminders）。
+ * Gmail は lib/mail-inbox.ts の読み込みを使う（直近14日・90秒持つ）。1度入った行は残るので、14日を過ぎても消えない。
+ * 表がまだ無い・Gmail が読めないときも、画面は出す（理由を添える）。ログに個人の情報は出さない。
+ */
+
+const TABLE = "pipeline_entries";
+const SYNC_EVERY_MS = 60_000;
+const LINE_DAYS = 60;
+const CONTACT_FORM_DAYS = 60;
+
+function isMissingTable(error: { code?: string; message?: string } | null | undefined): boolean {
+  if (!error) return false;
+  return error.code === "42P01" || error.code === "PGRST205" || /does not exist|could not find the table/i.test(error.message ?? "");
+}
+
+const COLS = "id, kind, source, dedupe_key, name, email, phone, area, detail, first_at, last_in_at, last_out_at, contacted, contacted_manual, interview_at, interview_manual, status, status_manual, memo, hidden, gmail_thread_ids";
+
+type DbRow = StoredRow & { memo: string | null };
+
+function toEntry(r: DbRow): PipelineEntry {
+  return {
+    id: r.id,
+    kind: r.kind,
+    source: r.source,
+    name: r.name ?? "",
+    email: r.email ?? undefined,
+    phone: r.phone ?? undefined,
+    area: r.area ?? undefined,
+    detail: r.detail ?? undefined,
+    firstAt: r.first_at ?? undefined,
+    lastInAt: r.last_in_at ?? undefined,
+    lastOutAt: r.last_out_at ?? undefined,
+    contacted: r.contacted,
+    contactedManual: r.contacted_manual !== null && r.contacted_manual !== undefined,
+    interviewAt: r.interview_at ?? undefined,
+    interviewManual: r.interview_manual,
+    status: r.status,
+    statusManual: r.status_manual,
+    memo: r.memo ?? undefined,
+    hidden: r.hidden,
+  };
+}
+
+async function readAll(): Promise<{ rows: DbRow[]; missing: boolean }> {
+  const db = createAdminClient();
+  const { data, error } = await fetchAllRows<DbRow>((from, to) =>
+    db.from(TABLE).select(COLS).order("created_at", { ascending: true }).order("id", { ascending: true }).range(from, to),
+  );
+  if (error) {
+    if (isMissingTable(error)) return { rows: [], missing: true };
+    throw error;
+  }
+  return { rows: data ?? [], missing: false };
+}
+
+/** 一覧（新しい順）。includeHidden は管理者が「外した行も見る」のときだけ */
+export async function loadPipeline(opts: { includeHidden?: boolean } = {}): Promise<{ entries: PipelineEntry[]; tableMissing: boolean }> {
+  const { rows, missing } = await readAll();
+  const entries = rows
+    .filter((r) => opts.includeHidden || !r.hidden)
+    .map(toEntry)
+    .sort((a, b) => (b.firstAt ?? "").localeCompare(a.firstAt ?? ""));
+  return { entries, tableMissing: missing };
+}
+
+// ─── 取り込み ───────────────────────────────────────────
+
+interface MailIndex {
+  /** 相手のアドレス → 届いた時刻 */
+  inByAddr: Map<string, number[]>;
+  /** 相手のアドレス → こちらから送った時刻 */
+  outByAddr: Map<string, number[]>;
+}
+
+function indexMail(threads: InboxThread[]): MailIndex {
+  const inByAddr = new Map<string, number[]>();
+  const outByAddr = new Map<string, number[]>();
+  const push = (m: Map<string, number[]>, k: string, v: number) => {
+    const a = m.get(k);
+    if (a) a.push(v); else m.set(k, [v]);
+  };
+  for (const th of threads) {
+    for (const m of th.messages) {
+      const at = new Date(m.at).getTime();
+      if (m.kind === "outgoing") {
+        for (const a of th.recipients?.[m.id] ?? []) {
+          const e = normEmail(a);
+          if (e) push(outByAddr, e, at);
+        }
+      } else if (m.kind === "human") {
+        const e = normEmail(m.fromAddress);
+        if (e) push(inByAddr, e, at);
+      }
+    }
+  }
+  return { inByAddr, outByAddr };
+}
+
+/** 同じ鍵の事実を1つにまとめる（届いた日は早いほう、最後のやりとりは遅いほう、文字は先に分かったほう） */
+function mergeFacts(map: Map<string, EntryFacts>, f: EntryFacts): void {
+  const have = map.get(f.key);
+  if (!have) {
+    map.set(f.key, { ...f, threadIds: [...(f.threadIds ?? [])] });
+    return;
+  }
+  for (const k of ["name", "email", "phone", "area", "detail"] as const) if (!have[k] && f[k]) have[k] = f[k];
+  if (f.firstAtMs !== undefined && (have.firstAtMs === undefined || f.firstAtMs < have.firstAtMs)) {
+    have.firstAtMs = f.firstAtMs;
+    if (f.detail) have.detail = f.detail; // 最初の連絡の1行を出す
+  }
+  if (f.lastInMs !== undefined && (have.lastInMs === undefined || f.lastInMs > have.lastInMs)) have.lastInMs = f.lastInMs;
+  for (const t of f.threadIds ?? []) if (!have.threadIds!.includes(t)) have.threadIds!.push(t);
+}
+
+function clip(s: string | undefined, max: number): string {
+  const t = (s ?? "").replace(/\s+/g, " ").trim();
+  return t.length > max ? t.slice(0, max) + "…" : t;
+}
+
+/** Gmail から、応募者の事実 */
+function applicantFactsFromMail(threads: InboxThread[], skip: Set<string>): EntryFacts[] {
+  const out: EntryFacts[] = [];
+  for (const th of threads) {
+    if (!th.flags.recruit) continue;
+    for (const m of th.messages) {
+      const at = new Date(m.at).getTime();
+      if (m.kind === "recruit_form") {
+        const info = applicantFromFormMail(m.text);
+        if (!info.email) continue; // メールが読めないと同じ人をまとめられない
+        out.push({
+          kind: "applicant", source: "hp_form", key: emailKey(info.email), name: info.name || undefined, email: info.email,
+          phone: info.phone || undefined, area: info.area || undefined, detail: info.detail || clip(m.subject, 120) || undefined,
+          firstAtMs: at, threadIds: [th.id],
+        });
+      } else if (m.kind === "human") {
+        const email = normEmail(m.fromAddress);
+        if (!email || skip.has(email)) continue;
+        out.push({
+          kind: "applicant", source: "email", key: emailKey(email), name: m.fromName && m.fromName !== m.fromAddress ? m.fromName : undefined,
+          email, detail: clip(m.subject, 120) || clip(m.text, 120) || undefined, firstAtMs: at, lastInMs: at, threadIds: [th.id],
+        });
+      }
+    }
+  }
+  return out;
+}
+
+/** Gmail から、新規のお客さまの事実（人からのメール。応募・取引先・スタッフ・こちらのアドレスは除く） */
+function leadFactsFromMail(threads: InboxThread[], skip: Set<string>): EntryFacts[] {
+  const out: EntryFacts[] = [];
+  for (const th of threads) {
+    if (!th.flags.people || th.flags.recruit) continue;
+    for (const m of th.messages) {
+      if (m.kind !== "human") continue;
+      const email = normEmail(m.fromAddress);
+      if (!email || skip.has(email) || isBlockedLeadAddress(email)) continue;
+      const at = new Date(m.at).getTime();
+      const line = clip(m.text, 100);
+      out.push({
+        kind: "lead", source: "email", key: emailKey(email), name: m.fromName && m.fromName !== m.fromAddress ? m.fromName : undefined,
+        email, detail: [clip(m.subject, 60), line].filter(Boolean).join("／") || undefined, firstAtMs: at, lastInMs: at, threadIds: [th.id],
+      });
+    }
+  }
+  return out;
+}
+
+type Sources = {
+  threads: InboxThread[] | null;
+  mailProblem?: string;
+  line: Awaited<ReturnType<typeof getInboxMessages>>;
+  contactForms: { from_address: string | null; from_name: string | null; subject: string | null; body_text: string | null; received_at: string; message_key: string }[];
+  events: ScheduleEvent[];
+  memberEmails: Set<string>;
+  customers: { id: string; email: string; status: string }[];
+};
+
+async function safe<T>(label: string, p: Promise<T>, fallback: T): Promise<T> {
+  try {
+    return await p;
+  } catch (e) {
+    const code = (e as { code?: string } | null)?.code;
+    console.error(`[pipeline] ${label}を読めませんでした${code ? ` (code=${code})` : ""}`);
+    return fallback;
+  }
+}
+
+async function readSources(now: number, refreshAfter?: number): Promise<Sources> {
+  const db = createAdminClient();
+  const [mail, line, contactForms, events, members, customers] = await Promise.all([
+    safe("Gmail", loadMailInbox({ refreshAfter }), null),
+    safe("公式LINEの受信", getInboxMessages({ sinceDays: LINE_DAYS, limit: 2000 }), []),
+    safe("お問い合わせ", (async () => {
+      const since = new Date(now - CONTACT_FORM_DAYS * 86400_000).toISOString();
+      const { data, error } = await db.from("mail_messages")
+        .select("from_address, from_name, subject, body_text, received_at, message_key")
+        .eq("source", "contact_form").gte("received_at", since).order("received_at", { ascending: true }).limit(500);
+      if (error) { if (isMissingTable(error)) return []; throw error; }
+      return (data ?? []) as Sources["contactForms"];
+    })(), []),
+    safe("スケジュール", (async () => {
+      const from = new Date(now - 60 * 86400_000).toISOString();
+      const to = new Date(now + 120 * 86400_000).toISOString();
+      const { data, error } = await db.from("personal_events").select("title, start_at").gte("start_at", from).lt("start_at", to).limit(3000);
+      if (error) throw error;
+      return ((data ?? []) as { title: string | null; start_at: string }[])
+        .map((e) => ({ title: e.title ?? "", startMs: new Date(e.start_at).getTime() }))
+        .filter((e) => e.title && Number.isFinite(e.startMs));
+    })(), [] as ScheduleEvent[]),
+    safe("担当者", getMembers(), []),
+    safe("顧客", (async () => {
+      const { data, error } = await fetchAllRows<{ id: string; email: string | null; status: string }>((f, t) =>
+        db.from("customers").select("id, email, status").not("email", "is", null).order("id", { ascending: true }).range(f, t));
+      if (error) throw error;
+      return (data ?? []).filter((c) => normEmail(c.email)).map((c) => ({ id: c.id, email: normEmail(c.email), status: c.status }));
+    })(), []),
+  ]);
+  return {
+    threads: mail && mail.ok ? mail.threads : null,
+    mailProblem: mail === null ? "unknown" : mail.ok ? undefined : mail.reason,
+    line, contactForms, events,
+    memberEmails: new Set(members.map((m) => normEmail(m.email)).filter(Boolean)),
+    customers,
+  };
+}
+
+async function trialCustomerIds(customerIds: string[]): Promise<Set<string>> {
+  if (customerIds.length === 0) return new Set();
+  const db = createAdminClient();
+  const { data, error } = await db.from("trial_lessons").select("customer_id").in("customer_id", customerIds.slice(0, 500));
+  if (error) throw error;
+  return new Set(((data ?? []) as { customer_id: string }[]).map((r) => r.customer_id));
+}
+
+let lastSyncAt = 0;
+let inflight: Promise<PipelineSyncReport> | null = null;
+
+/**
+ * 取り込み。force でなければ60秒に1回まで（同じサーバーの中で）。同時に何人が開いても1回だけ走らせる。
+ * 失敗しても例外を投げない（画面・cron を止めないため）。
+ */
+export async function syncPipeline(opts: { force?: boolean } = {}): Promise<PipelineSyncReport> {
+  const now = Date.now();
+  if (!opts.force && now - lastSyncAt < SYNC_EVERY_MS) return { tableMissing: false };
+  if (!inflight) {
+    inflight = runSync(opts.force ? now : undefined)
+      .then((r) => { if (!r.tableMissing && !r.failed) lastSyncAt = Date.now(); return r; })
+      .catch((e) => {
+        const code = (e as { code?: string } | null)?.code;
+        console.error(`[pipeline] 取り込みに失敗しました${code ? ` (code=${code})` : ""}`);
+        return { tableMissing: false, failed: true } as PipelineSyncReport;
+      })
+      .finally(() => { inflight = null; });
+  }
+  return inflight;
+}
+
+async function runSync(refreshAfter?: number): Promise<PipelineSyncReport> {
+  const now = Date.now();
+  const { rows, missing } = await readAll();
+  if (missing) return { tableMissing: true };
+  const src = await readSources(now, refreshAfter);
+
+  const byKey = new Map<string, DbRow>(rows.map((r) => [`${r.kind}|${r.dedupe_key}`, r]));
+  const applicantEmails = new Set(rows.filter((r) => r.kind === "applicant").map((r) => normEmail(r.email)).filter(Boolean));
+  const mail = indexMail(src.threads ?? []);
+
+  // 1) 応募者
+  const applicants = new Map<string, EntryFacts>();
+  for (const f of applicantFactsFromMail(src.threads ?? [], src.memberEmails)) mergeFacts(applicants, f);
+  for (const f of applicants.values()) if (f.email) applicantEmails.add(f.email);
+
+  // 2) 新規のお客さま（応募者・スタッフのアドレスは入れない）
+  const skipLead = new Set([...src.memberEmails, ...applicantEmails]);
+  const leads = new Map<string, EntryFacts>();
+  for (const f of leadFactsFromMail(src.threads ?? [], skipLead)) mergeFacts(leads, f);
+  // LINE：アカウントと userId ごとに1行（古い順に読む）
+  for (const m of [...src.line].reverse()) {
+    if (!m.lineUserId) continue;
+    const at = new Date(m.sentAt).getTime();
+    mergeFacts(leads, {
+      kind: "lead", source: m.account === "onsite" ? "line_onsite" : "line_store", key: lineKey(m.account, m.lineUserId),
+      name: m.displayName, detail: clip(m.text ?? lineMessageTypeLabel(m.type, false), 100) || undefined,
+      firstAtMs: at, lastInMs: at,
+    });
+  }
+  // HP のお問い合わせ
+  for (const c of src.contactForms) {
+    const email = normEmail(c.from_address);
+    if (!email || skipLead.has(email) || isBlockedLeadAddress(email)) continue;
+    const info = contactFormInfo(c.body_text ?? "", c.subject ?? "");
+    const at = new Date(c.received_at).getTime();
+    mergeFacts(leads, {
+      kind: "lead", source: "contact_form", key: emailKey(email), name: (c.from_name ?? "").trim() || undefined, email,
+      phone: info.phone || undefined, detail: info.detail || undefined, firstAtMs: at, lastInMs: at,
+    });
+  }
+
+  // 3) もうある行も、事実を見直す（スケジュールの面談・こちらからの連絡・体験・入会）
+  for (const r of rows) {
+    const map = r.kind === "applicant" ? applicants : leads;
+    if (!map.has(r.dedupe_key)) map.set(r.dedupe_key, { kind: r.kind, source: r.source, key: r.dedupe_key });
+  }
+
+  const customerByEmail = new Map(src.customers.map((c) => [c.email, c]));
+  const leadCustomerIds = [...leads.values()]
+    .map((f) => customerByEmail.get(normEmail(f.email ?? byKey.get(`lead|${f.key}`)?.email)))
+    .filter((c): c is NonNullable<typeof c> => !!c).map((c) => c.id);
+  const trials = await safe("体験レッスン", trialCustomerIds([...new Set(leadCustomerIds)]), new Set<string>());
+
+  const enrich = (f: EntryFacts) => {
+    const row = byKey.get(`${f.kind}|${f.key}`);
+    const email = normEmail(f.email ?? row?.email);
+    const rowFirst = row?.first_at ? new Date(row.first_at).getTime() : undefined;
+    const firstAt = rowFirst === undefined ? f.firstAtMs : f.firstAtMs === undefined ? rowFirst : Math.min(rowFirst, f.firstAtMs);
+    if (email) {
+      const ins = mail.inByAddr.get(email) ?? [];
+      const outs = mail.outByAddr.get(email) ?? [];
+      if (ins.length > 0) f.lastInMs = Math.max(f.lastInMs ?? 0, ...ins);
+      if (outs.length > 0) f.lastOutMs = Math.max(...outs);
+      if (contactedAfter(outs, firstAt)) f.contactedSeen = true;
+    }
+    if (f.kind === "applicant") {
+      const name = row?.name || f.name || "";
+      f.interviewAtMs = findInterview(name, src.events, now, firstAt);
+    } else if (email) {
+      const c = customerByEmail.get(email);
+      if (c) {
+        f.joined = c.status === "active";
+        f.trial = trials.has(c.id) || c.status === "trial";
+      }
+    }
+  };
+
+  const inserts: Record<string, unknown>[] = [];
+  const updates: { id: string; patch: Record<string, unknown> }[] = [];
+  for (const map of [applicants, leads]) {
+    for (const f of map.values()) {
+      enrich(f);
+      const row = byKey.get(`${f.kind}|${f.key}`);
+      if (row) {
+        const patch = patchRow(row, f, now);
+        if (patch) updates.push({ id: row.id, patch });
+        continue;
+      }
+      // まだ無い人：お客さまは、もう顧客（入会・退会）なら入れない
+      if (f.kind === "lead" && f.email) {
+        const c = customerByEmail.get(normEmail(f.email));
+        if (c && (c.status === "active" || c.status === "inactive")) continue;
+      }
+      inserts.push(newRow(f, now));
+    }
+  }
+
+  const db = createAdminClient();
+  if (inserts.length > 0) {
+    const { error } = await db.from(TABLE).upsert(inserts, { onConflict: "kind,dedupe_key", ignoreDuplicates: true });
+    if (error) throw error;
+  }
+  const stamp = new Date().toISOString();
+  for (let i = 0; i < updates.length; i += 8) {
+    const chunk = updates.slice(i, i + 8);
+    const results = await Promise.all(chunk.map((u) => db.from(TABLE).update({ ...u.patch, updated_at: stamp }).eq("id", u.id)));
+    const failed = results.find((r) => r.error);
+    if (failed?.error) throw failed.error;
+  }
+  return { tableMissing: false, mailProblem: src.mailProblem };
+}
+
+// ─── HP の応募フォームの受け口から ──────────────────────
+
+/**
+ * HP の応募フォーム（/api/recruit-webhook）が届いたその場で、応募者の1行を入れる（同じメールの人がいれば事実だけ足す）。
+ * 失敗しても例外を投げない（受け口の LINE の通知を止めない）。表がまだ無いときも何もしない。
+ */
+export async function recordApplicantFromWebhook(body: Parameters<typeof applicantFromWebhook>[0]): Promise<void> {
+  try {
+    const info = applicantFromWebhook(body);
+    if (!info.email) return;
+    const now = Date.now();
+    const f: EntryFacts = {
+      kind: "applicant", source: "hp_form", key: emailKey(info.email), name: info.name || undefined, email: info.email,
+      phone: info.phone || undefined, area: info.area || undefined, detail: info.detail || undefined, firstAtMs: now,
+    };
+    const db = createAdminClient();
+    const { data, error } = await db.from(TABLE).select(COLS).eq("kind", "applicant").eq("dedupe_key", f.key).limit(1);
+    if (error) {
+      if (!isMissingTable(error)) console.error(`[pipeline] 応募を残せませんでした (code=${error.code ?? "-"})`);
+      return;
+    }
+    const row = (data as DbRow[] | null)?.[0];
+    if (row) {
+      // もういる人（前にも応募した・メールで先に届いた）：最初の日は変えず、事実だけ足す
+      const patch = patchRow(row, { ...f, firstAtMs: undefined, lastInMs: now }, now);
+      if (patch) await db.from(TABLE).update({ ...patch, updated_at: new Date().toISOString() }).eq("id", row.id);
+      return;
+    }
+    const { error: insErr } = await db.from(TABLE).upsert(newRow(f, now), { onConflict: "kind,dedupe_key", ignoreDuplicates: true });
+    if (insErr) console.error(`[pipeline] 応募を残せませんでした (code=${insErr.code ?? "-"})`);
+  } catch (e) {
+    const code = (e as { code?: string } | null)?.code;
+    console.error(`[pipeline] 応募を残せませんでした${code ? ` (code=${code})` : ""}`);
+  }
+}
+
+// ─── 手で直す（サーバーアクションから。権限の確かめは呼ぶ側） ─────
+
+async function getRow(id: string): Promise<DbRow | null> {
+  const { data, error } = await createAdminClient().from(TABLE).select(COLS).eq("id", id).limit(1);
+  if (error) throw error;
+  return (data as DbRow[] | null)?.[0] ?? null;
+}
+
+async function update(id: string, patch: Record<string, unknown>): Promise<void> {
+  const { error } = await createAdminClient().from(TABLE).update({ ...patch, updated_at: new Date().toISOString() }).eq("id", id);
+  if (error) throw error;
+}
+
+/** 手で連絡・日程を変えたあとに、状況を前に進める（手で決めた状況・採用・見送りはそのまま） */
+function forwardStatus(row: DbRow, contacted: boolean, interviewAt: string | null): string {
+  const auto = row.kind === "applicant"
+    ? autoApplicantStatus({ contacted, interviewAtMs: interviewAt ? new Date(interviewAt).getTime() : undefined, now: Date.now() })
+    : autoLeadStatus({ replied: contacted });
+  return advanceStatus(row.kind, row.status, auto, row.status_manual);
+}
+
+export class PipelineNotFound extends Error {}
+
+export async function setPipelineStatus(id: string, status: string | "auto"): Promise<void> {
+  const row = await getRow(id);
+  if (!row) throw new PipelineNotFound();
+  if (status === "auto") {
+    const base = row.kind === "applicant"
+      ? autoApplicantStatus({ contacted: row.contacted, interviewAtMs: row.interview_at ? new Date(row.interview_at).getTime() : undefined, now: Date.now() })
+      : autoLeadStatus({ replied: row.contacted });
+    await update(id, { status: base, status_manual: false });
+    return;
+  }
+  await update(id, { status, status_manual: true });
+}
+
+export async function setPipelineContacted(id: string, contacted: boolean): Promise<void> {
+  const row = await getRow(id);
+  if (!row) throw new PipelineNotFound();
+  await update(id, { contacted, contacted_manual: contacted, status: forwardStatus(row, contacted, row.interview_at) });
+}
+
+/** 面談の日時。null で消すと、スケジュールからの自動に戻る */
+export async function setPipelineInterview(id: string, iso: string | null): Promise<void> {
+  const row = await getRow(id);
+  if (!row) throw new PipelineNotFound();
+  await update(id, iso
+    ? { interview_at: iso, interview_manual: true, status: forwardStatus(row, row.contacted, iso) }
+    : { interview_at: null, interview_manual: false });
+}
+
+export async function setPipelineMemo(id: string, memo: string): Promise<void> {
+  const row = await getRow(id);
+  if (!row) throw new PipelineNotFound();
+  await update(id, { memo: memo.trim() ? memo.trim().slice(0, 2000) : null });
+}
+
+export async function setPipelineHidden(id: string, hidden: boolean): Promise<void> {
+  const row = await getRow(id);
+  if (!row) throw new PipelineNotFound();
+  await update(id, { hidden });
+}
+
+export class PipelineDuplicate extends Error {}
+
+/** 手で応募者を足す（Instagram・LINE・紹介など）。同じメールの人がもういれば PipelineDuplicate */
+export async function addPipelineApplicant(input: {
+  name: string; email?: string; phone?: string; area?: string; source: string; detail?: string; firstAtIso?: string;
+}): Promise<void> {
+  const email = normEmail(input.email);
+  const key = email ? emailKey(email) : manualKey(randomUUID());
+  const now = Date.now();
+  const row = newRow({
+    kind: "applicant", source: input.source, key, name: input.name, email: email || undefined, phone: input.phone || undefined,
+    area: input.area || undefined, detail: input.detail || undefined,
+    firstAtMs: input.firstAtIso ? new Date(input.firstAtIso).getTime() : now,
+  }, now);
+  const { data, error } = await createAdminClient().from(TABLE).upsert(row, { onConflict: "kind,dedupe_key", ignoreDuplicates: true }).select("id");
+  if (error) throw error;
+  if (!data || data.length === 0) throw new PipelineDuplicate();
+}
+
