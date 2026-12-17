@@ -33,8 +33,11 @@ export function findJoinCustomer(
 
   const email = (input.email ?? "").trim().toLowerCase();
   if (email) {
-    const hit = customers.find((c) => c.email?.trim().toLowerCase() === email);
-    if (hit) return { customer: hit, by: "email" };
+    // 同じメールが何人にも入っていることがある（2026-12-17 時点で19人が同じアドレス。メールの無いお客様に
+    // 代わりのアドレスを入れていた）。その場合はメールでは決めず、電話・名前で探す（別の人に入会フォームの中身を
+    // 書き込まないため）。
+    const hits = customers.filter((c) => c.email?.trim().toLowerCase() === email);
+    if (hits.length === 1) return { customer: hits[0], by: "email" };
   }
 
   const phone = normPhone(input.phone);
