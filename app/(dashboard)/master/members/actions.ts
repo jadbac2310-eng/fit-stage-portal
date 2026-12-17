@@ -67,6 +67,19 @@ function readLanguages(formData: FormData): string | null | undefined {
   return all.length > 0 ? all.join("・") : null;
 }
 
+/**
+ * 新しい条件の対面の歩合率（％）。2026-12-17〜「これから入る人だけ」。
+ * 欄が無いフォームからは undefined（触らない）。空なら null（今までの条件）。1〜100 以外は触らない。
+ */
+function readNewRate(formData: FormData): number | null | undefined {
+  if (formData.get("newRateField") === null) return undefined;
+  const raw = String(formData.get("newRate") ?? "").trim().replace(/[%％]/g, "");
+  if (raw === "") return null;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < 1 || n > 100) return undefined;
+  return Math.round(n);
+}
+
 /** コミッションの支払日（月末じめ翌月のこの日）。空欄や変な値は既定の25日に寄せる */
 function readPayDay(formData: FormData): number {
   const raw = (formData.get("commissionPayDay") as string)?.trim();
@@ -145,6 +158,7 @@ export async function updateMemberAction(id: string, formData: FormData): Promis
   if (!callerIsAdmin && currentMember?.id !== id) throw new Error("権限がありません");
   const isAdmin = callerIsAdmin ? formData.get("isAdmin") === "on" : existing?.isAdmin ?? false;
   const training = callerIsAdmin ? decideTraining(formData, existing) : undefined;
+  const newRate  = callerIsAdmin ? readNewRate(formData) : undefined;
   // オーナー（歩合の対象外）の切り替えは管理者のみ
   const isOwner = callerIsAdmin ? formData.get("isOwner") === "on" : existing?.isOwner ?? false;
   // レッスンのリマインドは本人も切り替えられる（自分宛の通知なので）
@@ -211,6 +225,8 @@ export async function updateMemberAction(id: string, formData: FormData): Promis
     ...(languages !== undefined && { languages }),
     // 研修中の歩合は支払いの条件なので管理者だけ。欄が無いフォームからは触らない
     ...(callerIsAdmin && training !== undefined && training),
+    // 新しい条件の歩合も支払いの条件なので管理者だけ
+    ...(callerIsAdmin && newRate !== undefined && { newTermsRate: newRate }),
     ...(avatarUrl  !== undefined && { avatarUrl }),
     ...(authUserId !== existing?.authUserId && { authUserId }),
   });

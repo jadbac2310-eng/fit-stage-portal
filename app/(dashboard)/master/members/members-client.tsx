@@ -253,6 +253,36 @@ function TrainingField({ defaultValues }: { defaultValues?: Partial<Member> }) {
   );
 }
 
+// ─── 新しい条件の歩合（2026-12-17〜・これから入る人だけ） ─────────
+/** 入れた人は 対面（店舗・出張・体験）がこの率、オンラインが 70%。空なら今までどおり 50%・80% */
+function NewRateField({ defaultValues }: { defaultValues?: Partial<Member> }) {
+  return (
+    <div className="bg-gold-50 rounded-xl p-3 border border-[var(--portal-line)]">
+      <input type="hidden" name="newRateField" value="1" />
+      <label className="text-xs font-semibold text-gray-600 block mb-1.5">新しい条件の歩合（これから入る人だけ）</label>
+      <div className="flex items-center gap-2 text-sm text-gray-600">
+        <span>対面</span>
+        <input
+          name="newRate"
+          type="number"
+          min="1"
+          max="100"
+          step="1"
+          inputMode="numeric"
+          defaultValue={defaultValues?.newTermsRate ?? ""}
+          placeholder="例 45"
+          className="w-24 px-3 py-2 rounded-xl border border-gray-300 bg-white text-sm text-right focus:outline-none focus:ring-2 focus:ring-blue-500"
+        />
+        <span>%・オンライン 70%</span>
+      </div>
+      <p className="text-xs text-gray-500 mt-1.5 leading-relaxed">
+        2026年12月17日から契約する人に入れます（例 45）。空のままなら今までの条件（対面50%・オンライン80%）です。
+        今いる人には入れないでください（過去の月の歩合も変わります）。研修中の額やお客さまごとの決まりがあれば、そちらが先です。
+      </p>
+    </div>
+  );
+}
+
 // ─── フォーム ─────────────────────────────────────────
 function MemberForm({
   defaultValues,
@@ -400,6 +430,7 @@ function MemberForm({
 
       {/* 研修中の歩合（2026-11-23）。管理者が「研修中」をオン／オフする。支払いの条件なので管理者だけ。 */}
       {isAdmin && isEdit && <TrainingField defaultValues={defaultValues} />}
+      {isAdmin && isEdit && <NewRateField defaultValues={defaultValues} />}
 
       <div>
         <label className="text-xs font-semibold text-gray-600 mb-1.5 flex items-center gap-1.5">

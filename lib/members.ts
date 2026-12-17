@@ -32,6 +32,11 @@ export interface Member {
   trainingFrom?: string;
   /** 研修を終えた日（オフにした日の前の日）。空なら研修中 */
   trainingUntil?: string;
+  /**
+   * 新しい条件の対面の歩合率（％。例 45）。2026-12-17〜「これから入る人だけ」。入っている人はオンライン 70%。
+   * 列は new_terms_rate（commission_rate とは別。commission_rate は計算に使われていない古い値が残っているため）。
+   */
+  newTermsRate?: number;
   lineUserId?: string;
   lineLinkCode?: string;
   createdAt: string;
@@ -57,6 +62,7 @@ type DbRow = {
   training_pay?: number | null;
   training_until?: string | null;
   training_from?: string | null;
+  new_terms_rate?: number | null;
   line_user_id?: string | null;
   line_link_code?: string | null;
   created_at: string;
@@ -83,6 +89,7 @@ function fromDb(row: DbRow): Member {
     trainingPay:   row.training_pay   ?? undefined,
     trainingUntil: row.training_until ?? undefined,
     trainingFrom:  row.training_from  ?? undefined,
+    newTermsRate:  row.new_terms_rate ?? undefined,
     lineUserId:   row.line_user_id   ?? undefined,
     lineLinkCode: row.line_link_code ?? undefined,
     createdAt:  row.created_at,
@@ -160,7 +167,7 @@ export async function addMember(
 
 export async function updateMember(
   id: string,
-  data: Partial<Omit<Member, "id" | "createdAt" | "commissionRate" | "birthDate" | "languages" | "trainingPay" | "trainingUntil" | "trainingFrom">> & { commissionRate?: number | null; birthDate?: string | null; languages?: string | null; trainingPay?: number | null; trainingUntil?: string | null; trainingFrom?: string | null }
+  data: Partial<Omit<Member, "id" | "createdAt" | "commissionRate" | "birthDate" | "languages" | "trainingPay" | "trainingUntil" | "trainingFrom" | "newTermsRate">> & { commissionRate?: number | null; birthDate?: string | null; languages?: string | null; trainingPay?: number | null; trainingUntil?: string | null; trainingFrom?: string | null; newTermsRate?: number | null }
 ): Promise<Member | null> {
   const patch: Record<string, unknown> = {};
   if (data.name       !== undefined) patch.name         = data.name;
@@ -181,6 +188,7 @@ export async function updateMember(
   if (data.trainingPay    !== undefined) patch.training_pay    = data.trainingPay    ?? null;
   if (data.trainingUntil  !== undefined) patch.training_until  = data.trainingUntil  ?? null;
   if (data.trainingFrom   !== undefined) patch.training_from   = data.trainingFrom   ?? null;
+  if (data.newTermsRate   !== undefined) patch.new_terms_rate  = data.newTermsRate   ?? null;
 
   const client = createAdminClient();
   let { data: row, error } = await client.from("members").update(patch).eq("id", id).select().single();
@@ -188,6 +196,12 @@ export async function updateMember(
   if (error && /training_(pay|until|from)/i.test(error.message ?? "") && ("training_pay" in patch || "training_until" in patch || "training_from" in patch)) {
     const { training_pay, training_until, training_from, ...rest } = patch;
     void training_pay; void training_until; void training_from;
+    ({ data: row, error } = await client.from("members").update(rest).eq("id", id).select().single());
+  }
+  // new_terms_rate 列が未適用の環境では、その列を外して再試行（担当者の編集自体は止めない）
+  if (error && /new_terms_rate/i.test(error.message ?? "") && "new_terms_rate" in patch) {
+    const { new_terms_rate, ...rest } = patch;
+    void new_terms_rate;
     ({ data: row, error } = await client.from("members").update(rest).eq("id", id).select().single());
   }
   // languages 列が未適用の環境では、その列を外して再試行（担当者の編集自体は止めない）

@@ -13,7 +13,7 @@ import {
   getLessonFee, TRAINER_RATE, SALES_RATE, contractBonusFor, TRIAL_LESSON_COURSE_NAME,
   ONSITE_TRIAL_COURSE_NAME, ONSITE_TRIAL_PAIR_COURSE_NAME, isOnsiteTrialPrice,
   STORE_PAIR_TRIAL_COURSE_NAME, isStorePairTrialPeriod,
-  ONLINE_TRAINER_RATE, ONLINE_TRAINING_PAY, ONLINE_TRAINING_PAY_FROM, isOnlineTrainerRateLesson,
+  ONLINE_TRAINER_RATE, ONLINE_TRAINING_PAY, ONLINE_TRAINING_PAY_FROM, NEW_ONLINE_TRAINER_RATE, isOnlineTrainerRateLesson,
 } from "./commissions-types";
 import { isPairTrialNote } from "./trial-note";
 
@@ -131,14 +131,21 @@ export interface CommissionMember {
   trainingFrom?: string;
   /** 研修を終えた日（その日を含む）。空なら研修中 */
   trainingUntil?: string;
+  /**
+   * 新しい条件の対面の歩合率（％。例 45）。2026-12-17〜「これから入る人」だけに入れる。
+   * 入っている人は、対面（店舗・出張・体験）はこの率、オンラインは 70%。空の人は今までどおり 50%・80%。
+   * 過去の月の額も変わるので、今いる人には入れない（変えるときは始める日を持たせる直しが要る）。
+   */
+  rate?: number;
 }
 
 /** 担当者マスタの行から、歩合の計算に要る分だけを取り出す（画面へ渡すときもこれを使う） */
 export function toCommissionMembers(
-  members: { id: string; name: string; isOwner?: boolean; trainingPay?: number; trainingFrom?: string; trainingUntil?: string }[],
+  members: { id: string; name: string; isOwner?: boolean; trainingPay?: number; trainingFrom?: string; trainingUntil?: string; newTermsRate?: number; rate?: number }[],
 ): CommissionMember[] {
   return members.map((m) => ({
     id: m.id, name: m.name, isOwner: m.isOwner,
+    ...((m.rate ?? m.newTermsRate) != null && { rate: (m.rate ?? m.newTermsRate) as number }),
     ...(m.trainingPay != null && m.trainingFrom
       ? { trainingPay: m.trainingPay, trainingFrom: m.trainingFrom, ...(m.trainingUntil && { trainingUntil: m.trainingUntil }) }
       : {}),
@@ -236,15 +243,31 @@ export function resolveLessonFee(lesson: Lesson, ctx: CommissionContext): number
   return ctx.lessonFees?.[course] ?? getLessonFee(course);
 }
 
-/** 通常レッスン1回の歩合率（表示用）。オンライン（2026-12-09〜）は 80%、それ以外は resolveTrainerRate。 */
-export function resolveLessonTrainerRate(memberId: string, lesson: Lesson, ctx: CommissionContext): number {
-  return isOnlineTrainerRateLesson(lesson) ? ONLINE_TRAINER_RATE : resolveTrainerRate(memberId, lesson.customerId, ctx);
+/** 新しい条件のトレーナーか（担当者マスタに対面の歩合率が入っている人。2026-12-17〜） */
+function memberNewRate(memberId: string, ctx: Pick<CommissionContext, "members">): number | null {
+  const m = ctx.members.find((x) => x.id === memberId);
+  return m?.rate != null && Number.isFinite(m.rate) ? m.rate : null;
 }
 
-/** 担当者×顧客の組み合わせ歩合率（0〜1の割合）。未設定の組み合わせは既定 TRAINER_RATE(50%)。 */
+/** オンラインの歩合率。新しい条件の人は 70%、ほかは 80% */
+function onlineRateFor(memberId: string, ctx: Pick<CommissionContext, "members">): number {
+  return memberNewRate(memberId, ctx) != null ? NEW_ONLINE_TRAINER_RATE : ONLINE_TRAINER_RATE;
+}
+
+/** 通常レッスン1回の歩合率（表示用）。オンライン（2026-12-09〜）は 80%（新しい条件の人は 70%）、それ以外は resolveTrainerRate。 */
+export function resolveLessonTrainerRate(memberId: string, lesson: Lesson, ctx: CommissionContext): number {
+  return isOnlineTrainerRateLesson(lesson) ? onlineRateFor(memberId, ctx) : resolveTrainerRate(memberId, lesson.customerId, ctx);
+}
+
+/**
+ * 担当者×顧客の組み合わせ歩合率（0〜1の割合）。
+ * 組み合わせの決まりが無ければ、新しい条件の人はその人の率（例 45%）、ほかは既定 TRAINER_RATE(50%)。
+ */
 export function resolveTrainerRate(memberId: string, customerId: string, ctx: CommissionContext): number {
   const r = ctx.trainerRates?.find((x) => x.memberId === memberId && x.customerId === customerId);
-  return r != null ? r.rate / 100 : TRAINER_RATE;
+  if (r != null) return r.rate / 100;
+  const own = memberNewRate(memberId, ctx);
+  return own != null ? own / 100 : TRAINER_RATE;
 }
 
 /**
@@ -289,7 +312,7 @@ export function resolveLessonTrainerPay(
     }
     const r = ctx.trainerRates?.find((x) => x.memberId === memberId && x.customerId === lesson.customerId);
     if (r?.fixedAmount != null) return { amount: Math.round(r.fixedAmount), fixed: true };
-    return { amount: Math.round(resolveLessonFee(lesson, ctx) * ONLINE_TRAINER_RATE), fixed: false };
+    return { amount: Math.round(resolveLessonFee(lesson, ctx) * onlineRateFor(memberId, ctx)), fixed: false };
   }
   return resolveTrainerPay(memberId, lesson.customerId, resolveLessonFee(lesson, ctx), ctx, lesson.scheduledAt);
 }

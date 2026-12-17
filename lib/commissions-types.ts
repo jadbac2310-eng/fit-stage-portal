@@ -82,6 +82,13 @@ export const ONLINE_TRAINER_RATE_FROM = "2026-12-08T15:00:00.000Z";
  * 日本時間 2026-12-17 0:00 以降のオンラインの回から。それより前の回は担当者マスタの研修の額のまま（締めた額を変えないため）。
  */
 export const ONLINE_TRAINING_PAY = 2000;
+
+/**
+ * 新しい条件のトレーナーのオンラインの歩合率（70%）。2026-12-17 尚樹「研修は3000円から、オンラインは70%、出張は45%から」。
+ * 「これから入る人だけ」。担当者マスタで「新しい条件（対面の歩合率）」を入れた人だけに使う（入れた人＝新しい条件の人）。
+ * 今いるトレーナーは今までどおり（対面50%・オンライン80%）。今いる人を変えるかは 12月末に尚樹が決める。
+ */
+export const NEW_ONLINE_TRAINER_RATE = 0.70;
 export const ONLINE_TRAINING_PAY_FROM = "2026-12-16T15:00:00.000Z";
 
 export function isOnlineTrainerRateLesson(l: { deliveryMode?: string | null; course?: string | null; scheduledAt?: string | null }): boolean {
