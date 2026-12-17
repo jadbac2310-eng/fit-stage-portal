@@ -211,3 +211,53 @@ test("最初の連絡の日は早いほう、最後のやりとりは遅いほ�
   assert.equal(p.first_at, new Date(NOW - 72 * H).toISOString());
   assert.equal(p.last_in_at, new Date(NOW - 2 * H).toISOString());
 });
+
+// ─── 次にやること・進み具合 ─────────────────────────────
+
+const iso = (ms) => new Date(ms).toISOString();
+
+test("次にやること：応募者", () => {
+  const base = { kind: "applicant", status: "new", contacted: false };
+  assert.equal(L.nextStep(base, NOW).code, "contact");
+  assert.equal(L.nextStep(base, NOW).ours, true);
+  // こちらから送って相手の返事待ち（送って2日）
+  const waiting = L.nextStep({ ...base, status: "contacted", contacted: true, lastInAt: iso(NOW - 72 * H), lastOutAt: iso(NOW - 48 * H) }, NOW);
+  assert.equal(waiting.code, "wait");
+  assert.equal(waiting.days, 2);
+  assert.equal(waiting.ours, false);
+  // 相手から返事が来ている
+  assert.equal(L.nextStep({ ...base, status: "contacted", contacted: true, lastInAt: iso(NOW - 1 * H), lastOutAt: iso(NOW - 5 * H) }, NOW).code, "reply");
+  // 連絡済み（手で）だが Gmail の記録が無い → 日程を出す
+  assert.equal(L.nextStep({ ...base, status: "contacted", contacted: true }, NOW).code, "set_date");
+  // 面談が先にある
+  const iv = L.nextStep({ ...base, status: "scheduled", contacted: true, interviewAt: iso(NOW + 24 * H) }, NOW);
+  assert.equal(iv.code, "interview");
+  // 面談が過ぎた
+  assert.equal(L.nextStep({ ...base, status: "scheduled", contacted: true, interviewAt: iso(NOW - 24 * H) }, NOW).code, "decide");
+  assert.equal(L.nextStep({ ...base, status: "interviewed", contacted: true }, NOW).code, "decide");
+  // 採用・見送りは終わり
+  assert.equal(L.nextStep({ ...base, status: "hired", contacted: true }, NOW).code, "done");
+  assert.equal(L.nextStep({ ...base, status: "declined", contacted: true }, NOW).code, "done");
+});
+
+test("次にやること：お客さま", () => {
+  const base = { kind: "lead", status: "new", contacted: false };
+  assert.equal(L.nextStep(base, NOW).code, "contact");
+  // LINE は返信の記録が無い：手で返信済み → 返事待ち（日数なし）
+  const line = L.nextStep({ ...base, status: "talking", contacted: true, lastInAt: iso(NOW - H) }, NOW);
+  assert.equal(line.code, "wait");
+  assert.equal(line.days, undefined);
+  assert.equal(L.nextStep({ ...base, status: "trial", contacted: true }, NOW).code, "trial");
+  assert.equal(L.nextStep({ ...base, status: "joined", contacted: true }, NOW).code, "done");
+});
+
+test("並び：こちらの番が先、終わった人が最後", () => {
+  const ranks = ["contact", "interview", "wait", "done"].map((code) => L.nextStepRank({ code, ours: code === "contact" }));
+  assert.deepEqual(ranks, [0, 1, 2, 3]);
+});
+
+test("進み具合の目盛り", () => {
+  assert.deepEqual(L.stageIndex("applicant", "scheduled"), { index: 2, total: 5 });
+  assert.deepEqual(L.stageIndex("applicant", "declined"), { index: -1, total: 5 });
+  assert.deepEqual(L.stageIndex("lead", "trial"), { index: 2, total: 4 });
+});

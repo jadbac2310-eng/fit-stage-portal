@@ -12,6 +12,7 @@ import {
   APPLICANT_MANUAL_SOURCES, APPLICANT_STATUSES, LEAD_STATUSES, sourceLabel, statusLabel,
   type PipelineEntry, type PipelineKind,
 } from "@/lib/pipeline-types";
+import { nextStep, nextStepRank, stageIndex, type NextStep } from "@/lib/pipeline-logic";
 import {
   addApplicantAction, refreshPipelineAction, setContactedAction, setHiddenAction, setInterviewAction, setMemoAction, setStatusAction,
 } from "./actions";
@@ -59,10 +60,50 @@ function statusTone(kind: PipelineKind, s: string): string {
 
 const TERMINAL: Record<PipelineKind, string[]> = { applicant: ["hired", "declined"], lead: ["joined", "declined"] };
 
-type Filter = "all" | "todo" | "nodate" | "closed";
+type Filter = "all" | "ours" | "todo" | "nodate" | "closed";
 
-function matches(e: PipelineEntry, f: Filter): boolean {
+/** 次にやること（ラベル） */
+function nextLabel(s: NextStep, lang: Lang, t: T, kind: PipelineKind): string {
+  switch (s.code) {
+    case "contact":   return kind === "applicant" ? t("こちらから連絡する", "Contact them") : t("こちらから返信する", "Reply to them");
+    case "reply":     return t("返事が来ています → 返す", "They replied → answer");
+    case "set_date":  return t("面談の日程を出す", "Offer an interview time");
+    case "wait":      return s.days !== undefined ? t(`相手の返事待ち（送って${s.days}日）`, `Waiting for them (${s.days}d since we wrote)`) : t("相手の返事待ち", "Waiting for them");
+    case "interview": return t(`面談 ${jst(s.at, lang, true)}`, `Interview ${jst(s.at, lang, true)}`);
+    case "decide":    return t("面談済み → 採用か見送りを決める", "Interviewed → decide");
+    case "trial":     return t("体験の予約あり", "Trial booked");
+    default:          return t("完了", "Closed");
+  }
+}
+
+function nextTone(s: NextStep): string {
+  if (s.ours) return "bg-red-600 text-white border-red-600";
+  if (s.code === "interview" || s.code === "trial") return "bg-gold-50 text-gold-600 border-gold-500";
+  if (s.code === "done") return "bg-gray-100 text-gray-500 border-gray-300";
+  return "bg-white text-gray-600 border-gray-300";
+}
+
+/** 進み具合の目盛り（●●●○○） */
+function Steps({ kind, status }: { kind: PipelineKind; status: string }) {
+  const { index, total } = stageIndex(kind, status);
+  return (
+    <span className="inline-flex items-center gap-0.5 align-middle" aria-hidden>
+      {Array.from({ length: total }, (_, i) => (
+        <span
+          key={i}
+          className={cn(
+            "h-1.5 w-3",
+            index < 0 ? "bg-gray-300" : i <= index ? (index === total - 1 ? "bg-emerald-600" : "bg-navy-900") : "bg-gray-200",
+          )}
+        />
+      ))}
+    </span>
+  );
+}
+
+function matches(e: PipelineEntry, f: Filter, now: number): boolean {
   const closed = TERMINAL[e.kind].includes(e.status);
+  if (f === "ours") return nextStep(e, now).ours;
   if (f === "closed") return closed;
   if (f === "todo") return !closed && !e.contacted;
   if (f === "nodate") return !closed && e.contacted && !e.interviewAt && e.status !== "interviewed";
@@ -86,7 +127,7 @@ function useAction() {
 }
 
 export function PipelineView({
-  isAdmin, entries, initialTab, showHidden, tableMissing, mailProblem, failed,
+  isAdmin, entries, initialTab, showHidden, tableMissing, mailProblem, failed, now,
 }: {
   isAdmin: boolean;
   entries: PipelineEntry[];
@@ -96,28 +137,43 @@ export function PipelineView({
   /** Gmail を読めなかった理由（管理者だけ。スタッフは "hidden"） */
   mailProblem?: string;
   failed: boolean;
+  /** サーバーで描いた時刻（「送って○日」をサーバーと画面で同じにするため） */
+  now: number;
 }) {
   const t = useT();
   const lang = useLang();
   const [tab, setTab] = useState<PipelineKind>(initialTab);
   const [filter, setFilter] = useState<Filter>("all");
+  const [stage, setStage] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const refresh = useAction();
 
   const ofTab = useMemo(() => entries.filter((e) => e.kind === tab), [entries, tab]);
-  const shown = ofTab.filter((e) => matches(e, filter));
+  const shown = ofTab
+    .filter((e) => matches(e, filter, now) && (stage === null || e.status === stage))
+    .map((e) => ({ e, s: nextStep(e, now) }))
+    .sort((a, b) => {
+      const r = nextStepRank(a.s) - nextStepRank(b.s);
+      if (r) return r;
+      if (a.s.at && b.s.at) return Date.parse(a.s.at) - Date.parse(b.s.at);
+      return (b.e.firstAt ?? "").localeCompare(a.e.firstAt ?? "");
+    });
+  const stageOrder = (tab === "applicant" ? APPLICANT_STATUSES : LEAD_STATUSES) as readonly string[];
+  const active = ofTab.filter((e) => !e.hidden);
   const count = (k: PipelineKind) => entries.filter((e) => e.kind === k && !e.hidden).length;
 
   const filters: { key: Filter; label: string }[] = tab === "applicant"
     ? [
       { key: "all", label: t("すべて", "All") },
+      { key: "ours", label: t("こちらの番", "Our move") },
       { key: "todo", label: t("未連絡", "Not contacted") },
       { key: "nodate", label: t("日程未定", "No interview date") },
       { key: "closed", label: t("採用・見送り", "Hired / closed") },
     ]
     : [
       { key: "all", label: t("すべて", "All") },
+      { key: "ours", label: t("こちらの番", "Our move") },
       { key: "todo", label: t("未返信", "Not replied") },
       { key: "closed", label: t("入会・見送り", "Joined / closed") },
     ];
@@ -170,7 +226,7 @@ export function PipelineView({
             {(["applicant", "lead"] as PipelineKind[]).map((k) => (
               <button
                 key={k} type="button" className={tabButton(tab === k, "sm")}
-                onClick={() => { setTab(k); setFilter("all"); setOpen(null); setAdding(false); }}
+                onClick={() => { setTab(k); setFilter("all"); setStage(null); setOpen(null); setAdding(false); }}
               >
                 {k === "applicant" ? t("トレーナー応募", "Trainer applicants") : t("新規のお客さま（LINE・メール）", "New clients (LINE / email)")}
                 <span className={tabCount(tab === k)}>{count(k)}</span>
@@ -190,9 +246,34 @@ export function PipelineView({
               )}
           </p>
 
+          <div className="bg-white border border-[var(--portal-line)] px-3 py-2">
+            <p className="text-[11px] font-bold text-gray-600 mb-1.5">{t("いまどこまで進んでいるか（押すと、その人だけ出ます）", "Where everyone is (tap to show only them)")}</p>
+            <div className="flex flex-wrap items-center gap-1">
+              {stageOrder.map((st, i) => {
+                const n = active.filter((e) => e.status === st).length;
+                const on = stage === st;
+                return (
+                  <span key={st} className="inline-flex items-center gap-1">
+                    {i > 0 && st !== "declined" && <span className="text-gray-300 text-xs">→</span>}
+                    {st === "declined" && <span className="mx-1 h-4 w-px bg-gray-300" />}
+                    <button
+                      type="button" onClick={() => setStage(on ? null : st)}
+                      className={cn(
+                        "border px-2 py-1 text-xs font-bold tabular-nums",
+                        on ? "bg-navy-900 text-white border-navy-900" : n ? statusTone(tab, st) : "bg-white text-gray-400 border-gray-200",
+                      )}
+                    >
+                      {statusLabel(tab, st, lang === "en")} {n}
+                    </button>
+                  </span>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="flex flex-wrap items-center gap-1.5">
             {filters.map((f) => {
-              const n = ofTab.filter((e) => matches(e, f.key)).length;
+              const n = ofTab.filter((e) => matches(e, f.key, now)).length;
               return (
                 <button
                   key={f.key} type="button" onClick={() => setFilter(f.key)}
@@ -232,9 +313,9 @@ export function PipelineView({
             <div className="bg-white border border-[var(--portal-line)]">
               <HeaderRow kind={tab} t={t} />
               <ul className="divide-y divide-[var(--portal-line)]">
-                {shown.map((e) => (
+                {shown.map(({ e, s }) => (
                   <Row
-                    key={e.id} e={e} isAdmin={isAdmin} lang={lang} t={t}
+                    key={e.id} e={e} step={s} isAdmin={isAdmin} lang={lang} t={t}
                     open={open === e.id} onToggle={() => setOpen(open === e.id ? null : e.id)}
                   />
                 ))}
@@ -282,8 +363,8 @@ function LastContact({ e, lang, t }: { e: PipelineEntry; lang: Lang; t: T }) {
   );
 }
 
-function Row({ e, isAdmin, lang, t, open, onToggle }: {
-  e: PipelineEntry; isAdmin: boolean; lang: Lang; t: T; open: boolean; onToggle: () => void;
+function Row({ e, step, isAdmin, lang, t, open, onToggle }: {
+  e: PipelineEntry; step: NextStep; isAdmin: boolean; lang: Lang; t: T; open: boolean; onToggle: () => void;
 }) {
   const en = lang === "en";
   const applicant = e.kind === "applicant";
@@ -304,6 +385,12 @@ function Row({ e, isAdmin, lang, t, open, onToggle }: {
             <span className={cn(badge, "bg-white text-gray-600 border-gray-300")}>{sourceLabel(e.source, en)}</span>
             {e.hidden && <span className={cn(badge, "bg-gray-100 text-gray-500 border-gray-300")}>{t("一覧から外した", "Removed")}</span>}
             <span className="md:hidden text-[11px] text-gray-500 tabular-nums">{t("届いた日 ", "Received ")}{jst(e.firstAt, lang)}</span>
+          </div>
+          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+            <span className={cn("inline-block border font-bold text-[11px] px-1.5 leading-5", nextTone(step))}>
+              {step.ours ? "▶ " : ""}{nextLabel(step, lang, t, e.kind)}
+            </span>
+            <span className="md:hidden"><Steps kind={e.kind} status={e.status} /></span>
           </div>
         </div>
         <div className="mt-1 md:mt-0 text-xs text-gray-700 break-words min-w-0">
@@ -335,7 +422,10 @@ function Row({ e, isAdmin, lang, t, open, onToggle }: {
             {e.interviewAt ? jst(e.interviewAt, lang, true) : <span className="text-gray-400">{closed ? "—" : t("未定", "Not set")}</span>}
           </div>
         )}
-        <div className="hidden md:block"><span className={cn(badge, statusTone(e.kind, e.status))}>{statusLabel(e.kind, e.status, en)}</span></div>
+        <div className="hidden md:block">
+          <span className={cn(badge, statusTone(e.kind, e.status))}>{statusLabel(e.kind, e.status, en)}</span>
+          <span className="block mt-1"><Steps kind={e.kind} status={e.status} /></span>
+        </div>
         <div className="hidden md:block"><LastContact e={e} lang={lang} t={t} /></div>
         <ChevronDown size={16} className={cn("hidden md:block text-gray-400 mt-0.5 transition-transform", open && "rotate-180")} />
       </button>

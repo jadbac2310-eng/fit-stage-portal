@@ -411,3 +411,69 @@ export function patchRow(row: StoredRow, f: EntryFacts, now: number): Record<str
 
   return Object.keys(p).length > 0 ? p : null;
 }
+
+// ─── 次にやること（一覧で「どこまで進んでいるか」を一目で出す。2026-12-17 尚樹「どこまでやり取りが進んでるか一目で分かるように」） ───
+
+/**
+ * contact … まだ一度も連絡していない（こちらの番）
+ * reply   … 相手から返事が来ている（こちらの番）
+ * set_date… 連絡はしたが、面談の日時がまだ（応募者。こちらから日程を出す）
+ * wait    … こちらから送って、相手の返事を待っている（days＝送ってから何日）
+ * interview … 面談の日時が決まっている（at）
+ * decide  … 面談が終わった。採用か見送りを決める（こちらの番）
+ * trial   … 体験の予約が入っている（お客さま）
+ * done    … 採用・入会・見送りで終わった
+ */
+export type NextStepCode = "contact" | "reply" | "set_date" | "wait" | "interview" | "decide" | "trial" | "done";
+
+export interface NextStep {
+  code: NextStepCode;
+  /** こちらがやることか（赤で目立たせる） */
+  ours: boolean;
+  at?: string;
+  days?: number;
+}
+
+const DAY = 86_400_000;
+
+export function nextStep(
+  e: { kind: PipelineKind; status: string; contacted: boolean; lastInAt?: string; lastOutAt?: string; interviewAt?: string },
+  now: number,
+): NextStep {
+  if (TERMINAL[e.kind].includes(e.status) || (e.kind === "lead" && e.status === "joined") || (e.kind === "applicant" && e.status === "hired")) {
+    return { code: "done", ours: false };
+  }
+  const inMs = e.lastInAt ? Date.parse(e.lastInAt) : 0;
+  const outMs = e.lastOutAt ? Date.parse(e.lastOutAt) : 0;
+  const days = outMs ? Math.max(0, Math.floor((now - outMs) / DAY)) : undefined;
+
+  if (e.kind === "applicant") {
+    const ivMs = e.interviewAt ? Date.parse(e.interviewAt) : undefined;
+    if (ivMs !== undefined && ivMs > now) return { code: "interview", ours: false, at: e.interviewAt };
+    if (e.status === "interviewed" || (ivMs !== undefined && ivMs <= now)) return { code: "decide", ours: true };
+    if (!e.contacted) return { code: "contact", ours: true };
+    if (inMs && outMs && inMs > outMs) return { code: "reply", ours: true };
+    if (outMs) return { code: "wait", ours: false, days };
+    return { code: "set_date", ours: true };
+  }
+
+  if (e.status === "trial") return { code: "trial", ours: false };
+  if (!e.contacted) return { code: "contact", ours: true };
+  if (inMs && outMs && inMs > outMs) return { code: "reply", ours: true };
+  return { code: "wait", ours: false, days };
+}
+
+/** 一覧の並び：こちらの番 → 面談・体験が近い順 → 返事待ち → 終わった人 */
+export function nextStepRank(s: NextStep): number {
+  if (s.ours) return 0;
+  if (s.code === "interview" || s.code === "trial") return 1;
+  if (s.code === "wait") return 2;
+  return 3;
+}
+
+/** 進み具合の目盛り（いま何段目か／全部で何段か。見送りは -1） */
+export function stageIndex(kind: PipelineKind, status: string): { index: number; total: number } {
+  const steps = kind === "applicant" ? ["new", "contacted", "scheduled", "interviewed", "hired"] : ["new", "talking", "trial", "joined"];
+  if (status === "declined") return { index: -1, total: steps.length };
+  return { index: Math.max(0, steps.indexOf(status)), total: steps.length };
+}

@@ -51,6 +51,8 @@ export default async function PipelinePage({
     report = { ...report, failed: true };
   }
 
+  const renderedAt = new Date().getTime();
+
   return (
     <PipelineView
       isAdmin={isAdmin}
@@ -61,6 +63,7 @@ export default async function PipelinePage({
       // Gmail が読めなかった理由は管理者にだけ（スタッフには「メールの分は少し古いかも」だけ）
       mailProblem={report.mailProblem ? (isAdmin ? report.mailProblem : "hidden") : undefined}
       failed={!!report.failed}
+      now={renderedAt}
     />
   );
 }
