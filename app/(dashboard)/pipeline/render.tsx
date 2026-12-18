@@ -1,7 +1,7 @@
-import { getCurrentIsAdmin, getCurrentMember } from "@/lib/members";
+import { getCurrentIsAdmin, getCurrentMember, getMembers } from "@/lib/members";
 import { getLang } from "@/lib/i18n-server";
 import { makeT } from "@/lib/i18n";
-import { loadPipeline, syncPipeline } from "@/lib/pipeline";
+import { loadPipeline, syncPipeline, loadInterviewEvents } from "@/lib/pipeline";
 import type { PipelineSyncReport } from "@/lib/pipeline-types";
 import { PipelineView } from "./pipeline-view";
 import { canEditPipeline } from "@/lib/pipeline-access";
@@ -99,6 +99,13 @@ export async function renderPipeline(
   const renderedAt = new Date().getTime();
   const chats = kind === "lead" ? await whatsappChats(entries, lang === "en") : {};
   const waSetup = kind === "lead" && isAdmin ? await whatsappSetup() : undefined;
+  // 面談の予定に入れる人を選ぶための一覧と、この画面で作った予定の参加者（2026-12-18〜）
+  const [staff, interviewEvents] = kind === "applicant"
+    ? await Promise.all([
+        getMembers().then((ms) => ms.map((m) => ({ id: m.id, name: m.name }))).catch(() => []),
+        loadInterviewEvents().catch(() => ({})),
+      ])
+    : [[], {}];
 
   return (
     <PipelineView
@@ -114,6 +121,9 @@ export async function renderPipeline(
       now={renderedAt}
       chats={chats}
       waSetup={waSetup}
+      staff={staff}
+      interviewEvents={interviewEvents}
+      currentMemberId={me.id}
     />
   );
 }

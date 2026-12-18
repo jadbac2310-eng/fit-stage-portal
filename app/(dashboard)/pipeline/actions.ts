@@ -4,9 +4,10 @@ import { revalidatePath } from "next/cache";
 import { getCurrentMember, requireAdmin } from "@/lib/members";
 import { canEditPipeline } from "@/lib/pipeline-access";
 import { runAction, ActionError, type ActionResult } from "@/lib/run-action";
+import { notifyMembersByLine, jstDateLabel, jstTimeStr } from "@/lib/line-notify";
 import { isStatusOf, APPLICANT_MANUAL_SOURCES, LEAD_MANUAL_SOURCES, type PipelineKind } from "@/lib/pipeline-types";
 import {
-  syncPipeline, setPipelineStatus, setPipelineContacted, setPipelineInterview, setPipelineMemo, setPipelineHidden,
+  syncPipeline, setPipelineStatus, setPipelineContacted, setPipelineInterview, setPipelineMemo, setPipelineHidden, syncInterviewEvent,
   addPipelineApplicant, PipelineNotFound, PipelineDuplicate,
 } from "@/lib/pipeline";
 
@@ -70,13 +71,35 @@ export async function setContactedAction(id: string, contacted: boolean): Promis
 }
 
 /** 面談の日時。空にすると、ポータルのスケジュールからの自動に戻る */
-export async function setInterviewAction(id: string, local: string): Promise<ActionResult> {
+/**
+ * 面談の日時を保存する。schedule が true なら、スケジュールにも予定を作る・直す（2026-12-18〜）。
+ * 予定の持ち主は保存した人、参加者は選んだ人。新しく入った参加者には LINE で知らせる（スケジュールの予定と同じ）。
+ * 日時を消すと、この画面で作った予定も消す。
+ */
+export async function setInterviewAction(id: string, local: string, schedule?: { participantIds: string[] }): Promise<ActionResult> {
   return runAction(async () => {
-    await requireEditor();
+    const me = await getCurrentMember();
+    if (!me) throw new ActionError("ログインし直してください");
+    if (!canEditPipeline(me)) throw new ActionError("見るだけの権限です（直せるのは、サム・野口・管理者です）");
     const v = (local ?? "").trim();
     const iso = v ? jstLocalToISO(v) : null;
     if (v && !iso) throw new ActionError("日時の形が正しくありません");
-    await guard(() => setPipelineInterview(id, iso));
+    await guard(async () => {
+      await setPipelineInterview(id, iso);
+      if (!iso || schedule) {
+        // 予定の持ち主は保存した人。自分を外して選んだときは、選んだ最初の人の予定にする
+        const picked = schedule?.participantIds ?? [];
+        const ownerId = picked.length === 0 || picked.includes(me.id) ? me.id : picked[0];
+        const r = await syncInterviewEvent(id, iso, { ownerId, participantIds: picked });
+        if (iso && r.notifyIds.length > 0) {
+          await notifyMembersByLine(
+            r.notifyIds.filter((x) => x !== me.id),
+            `🗓 予定に追加されました\nトレーナー応募の面談：${r.name}\n${jstDateLabel(iso)} ${jstTimeStr(iso)}〜\n登録: ${me.name}`,
+          );
+        }
+      }
+    });
+    revalidatePath("/schedule");
   });
 }
 

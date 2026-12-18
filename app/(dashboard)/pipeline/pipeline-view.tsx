@@ -129,7 +129,13 @@ function useAction() {
 
 export function PipelineView({
   isAdmin, canEdit, entries, kind, showHidden, tableMissing, mailProblem, failed, now, chats = {}, waSetup,
+  staff = [], interviewEvents = {}, currentMemberId,
 }: {
+  /** 面談の予定に入れる人を選ぶための担当者の一覧（トレーナー応募だけ） */
+  staff?: Staff[];
+  /** この画面で作った面談の予定の持ち主と参加者（応募者の id ごと） */
+  interviewEvents?: Record<string, { ownerId: string; participantIds: string[] }>;
+  currentMemberId?: string;
   isAdmin: boolean;
   /** 直せる人か（管理者・サム・野口）。ほかのスタッフは見るだけ（lib/pipeline-access.ts） */
   canEdit: boolean;
@@ -316,6 +322,7 @@ export function PipelineView({
                 {shown.map(({ e, s }) => (
                   <Row
                     key={e.id} e={e} step={s} isAdmin={isAdmin} canEdit={canEdit} lang={lang} t={t} chat={chats[e.id]}
+                    staff={staff} ev={interviewEvents[e.id]} currentMemberId={currentMemberId}
                     open={open === e.id} onToggle={() => setOpen(open === e.id ? null : e.id)}
                   />
                 ))}
@@ -377,8 +384,9 @@ function LastContact({ e, lang, t }: { e: PipelineEntry; lang: Lang; t: T }) {
   );
 }
 
-function Row({ e, step, isAdmin, canEdit, lang, t, open, onToggle, chat }: {
+function Row({ e, step, isAdmin, canEdit, lang, t, open, onToggle, chat, staff, ev, currentMemberId }: {
   e: PipelineEntry; step: NextStep; isAdmin: boolean; canEdit: boolean; lang: Lang; t: T; open: boolean; onToggle: () => void; chat?: WaChatLine[];
+  staff?: Staff[]; ev?: { ownerId: string; participantIds: string[] }; currentMemberId?: string;
 }) {
   const en = lang === "en";
   const applicant = e.kind === "applicant";
@@ -448,7 +456,7 @@ function Row({ e, step, isAdmin, canEdit, lang, t, open, onToggle, chat }: {
         <div className="hidden md:block"><LastContact e={e} lang={lang} t={t} /></div>
         <ChevronDown size={16} className={cn("hidden md:block text-gray-400 mt-0.5 transition-transform", open && "rotate-180")} />
       </button>
-      {open && <Editor e={e} isAdmin={isAdmin} canEdit={canEdit} lang={lang} t={t} chat={chat} />}
+      {open && <Editor e={e} isAdmin={isAdmin} canEdit={canEdit} lang={lang} t={t} chat={chat} staff={staff} ev={ev} currentMemberId={currentMemberId} />}
     </li>
   );
 }
@@ -515,11 +523,21 @@ function Chat({ lines, lang, t }: { lines: WaChatLine[]; lang: Lang; t: T }) {
   );
 }
 
-function Editor({ e, isAdmin, canEdit, lang, t, chat }: { e: PipelineEntry; isAdmin: boolean; canEdit: boolean; lang: Lang; t: T; chat?: WaChatLine[] }) {
+type Staff = { id: string; name: string };
+
+function Editor({ e, isAdmin, canEdit, lang, t, chat, staff = [], ev, currentMemberId }: {
+  e: PipelineEntry; isAdmin: boolean; canEdit: boolean; lang: Lang; t: T; chat?: WaChatLine[];
+  staff?: Staff[]; ev?: { ownerId: string; participantIds: string[] }; currentMemberId?: string;
+}) {
   const en = lang === "en";
   const applicant = e.kind === "applicant";
   const act = useAction();
   const [interview, setInterview] = useState(toLocalInput(e.interviewAt));
+  // 面談をスケジュールにも入れる（2026-12-18〜）。前にこの画面で入れた予定があれば、その参加者から始める
+  const [toSchedule, setToSchedule] = useState(true);
+  const [people, setPeople] = useState<string[]>(() =>
+    ev ? Array.from(new Set([ev.ownerId, ...ev.participantIds])) : (currentMemberId ? [currentMemberId] : []));
+  const togglePerson = (id: string) => setPeople((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   const [memo, setMemo] = useState(e.memo ?? "");
   const statuses = applicant ? APPLICANT_STATUSES : LEAD_STATUSES;
   const isLine = isLineLead(e);
@@ -595,13 +613,38 @@ function Editor({ e, isAdmin, canEdit, lang, t, chat }: { e: PipelineEntry; isAd
             <span className="block text-[11px] font-bold text-gray-600 mb-1">{t("面談の日時", "Interview time")}</span>
             <div className="flex flex-wrap gap-1.5">
               <input type="datetime-local" step={300} className={field} value={interview} onChange={(ev) => setInterview(ev.target.value)} />
-              <button type="button" disabled={act.pending || !interview} onClick={() => act.run(() => setInterviewAction(e.id, interview))}
+              <button type="button" disabled={act.pending || !interview}
+                onClick={() => act.run(() => setInterviewAction(e.id, interview, toSchedule ? { participantIds: people } : undefined))}
                 className={cn(small, "bg-navy-900 text-white border-navy-900")}>{t("保存", "Save")}</button>
               {e.interviewAt && (
                 <button type="button" disabled={act.pending} onClick={() => act.run(() => setInterviewAction(e.id, ""), () => setInterview(""))}
                   className={cn(small, "bg-white text-blue-700 border-[var(--portal-line)]")}>{t("消す", "Clear")}</button>
               )}
             </div>
+            {staff.length > 0 && (
+              <div className="mt-2 border border-[var(--portal-line)] bg-white p-2">
+                <label className="flex items-center gap-1.5 text-xs font-bold text-gray-700">
+                  <input type="checkbox" checked={toSchedule} onChange={(ev2) => setToSchedule(ev2.target.checked)} className="w-4 h-4 accent-blue-600" />
+                  {ev ? t("スケジュールの予定も直す", "Also update the schedule entry") : t("スケジュールにも入れる", "Also add to the schedule")}
+                </label>
+                {toSchedule && (
+                  <>
+                    <span className="block text-[10px] text-gray-500 mt-1 mb-1">{t("参加者（選んだ人のスケジュールに入り、LINE で知らせます）", "Attendees (added to their schedules and notified on LINE)")}</span>
+                    <div className="flex flex-wrap gap-1">
+                      {staff.map((m) => {
+                        const on = people.includes(m.id);
+                        return (
+                          <button key={m.id} type="button" onClick={() => togglePerson(m.id)}
+                            className={cn("border px-2 py-1 text-[11px]", on ? "bg-navy-900 text-white border-navy-900" : "bg-white text-gray-700 border-[var(--portal-line)]")}>
+                            {m.id === currentMemberId ? t(`${m.name}（自分）`, `${m.name} (me)`) : m.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
             <span className="block text-[10px] text-gray-500 mt-0.5">
               {e.interviewManual
                 ? t("手で入れた日時です。消すと、スケジュールの「面談」の予定から自動で入ります。", "Entered by hand. Clear it to take the time from a \"面談\" schedule entry.")

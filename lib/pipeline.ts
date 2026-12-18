@@ -7,6 +7,7 @@ import { getWhatsappMessages } from "./whatsapp-inbox";
 import { formatWaPhone, groupWaLeads, whatsappKey } from "./whatsapp-logic";
 import { normPhone } from "./join-match";
 import { getMembers } from "./members";
+import { addPersonalEvent, updatePersonalEvent, deletePersonalEvent, getPersonalEvent } from "./personal-events";
 import {
   applicantFromFormMail, applicantFromWebhook, autoApplicantStatus, autoLeadStatus, advanceStatus, contactFormInfo,
   contactedAfter, emailKey, findInterview, isBlockedLeadAddress, isSalesPitch, lineKey, manualKey, newRow, normEmail, patchRow,
@@ -519,6 +520,70 @@ export async function setPipelineInterview(id: string, iso: string | null): Prom
   await update(id, iso
     ? { interview_at: iso, interview_manual: true, status: forwardStatus(row, row.contacted, iso) }
     : { interview_at: null, interview_manual: false });
+}
+
+/** 面談の予定の題（スケジュールからの自動の読み取り＝「面談」と名前、とも合う） */
+export function interviewEventTitle(name: string): string {
+  return `トレーナー応募の面談：${name || "応募者"}`;
+}
+
+/**
+ * 面談の日時に合わせて、スケジュールの予定を作る・直す・消す（2026-12-18〜）。
+ * 予定の持ち主は保存した人、参加者は選んだ人（持ち主は除く）、色は赤（面談の色）、1時間。
+ * iso が null なら、この画面で作った予定を消す。前に作った予定が消されていたら、新しく作る。
+ * 返り値の notifyIds は、新しく入った参加者（LINE で知らせる相手）。
+ */
+export async function syncInterviewEvent(
+  id: string,
+  iso: string | null,
+  opts: { ownerId: string; participantIds: string[] },
+): Promise<{ name: string; eventId?: string; notifyIds: string[] }> {
+  const db = createAdminClient();
+  const { data, error } = await db.from(TABLE).select("id, name, kind, interview_event_id").eq("id", id).limit(1);
+  if (error) throw error;
+  const row = (data as { id: string; name: string | null; kind: string; interview_event_id: string | null }[] | null)?.[0];
+  if (!row) throw new PipelineNotFound();
+  const name = row.name ?? "";
+  const existing = row.interview_event_id ? await getPersonalEvent(row.interview_event_id).catch(() => null) : null;
+
+  if (!iso) {
+    if (existing) await deletePersonalEvent(existing.id);
+    if (row.interview_event_id) await update(id, { interview_event_id: null });
+    return { name, notifyIds: [] };
+  }
+
+  const endAt = new Date(new Date(iso).getTime() + 60 * 60 * 1000).toISOString();
+  const participants = Array.from(new Set(opts.participantIds.filter((p) => p && p !== opts.ownerId)));
+  if (existing) {
+    const before = new Set([existing.memberId, ...existing.participantIds]);
+    const owner = existing.memberId;
+    const parts = participants.filter((p) => p !== owner);
+    if (!parts.includes(opts.ownerId) && opts.ownerId !== owner) parts.push(opts.ownerId);
+    await updatePersonalEvent(existing.id, { title: interviewEventTitle(name), startAt: iso, endAt, allDay: false, participantIds: parts, color: "red" });
+    return { name, eventId: existing.id, notifyIds: parts.filter((p) => !before.has(p)) };
+  }
+  const created = await addPersonalEvent({
+    memberId: opts.ownerId, createdBy: opts.ownerId,
+    title: interviewEventTitle(name), allDay: false, startAt: iso, endAt,
+    location: null, memo: "「トレーナー応募」の画面から入れた予定です。日時を直すときは、その画面で直してください。",
+    color: "red", participantIds: participants, notify: true,
+  });
+  await update(id, { interview_event_id: created.id });
+  return { name, eventId: created.id, notifyIds: participants };
+}
+
+/** 面談の予定（この画面で作ったもの）の参加者。画面の初期値に使う。列が無い・予定が消えていれば空 */
+export async function loadInterviewEvents(): Promise<Record<string, { ownerId: string; participantIds: string[] }>> {
+  const db = createAdminClient();
+  const { data, error } = await db.from(TABLE).select("id, interview_event_id").not("interview_event_id", "is", null);
+  if (error || !data) return {};
+  const rows = data as { id: string; interview_event_id: string }[];
+  const out: Record<string, { ownerId: string; participantIds: string[] }> = {};
+  await Promise.all(rows.map(async (r) => {
+    const ev = await getPersonalEvent(r.interview_event_id).catch(() => null);
+    if (ev) out[r.id] = { ownerId: ev.memberId, participantIds: ev.participantIds };
+  }));
+  return out;
 }
 
 export async function setPipelineMemo(id: string, memo: string): Promise<void> {
