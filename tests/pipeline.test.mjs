@@ -271,10 +271,15 @@ test("売り込み（営業）の見分け", async () => {
   assert.equal(isSalesPitch("突然のご連絡失礼いたします。ホームページ制作を行っている◯◯と申します。御社のホームページを拝見しました。"), true);
   assert.equal(isSalesPitch("貴店のお客様の栄養補給に、プロテインバーの卸売のご提案でご連絡いたしました。卸価格：1本351円"), true);
   assert.equal(isSalesPitch("御社の業務に合わせた動く試作を1つ、無料でお作りします。"), true);
+  // 「貴社」と書かない営業（決まり文句で見分ける。2026-12-18）
+  assert.equal(isSalesPitch("突然のご連絡失礼いたします。チラシのデザイン制作をしている◯◯と申します。写真を送っていただくだけで無料でお見積りします。※今後のご案内が不要な場合は「不要」とだけご返信ください。"), true);
+  assert.equal(isSalesPitch("ジム・フィットネス事業者様の集客をお手伝いしている◯◯と申します。体験予約が21件から55件に増えた支援先もあり、15分ほどお話しできませんか？"), true);
   // お客さまの相談は営業にしない
   assert.equal(isSalesPitch("弊社の社員向けに、出張パーソナルトレーニングをお願いできますか。人数は5名ほどです。"), false);
   assert.equal(isSalesPitch("父親（70代）の体力が落ちていて、出張パーソナルをお願いしたいです。"), false);
   assert.equal(isSalesPitch("貴社のトレーナーさんに来ていただけますか。ご提案いただけると助かります。"), false);
+  assert.equal(isSalesPitch("はじめまして。長期のパーソナルトレーニングを受けたいです。条件に応じた契約内容と費用のお見積もりをご提示いただけますと幸いです。正式契約前の面談・体験の可否も教えてください。"), false);
+  assert.equal(isSalesPitch("母の家事のお手伝いをしている時間が長く、運動の時間が取れません。週1回だけでも来ていただけますか。"), false);
   // 営業は外した行として入る。ふつうの人は hidden を付けない
   const base = { kind: "lead", source: "contact_form", key: "email:a@example.com", firstAtMs: 0, lastInMs: 0 };
   assert.equal(newRow({ ...base, pitch: true }, 1).hidden, true);
