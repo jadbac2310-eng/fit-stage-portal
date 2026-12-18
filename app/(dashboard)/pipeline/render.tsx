@@ -9,6 +9,24 @@ import type { PipelineKind } from "@/lib/pipeline-types";
 import { getWhatsappMessages } from "@/lib/whatsapp-inbox";
 import { waTypeLabel, type WaChatLine } from "@/lib/whatsapp-logic";
 import { normPhone } from "@/lib/join-match";
+import { headers } from "next/headers";
+import { whatsappWebhookKey } from "@/lib/whatsapp-key";
+import { createAdminClient } from "@/lib/supabase";
+
+/** 管理者に出す「WhatsApp をつなぐ」の中身（受け口の URL と、最後に届いた時刻） */
+async function whatsappSetup(): Promise<{ url?: string; lastAt?: string; tableMissing: boolean }> {
+  const key = whatsappWebhookKey();
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host");
+  const url = key && host ? `https://${host}/api/whatsapp/webhook?key=${key}` : undefined;
+  try {
+    const { data, error } = await createAdminClient().from("whatsapp_messages").select("sent_at").order("sent_at", { ascending: false }).limit(1);
+    if (error) return { url, tableMissing: true };
+    return { url, lastAt: (data?.[0] as { sent_at?: string } | undefined)?.sent_at, tableMissing: false };
+  } catch {
+    return { url, tableMissing: true };
+  }
+}
 
 /** WhatsApp の人の、やりとり（両方向）。開いた行の中に出す。1人40通まで */
 async function whatsappChats(entries: Awaited<ReturnType<typeof loadPipeline>>["entries"], en: boolean): Promise<Record<string, WaChatLine[]>> {
@@ -80,6 +98,7 @@ export async function renderPipeline(
 
   const renderedAt = new Date().getTime();
   const chats = kind === "lead" ? await whatsappChats(entries, lang === "en") : {};
+  const waSetup = kind === "lead" && isAdmin ? await whatsappSetup() : undefined;
 
   return (
     <PipelineView
@@ -94,6 +113,7 @@ export async function renderPipeline(
       failed={!!report.failed}
       now={renderedAt}
       chats={chats}
+      waSetup={waSetup}
     />
   );
 }

@@ -128,7 +128,7 @@ function useAction() {
 }
 
 export function PipelineView({
-  isAdmin, canEdit, entries, kind, showHidden, tableMissing, mailProblem, failed, now, chats = {},
+  isAdmin, canEdit, entries, kind, showHidden, tableMissing, mailProblem, failed, now, chats = {}, waSetup,
 }: {
   isAdmin: boolean;
   /** 直せる人か（管理者・サム・野口）。ほかのスタッフは見るだけ（lib/pipeline-access.ts） */
@@ -145,6 +145,8 @@ export function PipelineView({
   now: number;
   /** WhatsApp の人のやりとり（行の id → 古い順） */
   chats?: Record<string, WaChatLine[]>;
+  /** 管理者だけ：WhatsApp をつなぐための URL と、最後に届いた時刻 */
+  waSetup?: { url?: string; lastAt?: string; tableMissing: boolean };
 }) {
   const t = useT();
   const lang = useLang();
@@ -241,6 +243,8 @@ export function PipelineView({
                 "People talking to us on LINE, email or the contact form who are not clients yet. The colored tag above each name shows where you're talking (green = studio LINE, dark green = on-site LINE, teal = WhatsApp, navy = FIT STAGE email, gold = website contact form). Reply in each app. Email replies mark them \"Replied\" automatically; on LINE, WhatsApp etc., press \"Replied\" after you answer. WhatsApp, Instagram and Threads are not imported, so add them by hand.",
               )}
           </p>
+
+          {waSetup && <WhatsappSetup s={waSetup} lang={lang} t={t} />}
 
           <div className="bg-white border border-[var(--portal-line)] px-3 py-2">
             <p className="text-[11px] font-bold text-gray-600 mb-1.5">{t("いまどこまで進んでいるか（押すと、その人だけ出ます）", "Where everyone is (tap to show only them)")}</p>
@@ -446,6 +450,45 @@ function Row({ e, step, isAdmin, canEdit, lang, t, open, onToggle, chat }: {
       </button>
       {open && <Editor e={e} isAdmin={isAdmin} canEdit={canEdit} lang={lang} t={t} chat={chat} />}
     </li>
+  );
+}
+
+/** 管理者だけ：WhatsApp（360dialog）をつなぐ手順と、受け口の URL のコピー（2026-12-18） */
+function WhatsappSetup({ s, lang, t }: { s: { url?: string; lastAt?: string; tableMissing: boolean }; lang: Lang; t: T }) {
+  const [copied, setCopied] = useState(false);
+  const connected = !!s.lastAt;
+  const copy = async () => {
+    if (!s.url) return;
+    try { await navigator.clipboard.writeText(s.url); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* コピーできない端末 */ }
+  };
+  return (
+    <details className="border border-[var(--portal-line)] bg-white" open={!connected}>
+      <summary className="cursor-pointer select-none px-3 py-2 text-xs font-bold text-gray-800 flex items-center gap-2">
+        <span className={cn("inline-block border font-bold text-[11px] px-1.5", "bg-[#128C7E] text-white border-[#128C7E]")}>WhatsApp</span>
+        {connected
+          ? t(`つながっています（最後に届いた ${jst(s.lastAt, lang, true)}）`, `Connected (last message ${jst(s.lastAt, lang, true)})`)
+          : t("WhatsApp をつなぐ（管理者だけに出ています）", "Connect WhatsApp (admins only)")}
+      </summary>
+      <div className="px-3 pb-3 text-xs text-gray-700 space-y-2 leading-relaxed">
+        {s.tableMissing && <p className="text-red-700">{t("まだ WhatsApp を残す表がありません。先に表を作ってください。", "The WhatsApp table does not exist yet.")}</p>}
+        <ol className="list-decimal pl-5 space-y-1">
+          <li>{t("360dialog の画面で、番号を足したら「API Settings」→ Webhook の鉛筆を押す。", 'In 360dialog, open the number\'s "API Settings" and edit the webhook.')}</li>
+          <li>{t("下の URL をそのまま貼って「Save」。メールに届く確認のコードを入れる。", 'Paste the URL below, press "Save", then enter the code sent by email.')}</li>
+          <li>{t("つないでから24時間以内に保存すると、過去6か月のやりとりも自動で入る。", "Saving within 24 hours of connecting also imports the past 6 months.")}</li>
+        </ol>
+        {s.url ? (
+          <div className="flex items-center gap-2">
+            <code className="flex-1 min-w-0 truncate border border-[var(--portal-line)] bg-gray-50 px-2 py-1 text-[11px]">{s.url.replace(/key=.*/, "key=••••••••")}</code>
+            <button type="button" onClick={copy} className="shrink-0 border border-[var(--portal-navy)] bg-navy-900 px-2.5 py-1 text-xs font-bold text-white">
+              {copied ? t("コピーしました", "Copied") : t("URL をコピー", "Copy URL")}
+            </button>
+          </div>
+        ) : (
+          <p className="text-red-700">{t("合言葉を作れません（Vercel に CRON_SECRET がありません）。", "Cannot make the key (CRON_SECRET is missing).")}</p>
+        )}
+        <p className="text-[11px] text-gray-500">{t("URL の最後は合言葉なので、ほかの人に送らないでください。", "The end of the URL is a secret key — don't share it.")}</p>
+      </div>
+    </details>
   );
 }
 

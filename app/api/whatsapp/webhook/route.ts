@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { parseWhatsappWebhook, safeEqual, verifyMetaSignature } from "@/lib/whatsapp-logic";
 import { saveWhatsappRows } from "@/lib/whatsapp-inbox";
+import { whatsappWebhookKey } from "@/lib/whatsapp-key";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,7 +14,7 @@ export const dynamic = "force-dynamic";
  * Meta の設定：コールバック URL＝https://（ポータル）/api/whatsapp/webhook、確認トークン＝Vercel の WHATSAPP_VERIFY_TOKEN。
  * 受け取る項目：messages・smb_message_echoes・history。
  * 確かめ方：Meta から直接なら X-Hub-Signature-256（WHATSAPP_APP_SECRET）。業者を通して回してもらうときは
- * URL の ?key=（WHATSAPP_WEBHOOK_KEY）。どちらも合わなければ 401 で何も残さない。
+ * URL の ?key=（lib/whatsapp-key.ts。管理者が新規のお客さまの画面でコピーする）。どちらも合わなければ 401 で何も残さない。
  */
 
 /** Meta の「コールバック URL の確認」 */
@@ -28,7 +29,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const raw = await req.text();
   const okSig = verifyMetaSignature(process.env.WHATSAPP_APP_SECRET, raw, req.headers.get("x-hub-signature-256"));
-  const okKey = safeEqual(req.nextUrl.searchParams.get("key"), process.env.WHATSAPP_WEBHOOK_KEY);
+  const okKey = safeEqual(req.nextUrl.searchParams.get("key"), whatsappWebhookKey());
   if (!okSig && !okKey) return NextResponse.json({ error: "invalid signature" }, { status: 401 });
 
   let body: unknown;
