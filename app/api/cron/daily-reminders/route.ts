@@ -22,6 +22,7 @@ import { getTasks } from "@/lib/tasks";
 import { CHIEF } from "@/app/(dashboard)/ai-office/departments";
 import { sendTrialReminderMails } from "@/lib/trial-reminder-mail";
 import { syncPipeline } from "@/lib/pipeline";
+import { runSurveys } from "@/lib/surveys";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -50,6 +51,14 @@ export async function GET(req: NextRequest) {
   const fromVercelCron = req.headers.get("x-vercel-cron-schedule") !== null;
   if (!fromVercelCron && jstParts(now).hour < SEND_HOUR) {
     return NextResponse.json({ ok: true, sent: 0, waiting: true });
+  }
+
+  // お客さまアンケート（lib/surveys.ts）。ふだんは数分おきの line-reminders から動く。ここは止まっていたとき用の予備
+  try {
+    const r = await runSurveys(now);
+    console.log("[daily-reminders] アンケート", r);
+  } catch (e) {
+    console.error("[daily-reminders] アンケートで失敗", e);
   }
 
   // お客様への体験の前日リマインドメール（2026-12-06〜。lib/trial-reminder-mail.ts）。

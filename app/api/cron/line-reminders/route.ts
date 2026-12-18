@@ -6,6 +6,7 @@ import { fetchSentKeys, markSent, jstDateLabel, jstTimeStr, staffNotifyEnabled, 
 import { scheduleLink } from "@/lib/line-login";
 import { checkMailAgentHeartbeat } from "@/lib/ai-mail";
 
+import { runSurveys } from "@/lib/surveys";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
@@ -22,6 +23,9 @@ export async function GET(req: NextRequest) {
   if (!authorized(req)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   // AIメール担当（VPS のワーカー）が止まっていないか。リマインドを止めていても見る（2026-11-21）
   await checkMailAgentHeartbeat().catch((e) => console.error("[line-reminders] AIメール担当の確認で失敗", e));
+  // お客さまアンケート（2026-12-18〜。lib/surveys.ts）。体験の当日の夜・毎月1日に作って、メールのあるお客様へ送る。
+  // スタッフへの LINE を止めていても動く（止めるときは CUSTOMER_SURVEY=off）。何度呼ばれても二重にならない
+  await runSurveys().catch((e) => console.error("[line-reminders] アンケートで失敗", e));
   // 既定は有効。無料枠(月200通)が苦しいときは LINE_NOTIFY_REMINDER=off で全員ぶん止められる。
   // 担当者ごとに止めたいときは、担当者マスタの「レッスンのリマインドを受け取る」を外す（下のループで見る）。
   if (!staffNotifyEnabled("reminder")) return NextResponse.json({ ok: true, sent: 0, disabled: true });

@@ -29,6 +29,7 @@ import {
   UserPlus,
   UserCheck,
   Contact,
+  MessageSquareHeart,
   type LucideIcon,
 } from "lucide-react";
 
@@ -88,6 +89,8 @@ export const NAV_GROUPS: NavGroup[] = [
     { label: "お客様の記入", en: "Customer forms", href: "/intake", icon: ClipboardCheck, desc: "HPの体験予約・確認事項の同意・入会フォームから届いたものを、新しい順に1つで", descEn: "Trial bookings, consents and membership forms from the website, newest first" },
     { label: "入会申し込み", en: "Applications",   href: "/master/applications", icon: FileSignature, hidden: true, parentHref: "/intake", desc: "HPの入会フォームから届いた申込書", descEn: "Membership forms sent from the website" },
     { label: "同意の記録", en: "Consent records", href: "/master/consents",     icon: ClipboardCheck, hidden: true, parentHref: "/intake", desc: "届いた確認事項への同意。ここから体験レッスンを登録できる", descEn: "Consents received. You can register a trial from here" },
+    // アンケートの回答（2026-12-18）。見られるのは管理者と「お客さまの通知」を受ける人だけ（画面の中で止める）
+    { label: "お客さまの声", en: "Customer feedback", href: "/voices", icon: MessageSquareHeart, desc: "体験のあと・月1回のアンケートの回答と点数。メールが無いお客様へ LINE で送るリストもここ", descEn: "Answers and scores from the trial and monthly surveys, plus the list to send by LINE" },
     { label: "ホテル営業", en: "Hotel sales",     href: "/sales",               icon: Building2, desc: "大阪・京都のホテルへの営業先の記録", descEn: "Hotel sales targets in Osaka and Kyoto" },
   ] },
   { title: "受信（LINE・メール）", en: "Inbox (LINE / email)", items: [
