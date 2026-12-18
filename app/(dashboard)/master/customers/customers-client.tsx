@@ -190,6 +190,7 @@ function CustomerForm({
   const isFct = sales === FCT_SALES_VALUE;
   // FCTのお客さまは「お客さまの単価」を入れてもらい、FCTから入る額はこちらで計算して見せる
   const [price, setPrice] = useState(defaultValues?.singleSessionPrice?.toString() ?? "");
+  const [englishOn, setEnglishOn] = useState(!!defaultValues?.englishPriceFrom);
   // 歩合率は会場（FCT店舗）で決まるので、ある率ぶんだけ見込みを並べる
   const fctPays = isFct
     ? fctRates.map((rate) => ({ rate, pay: fctLessonPay(parseInt(price, 10) || null, rate) }))
@@ -353,6 +354,39 @@ function CustomerForm({
         </select>
         <p className="text-xs text-gray-400 mt-1">{tt("レッスンを登録するとき、終了の時刻がこの長さで入ります（その回だけ変えることもできます）。", "When adding a lesson, the end time is set by this length (you can change it per lesson).")}</p>
       </div>
+
+      {/* 英語の出張の料金（2026-12-18〜）。チェックした日（または入れた日）以降の出張の体験・単発を 11,000円で計算する */}
+      {!isFct && (
+        <div>
+          <label className="flex items-center gap-2 text-sm font-medium text-gray-700">
+            <input
+              type="checkbox"
+              name="englishPrice"
+              checked={englishOn}
+              onChange={(e) => setEnglishOn(e.target.checked)}
+              className="h-4 w-4"
+            />
+            {tt("英語で受けるお客さま（英語の出張の料金）", "Trains in English (English on-site price)")}
+          </label>
+          {englishOn && (
+            <div className="mt-1.5">
+              <label className={labelClass}>{tt("英語の料金を使い始める日", "English price starts on")}</label>
+              <input
+                name="englishPriceFrom"
+                type="date"
+                defaultValue={defaultValues?.englishPriceFrom ?? ""}
+                className={inputClass}
+              />
+            </div>
+          )}
+          <p className="text-xs text-gray-400 mt-1">
+            {tt(
+              "この日以降の出張の体験・単発を、1名60分 11,000円（体験2名は15,000円）で計算します。新しいお客さまは今日（空のままで今日）、今いるお客さまは 2027-03-01 を入れてください。回数券は、売るときの金額で決まります。",
+              "On-site trials and single sessions from this date are priced at ¥11,000 per 60 min (pair trial ¥15,000). New clients: today (leave empty for today). Existing clients: 2027-03-01. Packs use the price entered when sold.",
+            )}
+          </p>
+        </div>
+      )}
 
       {/* 都度単価。FCTのお客さまも「お客さまが払う単価」を入れる（売上はそこから自動計算） */}
       <div>

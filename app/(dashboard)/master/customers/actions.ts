@@ -73,6 +73,15 @@ function errMessage(e: unknown, fallback: string): string {
   return fallback;
 }
 
+/** 英語の出張の料金を使い始める日。チェックが無ければ null（日本語の料金） */
+function readEnglishPriceFrom(formData: FormData): string | null {
+  if (formData.get("englishPrice") !== "on") return null;
+  const d = (formData.get("englishPriceFrom") as string | null)?.trim() ?? "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(d)) return d;
+  // 日付が空なら、今日（日本時間）から
+  return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
 export async function createCustomerAction(formData: FormData): Promise<CustomerActionResult> {
   try {
     await requireAdmin();
@@ -86,12 +95,13 @@ export async function createCustomerAction(formData: FormData): Promise<Customer
     const note             = (formData.get("note")             as string)?.trim() || undefined;
     const sspRaw           = (formData.get("singleSessionPrice") as string)?.trim();
     const singleSessionPrice = sspRaw ? parseInt(sspRaw, 10) : undefined;
+    const englishPriceFrom = readEnglishPriceFrom(formData) ?? undefined;
     const { salesMemberId, salesChannel } = readSales(formData);
 
     if (!fullName) return { ok: false, error: await localizeError("氏名を入力してください") };
 
     const created = await addCustomer({
-      fullName, email, dateOfBirth, address, phoneNumber, desiredStartDate, singleSessionPrice,
+      fullName, email, dateOfBirth, address, phoneNumber, desiredStartDate, singleSessionPrice, englishPriceFrom,
       salesMemberId: salesMemberId ?? undefined, salesChannel,
       agreedToTerms: false, status: "trial", customerType, note,
       lessonMinutes: readLessonMinutes(formData) ?? undefined,
@@ -124,6 +134,7 @@ export async function updateCustomerAction(id: string, formData: FormData): Prom
     await updateCustomer(id, {
       fullName, email, dateOfBirth, address, phoneNumber, desiredStartDate, customerType, note,
       singleSessionPrice, salesMemberId, salesChannel,
+      englishPriceFrom: readEnglishPriceFrom(formData),
       lessonMinutes: readLessonMinutes(formData),
       ...readBilling(formData),
     });

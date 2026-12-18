@@ -12,6 +12,7 @@ import { planSessions, type CustomerPlanRecord } from "./customer-plans-types";
 import {
   getLessonFee, TRAINER_RATE, SALES_RATE, contractBonusFor, TRIAL_LESSON_COURSE_NAME,
   ONSITE_TRIAL_COURSE_NAME, ONSITE_TRIAL_PAIR_COURSE_NAME, isOnsiteTrialPrice,
+  isEnglishPriceOn, englishOnsiteSinglePrice, ENGLISH_ONSITE_TRIAL_PRICE, ENGLISH_ONSITE_TRIAL_PAIR_PRICE,
   STORE_PAIR_TRIAL_COURSE_NAME, isStorePairTrialPeriod,
   ONLINE_TRAINER_RATE, ONLINE_TRAINING_PAY, ONLINE_TRAINING_PAY_FROM, NEW_ONLINE_TRAINER_RATE, isOnlineTrainerRateLesson,
 } from "./commissions-types";
@@ -237,6 +238,9 @@ export function resolveLessonFee(lesson: Lesson, ctx: CommissionContext): number
     const cust = ctx.customers.find((c) => c.id === lesson.customerId);
     const amount = resolveSingleLessonAmount(lesson.amount, cust?.singleSessionPrice);
     if (amount != null) return amount;
+    // 英語で受ける出張（顧客の「英語の料金を使い始める日」以降）は 11,000円（2026-12-18〜）
+    const en = englishOnsiteSinglePrice(cust, lesson);
+    if (en != null) return en;
   }
 
   // フォールバック: プランマスタの標準単価 → 従来の固定単価表（旧コース名の互換用）
@@ -348,15 +352,22 @@ export function resolveStorePairTrialFee(ctx: Pick<CommissionContext, "lessonFee
  * 店舗の体験で備考に「利用人数: 2名」とあるものは 9,900円（2名合計。2026-11-01 以降に実施する分。isStorePairTrialPeriod）。
  */
 export function resolveTrialFee(
-  trial: Pick<TrialLesson, "course" | "amount"> & Partial<Pick<TrialLesson, "deliveryMode" | "createdAt" | "note" | "scheduledAt">>,
-  ctx: Pick<CommissionContext, "lessonFees">,
+  trial: Pick<TrialLesson, "course" | "amount"> & Partial<Pick<TrialLesson, "deliveryMode" | "createdAt" | "note" | "scheduledAt" | "customerId">>,
+  ctx: Pick<CommissionContext, "lessonFees"> & Partial<Pick<CommissionContext, "customers">>,
 ): number {
   if (trial.amount != null) return trial.amount;
   const course = trial.course;
   if (course && course !== TRIAL_LESSON_COURSE_NAME) {
     return ctx.lessonFees?.[course] ?? getLessonFee(course);
   }
-  if (isOnsiteTrialPrice(trial)) return resolveOnsiteTrialFee(ctx, isPairTrialNote(trial.note));
+  if (isOnsiteTrialPrice(trial)) {
+    // 英語で受ける出張の体験は 1名 11,000円・2名 15,000円（顧客の「英語の料金を使い始める日」以降。2026-12-18〜）
+    const cust = trial.customerId ? ctx.customers?.find((c) => c.id === trial.customerId) : undefined;
+    if (isEnglishPriceOn(cust, trial.scheduledAt)) {
+      return isPairTrialNote(trial.note) ? ENGLISH_ONSITE_TRIAL_PAIR_PRICE : ENGLISH_ONSITE_TRIAL_PRICE;
+    }
+    return resolveOnsiteTrialFee(ctx, isPairTrialNote(trial.note));
+  }
   if (isStorePairTrialPeriod(trial) && isPairTrialNote(trial.note)) return resolveStorePairTrialFee(ctx);
   return resolveTrialLessonFee(ctx);
 }

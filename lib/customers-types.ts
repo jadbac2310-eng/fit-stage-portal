@@ -36,6 +36,8 @@ export interface Customer {
   phoneNumber?: string;
   desiredStartDate?: string;
   singleSessionPrice?: number;  // 都度プランの単価（顧客ごと・管理者入力）
+  /** 英語の出張の料金（1名60分 11,000円）を使い始める日（YYYY-MM-DD・日本時間）。空なら日本語の料金（2026-12-18〜） */
+  englishPriceFrom?: string;
   salesMemberId?: string;       // 担当営業（members.id）。FCT経由の場合は付かない
   salesChannel?: SalesChannel;  // 自社 / FCT経由（未設定は自社あつかい）
   billingName?: string;         // 請求書の宛名（上書き。未設定なら fullName）

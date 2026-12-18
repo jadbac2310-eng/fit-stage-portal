@@ -10,6 +10,7 @@ import { courseToPaymentType, isBillableLessonStatus, resolveSingleLessonAmount,
 import type { TrialLesson } from "./trial-lessons-types";
 import { trialCourseLabel } from "./trial-lessons-types";
 import { resolveTrialFee } from "./commissions";
+import { englishOnsiteSinglePrice } from "./commissions-types";
 import { enrollmentFeeOf } from "./enrollment-fee";
 import { paymentKey, type Payment, type PaymentSourceType, type Receivable } from "./payments-types";
 export type { Payment, PaymentSourceType, Receivable } from "./payments-types";
@@ -219,6 +220,7 @@ export function buildReceivables(
     const amount = l.amount
       ?? data.tieredPrices?.[l.id]
       ?? resolveSingleLessonAmount(null, cust?.singleSessionPrice)
+      ?? englishOnsiteSinglePrice(cust, l)
       ?? singleSessionFee;
     if (amount <= 0) continue; // 0円は請求も入金も発生しないので入金管理には出さない
     items.push({
@@ -236,7 +238,7 @@ export function buildReceivables(
     const cust = data.customers.find((c) => c.id === t.customerId);
     // FCT経由のお客さまはお客さまから直接もらわないので、入金管理には出さない
     if (isFctCustomer(cust)) continue;
-    const amount = resolveTrialFee(t, { lessonFees: data.lessonFees ?? {} });
+    const amount = resolveTrialFee(t, { lessonFees: data.lessonFees ?? {}, customers: data.customers });
     if (amount <= 0) continue;   // 無料体験は請求も入金も発生しない
     items.push({
       sourceType: "trial_lesson", sourceId: t.id, customerId: t.customerId,

@@ -10,6 +10,7 @@ import type { TrialLesson } from "./trial-lessons-types";
 import { courseToPaymentType, isBillableLessonStatus, resolveSingleLessonAmount, isFreeLesson, DELIVERY_MODE_LABEL, type DeliveryMode } from "./lessons-types";
 import { TRIAL_LESSON_COURSE_NAME } from "./commissions-types";
 import { resolveTrialFee } from "./commissions";
+import { englishOnsiteSinglePrice } from "./commissions-types";
 import type { PlanMaster } from "./plans-master-types";
 import { buildLessonFeeMap, planUnitPrice } from "./plans-master-types";
 
@@ -329,6 +330,7 @@ export function buildInvoice(
     const amount = l.amount
       ?? data.tieredPrices?.[l.id]
       ?? resolveSingleLessonAmount(null, customer.singleSessionPrice)
+      ?? englishOnsiteSinglePrice(customer, l)
       ?? fees.single;
     lines.push({ date: l.scheduledAt.slice(0, 10), label: deliveryLabel(l.deliveryMode), amount });
   }
@@ -341,7 +343,7 @@ export function buildInvoice(
       date: t.scheduledAt.slice(0, 10),
       // 請求書には体験であることも、支払い方法（都度など）も書かない
       label: deliveryLabel(t.deliveryMode),
-      amount: resolveTrialFee(t, { lessonFees: fees.lessonFees }),
+      amount: resolveTrialFee(t, { lessonFees: fees.lessonFees, customers: [customer] }),
     });
   }
 

@@ -15,6 +15,46 @@ export const LESSON_PRICE: Record<string, number> = {
   "出張体験レッスン2名": 13500, // 出張の体験・2名（通常の出張2名60分と同じ額。2名合計）
 };
 
+/**
+ * 英語で受ける出張の料金（2026-12-18 尚樹「英語パーソナル値上げ 11,000円」）。
+ * HP の英語ページと同じ：1名60分 11,000円・体験も同じ（1名 11,000円／2名 15,000円）。
+ * 顧客の「英語の料金を使い始める日」（customers.english_price_from）以降の回だけに使う。
+ * 新しい英語のお客様は登録した日、今いる英語のお客様は 2027-03-01 から。
+ */
+export const ENGLISH_ONSITE_SINGLE_PRICE = 11000;
+export const ENGLISH_ONSITE_TRIAL_PRICE = 11000;
+export const ENGLISH_ONSITE_TRIAL_PAIR_PRICE = 15000;
+
+/** 日本時間の日付（YYYY-MM-DD） */
+function jstDate(iso: string): string | null {
+  const t = new Date(iso).getTime();
+  if (!Number.isFinite(t)) return null;
+  return new Date(t + 9 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
+/** その回（scheduledAt）に、このお客さまの英語の料金が効いているか */
+export function isEnglishPriceOn(
+  cust: { englishPriceFrom?: string | null } | null | undefined,
+  scheduledAt: string | null | undefined,
+): boolean {
+  const from = cust?.englishPriceFrom;
+  if (!from || !scheduledAt) return false;
+  const d = jstDate(scheduledAt);
+  return d != null && d >= from.slice(0, 10);
+}
+
+/**
+ * 単発の回の、英語の出張の料金。英語の料金が効いている出張の回なら 11,000円、ほかは null。
+ * この回だけの金額・段階単価・顧客の都度単価が入っていれば、そちらが先（呼び出し側で先に見る）。
+ */
+export function englishOnsiteSinglePrice(
+  cust: { englishPriceFrom?: string | null } | null | undefined,
+  lesson: { deliveryMode?: string | null; scheduledAt?: string | null },
+): number | null {
+  return lesson.deliveryMode === "onsite" && isEnglishPriceOn(cust, lesson.scheduledAt)
+    ? ENGLISH_ONSITE_SINGLE_PRICE : null;
+}
+
 // 体験レッスンのコース名（歩合計算・プランマスタでの単価キーとして使用）
 export const TRIAL_LESSON_COURSE_NAME = "体験レッスン";
 
