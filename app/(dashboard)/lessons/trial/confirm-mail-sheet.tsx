@@ -11,7 +11,7 @@ import { makeT, type Lang } from "@/lib/i18n";
 import { parseTrialNote } from "@/lib/trial-note";
 import type { TrialLesson } from "@/lib/trial-lessons-types";
 import { buildConfirmMail, storeForTrial, hintsFromApplication, isPair } from "@/lib/trial-confirm-mail";
-import { isOnsiteTrialPrice } from "@/lib/commissions-types";
+import { isOnsiteTrialPrice, isEnglishPriceOn } from "@/lib/commissions-types";
 import { sendTrialConfirmMailAction, suggestTrialPersonalNoteAction } from "./actions";
 
 /** お客様の「予約を確認しました」ボタン（lib/trial-confirm-token.ts）の状態 */
@@ -52,9 +52,11 @@ export function ConfirmedBadge({ confirmState, sent }: { confirmState?: TrialCon
  * 開いたときに自動で下書きが入る（AIで作文。lib/trial-personal-note.ts）。下の目印を見ながら直せる。
  * 本文はそのまま直接直すこともできる。
  */
-export function ConfirmMailSheet({ lesson, email, storeName, mailFrom, sent, confirmState, onClose }: {
+export function ConfirmMailSheet({ lesson, email, englishPriceFrom, storeName, mailFrom, sent, confirmState, onClose }: {
   lesson: TrialLesson;
   email?: string;
+  /** お客さまの「英語の料金を使い始める日」（顧客マスタ。2026-12-18〜） */
+  englishPriceFrom?: string | null;
   storeName?: string;          // 店舗マスタの名前（予約に店舗が入っているとき）
   mailFrom: string | null;     // 送信元の Gmail（未設定なら Gmail で開く）
   sent?: { at: string; by?: string };
@@ -69,7 +71,8 @@ export function ConfirmMailSheet({ lesson, email, storeName, mailFrom, sent, con
   const get = (l: string) => items.find((x) => x.label === l)?.value;
   const store = storeForTrial(lesson.deliveryMode, storeName, get("希望店舗"), lesson.location);
   const onsitePrice = isOnsiteTrialPrice(lesson);
-  const hints = useMemo(() => hintsFromApplication(items, { onsitePrice }), [items, onsitePrice]);
+  const englishPrice = onsitePrice && isEnglishPriceOn({ englishPriceFrom }, lesson.scheduledAt);
+  const hints = useMemo(() => hintsFromApplication(items, { onsitePrice, englishPrice }), [items, onsitePrice, englishPrice]);
 
   const [to, setTo] = useState(email ?? "");
   const [personalNote, setPersonalNote] = useState("");
@@ -94,6 +97,7 @@ export function ConfirmMailSheet({ lesson, email, storeName, mailFrom, sent, con
     trainerName: lesson.trainerMemberName,
     pair: isPair(get("利用人数")),
     onsitePrice,
+    englishPrice,
     onsite: lesson.deliveryMode === "onsite",
     personalNote,
     confirmUrl: confirmState?.url,

@@ -823,6 +823,7 @@ function LessonRow({ lesson, customers, members, rentalGyms, stores, fctStores, 
   const mailSheet = mailOpen ? (
     <ConfirmMailSheet lesson={lesson} mailFrom={mailFrom} sent={mailSent} confirmState={confirmState}
       email={customers.find((c) => c.id === lesson.customerId)?.email}
+      englishPriceFrom={customers.find((c) => c.id === lesson.customerId)?.englishPriceFrom}
       storeName={stores.find((st) => st.id === lesson.storeId)?.name}
       onClose={() => setMailOpen(false)} />
   ) : null;
@@ -970,6 +971,7 @@ function LessonCard({ lesson, customers, members, rentalGyms, stores, fctStores,
   const mailSheet = mailOpen ? (
     <ConfirmMailSheet lesson={lesson} mailFrom={mailFrom} sent={mailSent} confirmState={confirmState}
       email={customers.find((c) => c.id === lesson.customerId)?.email}
+      englishPriceFrom={customers.find((c) => c.id === lesson.customerId)?.englishPriceFrom}
       storeName={stores.find((st) => st.id === lesson.storeId)?.name}
       onClose={() => setMailOpen(false)} />
   ) : null;

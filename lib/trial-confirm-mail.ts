@@ -105,6 +105,8 @@ export interface ConfirmMailInput {
   pair?: boolean;
   /** 出張の体験料金（9,900円）でご案内するか（lib/commissions-types.ts の isOnsiteTrialPrice） */
   onsitePrice?: boolean;
+  /** 英語で受ける出張の料金（1名 11,000円・2名 15,000円）でご案内するか（顧客の「英語の料金を使い始める日」以降。2026-12-18〜） */
+  englishPrice?: boolean;
   /** 出張の体験か（こちらから伺う。持ち物の言い方と、下のLINEを出張用にする） */
   onsite?: boolean;
   /** お客様の申込内容に合わせた一言（空なら入れない） */
@@ -160,7 +162,10 @@ export function buildConfirmMail(i: ConfirmMailInput): { subject: string; body: 
     "■ 体験料金",
     // 店舗：1名 6,600円／ペア 9,900円。出張：1名 9,900円／2名 13,500円（2026-11-18〜。HPの料金と同じにする）
     i.onsitePrice
-      ? (i.pair ? "13,500円（税込・2名合計）" : "9,900円（税込）")
+      ? (i.englishPrice
+          // 英語で受ける出張の体験（2026-12-18〜）：1名 11,000円／2名 15,000円
+          ? (i.pair ? "15,000円（税込・2名合計）" : "11,000円（税込）")
+          : (i.pair ? "13,500円（税込・2名合計）" : "9,900円（税込）"))
       : (i.pair ? "9,900円（税込・2名合計）" : "6,600円（税込）"),
     "お支払いは、現金・クレジットカード・PayPay がご利用いただけます。",
     "",
@@ -199,13 +204,13 @@ export function buildConfirmMail(i: ConfirmMailInput): { subject: string; body: 
  * 申込内容から「一言足したほうがよさそうな点」を拾う（画面に目印として出すだけ。本文には勝手に入れない）。
  * 駐車場・人数・日時の補足・ご要望など、定型文では答えられないもの。
  */
-export function hintsFromApplication(items: { label: string; value: string }[], opts?: { onsitePrice?: boolean }): string[] {
+export function hintsFromApplication(items: { label: string; value: string }[], opts?: { onsitePrice?: boolean; englishPrice?: boolean }): string[] {
   const get = (l: string) => items.find((x) => x.label === l)?.value?.trim() ?? "";
   const hints: string[] = [];
   const parking = get("駐車場");
   if (parking && !/不要|使わない|なし|徒歩|電車/.test(parking)) hints.push(`駐車場：「${parking}」→ 停める場所の案内を一言`);
   const people = get("利用人数");
-  if (isPair(people)) hints.push(`利用人数：「${people}」→ ${opts?.onsitePrice ? "2名の料金（13,500円・2名合計）" : "ペア料金（9,900円・2名合計）"}で入れています。お連れ様のお名前があれば一言`);
+  if (isPair(people)) hints.push(`利用人数：「${people}」→ ${opts?.onsitePrice ? (opts?.englishPrice ? "2名の料金（15,000円・2名合計）" : "2名の料金（13,500円・2名合計）") : "ペア料金（9,900円・2名合計）"}で入れています。お連れ様のお名前があれば一言`);
   const note = get("日時の補足");
   if (note) hints.push(`日時の補足：「${note}」`);
   const wish = get("詳しい内容・ご要望");

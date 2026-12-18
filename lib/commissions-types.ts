@@ -55,6 +55,23 @@ export function englishOnsiteSinglePrice(
     ? ENGLISH_ONSITE_SINGLE_PRICE : null;
 }
 
+/**
+ * オンラインの料金（2026-12-15 尚樹「外国語は6600円、日本語は5500にしよか」。HP の /service/online/・/en/online/ と同じ）。
+ * 金額を入れていないオンラインの回は、日本語 5,500円、英語のお客さま（「英語の料金を使い始める日」が入っている人）は 6,600円で計算する。
+ * それまでは出張の単発（9,900円）で計算されていた（2026-12-18 に直した。オンラインの回はそれまで0件）。
+ */
+export const ONLINE_JA_PRICE = 5500;
+export const ONLINE_EN_PRICE = 6600;
+
+/** 単発の回の、オンラインの料金。オンラインの回なら日本語 5,500円／英語 6,600円、ほかは null */
+export function onlineSinglePrice(
+  cust: { englishPriceFrom?: string | null } | null | undefined,
+  lesson: { deliveryMode?: string | null; course?: string | null },
+): number | null {
+  if (lesson.deliveryMode !== "online" && lesson.course !== "オンラインパーソナル") return null;
+  return cust?.englishPriceFrom ? ONLINE_EN_PRICE : ONLINE_JA_PRICE;
+}
+
 // 体験レッスンのコース名（歩合計算・プランマスタでの単価キーとして使用）
 export const TRIAL_LESSON_COURSE_NAME = "体験レッスン";
 

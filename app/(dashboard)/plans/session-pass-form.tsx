@@ -19,7 +19,7 @@ import { useLang } from "@/components/i18n/lang-provider";
 import { makeT, type Lang } from "@/lib/i18n";
 
 /** メニューのボタンの英語（メモ欄に入る名前 passMenuName は日本語のまま） */
-const PASS_MENU_GROUP_EN: Record<PassMenuGroup, string> = { store: "Studio", outcall: "On-site" };
+const PASS_MENU_GROUP_EN: Record<PassMenuGroup, string> = { store: "Studio", outcall: "On-site", outcall_en: "On-site (English)" };
 function menuLabel(label: string, lang: Lang): string {
   if (lang !== "en") return label;
   const m = label.match(/^(\d+)名(\d+)分$/);
@@ -108,8 +108,8 @@ export function SessionPassForm({
 
   return (
     <div className="bg-amber-50 rounded-xl p-3 border border-amber-200 space-y-3">
-      <div className="grid grid-cols-3 gap-1.5">
-        {(["store", "outcall", "custom"] as const).map((g) => (
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+        {(["store", "outcall", "outcall_en", "custom"] as const).map((g) => (
           <button key={g} type="button" onClick={() => pickGroup(g)} className={chip(group === g)}>
             {g === "custom" ? tt("その他", "Other") : lang === "en" ? PASS_MENU_GROUP_EN[g] : PASS_MENU_GROUP_LABEL[g]}
           </button>

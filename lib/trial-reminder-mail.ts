@@ -2,7 +2,7 @@ import { getTrialLessons } from "./trial-lessons";
 import { getCustomer } from "./customers";
 import { getStores } from "./stores";
 import { parseTrialNote } from "./trial-note";
-import { isOnsiteTrialPrice } from "./commissions-types";
+import { isOnsiteTrialPrice, isEnglishPriceOn } from "./commissions-types";
 import {
   storeForTrial, isPair, jstSlotLabel, confirmMailHtml, CONFIRM_BUTTON_LINE,
   OWNER_NAME, FITSTAGE_TEL, STORE_LINE_URL, ONSITE_LINE_URL, type StoreInfo,
@@ -62,6 +62,8 @@ export interface ReminderMailInput {
   trainerName?: string;
   pair?: boolean;
   onsitePrice?: boolean;
+  /** 英語で受ける出張の料金（1名 11,000円・2名 15,000円）か（2026-12-18〜） */
+  englishPrice?: boolean;
   onsite?: boolean;
   /** まだ「予約を確認しました」が押されていなければ、そのリンク */
   confirmUrl?: string;
@@ -106,7 +108,10 @@ export function buildReminderMail(i: ReminderMailInput): { subject: string; body
       : []),
     "■ 体験料金",
     i.onsitePrice
-      ? (i.pair ? "13,500円（税込・2名合計）" : "9,900円（税込）")
+      ? (i.englishPrice
+          // 英語で受ける出張の体験（2026-12-18〜）：1名 11,000円／2名 15,000円
+          ? (i.pair ? "15,000円（税込・2名合計）" : "11,000円（税込）")
+          : (i.pair ? "13,500円（税込・2名合計）" : "9,900円（税込）"))
       : (i.pair ? "9,900円（税込・2名合計）" : "6,600円（税込）"),
     "お支払いは、現金・クレジットカード・PayPay がご利用いただけます。",
     "",
@@ -187,6 +192,7 @@ export async function sendTrialReminderMails(now: Date = new Date()): Promise<{ 
       trainerName: t.trainerMemberName,
       pair: isPair(get("利用人数")),
       onsitePrice: isOnsiteTrialPrice(t),
+      englishPrice: isOnsiteTrialPrice(t) && isEnglishPriceOn(customer, t.scheduledAt),
       onsite: t.deliveryMode === "onsite",
       confirmUrl,
     });

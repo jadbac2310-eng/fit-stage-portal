@@ -12,7 +12,7 @@ import { planSessions, type CustomerPlanRecord } from "./customer-plans-types";
 import {
   getLessonFee, TRAINER_RATE, SALES_RATE, contractBonusFor, TRIAL_LESSON_COURSE_NAME,
   ONSITE_TRIAL_COURSE_NAME, ONSITE_TRIAL_PAIR_COURSE_NAME, isOnsiteTrialPrice,
-  isEnglishPriceOn, englishOnsiteSinglePrice, ENGLISH_ONSITE_TRIAL_PRICE, ENGLISH_ONSITE_TRIAL_PAIR_PRICE,
+  isEnglishPriceOn, englishOnsiteSinglePrice, onlineSinglePrice, ENGLISH_ONSITE_TRIAL_PRICE, ENGLISH_ONSITE_TRIAL_PAIR_PRICE,
   STORE_PAIR_TRIAL_COURSE_NAME, isStorePairTrialPeriod,
   ONLINE_TRAINER_RATE, ONLINE_TRAINING_PAY, ONLINE_TRAINING_PAY_FROM, NEW_ONLINE_TRAINER_RATE, isOnlineTrainerRateLesson,
 } from "./commissions-types";
@@ -241,6 +241,9 @@ export function resolveLessonFee(lesson: Lesson, ctx: CommissionContext): number
     // 英語で受ける出張（顧客の「英語の料金を使い始める日」以降）は 11,000円（2026-12-18〜）
     const en = englishOnsiteSinglePrice(cust, lesson);
     if (en != null) return en;
+    // オンラインは日本語 5,500円・英語 6,600円（2026-12-18〜。それまでは都度の 9,900円で計算されていた）
+    const on = onlineSinglePrice(cust, lesson);
+    if (on != null) return on;
   }
 
   // フォールバック: プランマスタの標準単価 → 従来の固定単価表（旧コース名の互換用）

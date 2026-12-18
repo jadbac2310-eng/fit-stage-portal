@@ -10,7 +10,7 @@ import { courseToPaymentType, isBillableLessonStatus, resolveSingleLessonAmount,
 import type { TrialLesson } from "./trial-lessons-types";
 import { trialCourseLabel } from "./trial-lessons-types";
 import { resolveTrialFee } from "./commissions";
-import { englishOnsiteSinglePrice } from "./commissions-types";
+import { englishOnsiteSinglePrice, onlineSinglePrice } from "./commissions-types";
 import { enrollmentFeeOf } from "./enrollment-fee";
 import { paymentKey, type Payment, type PaymentSourceType, type Receivable } from "./payments-types";
 export type { Payment, PaymentSourceType, Receivable } from "./payments-types";
@@ -221,6 +221,7 @@ export function buildReceivables(
       ?? data.tieredPrices?.[l.id]
       ?? resolveSingleLessonAmount(null, cust?.singleSessionPrice)
       ?? englishOnsiteSinglePrice(cust, l)
+      ?? onlineSinglePrice(cust, l)
       ?? singleSessionFee;
     if (amount <= 0) continue; // 0円は請求も入金も発生しないので入金管理には出さない
     items.push({
