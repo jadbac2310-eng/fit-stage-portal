@@ -229,6 +229,28 @@ export function contactedAfter(outTimes: number[], firstAtMs: number | undefined
   return outTimes.some((t) => t > firstAtMs);
 }
 
+/**
+ * 会社からの売り込み（営業）のメール・お問い合わせか（2026-12-18 尚樹「この渡部大地ってどこ？」＝集客代行の会社の営業が
+ * HP のお問い合わせフォームから届き、新規のお客さまに入っていた）。
+ * 12/18 までに届いたお問い合わせ11件で確かめた：「貴社・御社・貴店・貴ジム」と書いてくるのは全部営業（集客代行・AI検索対策・
+ * ホームページ制作・アプリ開発・商品の卸）で、お客さまは書いていなかった。
+ * 決まり：「貴社」などがあって売り込みの言葉が1つ以上、または「貴社」が無くても売り込みの言葉が3つ以上。
+ * 「ご提案」はお客さまも使う（「ご提案いただけると」）ので入れていない。迷うものは営業としない（お客さまを取りこぼさないため）。
+ */
+const PITCH_WORDS = [
+  "成果報酬", "完全成果", "見込み顧客", "見込顧客", "リード獲得", "集客支援", "集客代行", "営業支援", "マーケティング支援",
+  "AI検索", "SEO", "MEO", "掲載料", "掲載ページ", "資料請求", "初期費用", "月額固定費", "無料診断", "診断ツール", "事例",
+  "代理店", "広告運用", "業務提携", "卸売", "卸価格", "掛け率", "営業担当", "ホームページ制作", "サイト制作",
+  "ホームページを拝見", "サイトを拝見", "試作", "開発を請け負",
+];
+
+export function isSalesPitch(text: string): boolean {
+  const t = (text ?? "").replace(/\s+/g, "");
+  const hits = PITCH_WORDS.filter((w) => t.includes(w)).length;
+  const kisha = /(貴社|御社|貴店|貴ジム)/.test(t);
+  return (kisha && hits >= 1) || hits >= 3;
+}
+
 /** お客さまではないと分かっている会社のドメイン（取引先・営業のメール） */
 export const LEAD_BLOCKED_DOMAINS = ["grantia.co.jp", "freeside.co.jp", "logical-design.co.jp", "fitstage.jp"];
 
@@ -324,6 +346,8 @@ export interface EntryFacts {
   trial?: boolean;
   /** 入会している（お客さまだけ） */
   joined?: boolean;
+  /** 会社からの売り込み（営業）。新しく入れるときは「外した行」にする（isSalesPitch） */
+  pitch?: boolean;
   threadIds?: string[];
 }
 
@@ -362,6 +386,7 @@ export function newRow(f: EntryFacts, now: number): Record<string, unknown> {
     interview_at: iso(interviewAtMs),
     status: statusFor(f.kind, contacted, interviewAtMs, f, now),
     gmail_thread_ids: [...new Set(f.threadIds ?? [])],
+    ...(f.pitch ? { hidden: true } : {}),
   };
 }
 

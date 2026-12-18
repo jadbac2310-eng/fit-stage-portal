@@ -261,3 +261,22 @@ test("進み具合の目盛り", () => {
   assert.deepEqual(L.stageIndex("applicant", "declined"), { index: -1, total: 5 });
   assert.deepEqual(L.stageIndex("lead", "trial"), { index: 2, total: 4 });
 });
+
+// 2026-12-18：会社からの売り込みは、新規のお客さまに入れても「外した行」にする
+test("売り込み（営業）の見分け", async () => {
+  const { isSalesPitch, newRow } = await jiti.import("../lib/pipeline-logic.ts");
+  // 集客代行の営業（HP のお問い合わせから届いた形）
+  assert.equal(isSalesPitch("株式会社◯◯の渡部です。貴社のサービスに興味のある見込み顧客を、1件3,000円からの完全成果報酬でご紹介させていただけないでしょうか？初期費用や月額固定費は一切かかりません。"), true);
+  assert.equal(isSalesPitch("貴ジムのホームページについても、AI検索対策が不足している項目をまとめてご提示できます。導入事例をご覧ください。"), true);
+  assert.equal(isSalesPitch("突然のご連絡失礼いたします。ホームページ制作を行っている◯◯と申します。御社のホームページを拝見しました。"), true);
+  assert.equal(isSalesPitch("貴店のお客様の栄養補給に、プロテインバーの卸売のご提案でご連絡いたしました。卸価格：1本351円"), true);
+  assert.equal(isSalesPitch("御社の業務に合わせた動く試作を1つ、無料でお作りします。"), true);
+  // お客さまの相談は営業にしない
+  assert.equal(isSalesPitch("弊社の社員向けに、出張パーソナルトレーニングをお願いできますか。人数は5名ほどです。"), false);
+  assert.equal(isSalesPitch("父親（70代）の体力が落ちていて、出張パーソナルをお願いしたいです。"), false);
+  assert.equal(isSalesPitch("貴社のトレーナーさんに来ていただけますか。ご提案いただけると助かります。"), false);
+  // 営業は外した行として入る。ふつうの人は hidden を付けない
+  const base = { kind: "lead", source: "contact_form", key: "email:a@example.com", firstAtMs: 0, lastInMs: 0 };
+  assert.equal(newRow({ ...base, pitch: true }, 1).hidden, true);
+  assert.equal("hidden" in newRow(base, 1), false);
+});

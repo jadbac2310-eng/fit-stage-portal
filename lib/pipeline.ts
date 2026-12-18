@@ -6,7 +6,7 @@ import { lineMessageTypeLabel } from "./line-inbox-types";
 import { getMembers } from "./members";
 import {
   applicantFromFormMail, applicantFromWebhook, autoApplicantStatus, autoLeadStatus, advanceStatus, contactFormInfo,
-  contactedAfter, emailKey, findInterview, isBlockedLeadAddress, lineKey, manualKey, newRow, normEmail, patchRow,
+  contactedAfter, emailKey, findInterview, isBlockedLeadAddress, isSalesPitch, lineKey, manualKey, newRow, normEmail, patchRow,
   type EntryFacts, type ScheduleEvent, type StoredRow,
 } from "./pipeline-logic";
 import type { PipelineEntry, PipelineSyncReport } from "./pipeline-types";
@@ -134,6 +134,7 @@ function mergeFacts(map: Map<string, EntryFacts>, f: EntryFacts): void {
   }
   if (f.lastInMs !== undefined && (have.lastInMs === undefined || f.lastInMs > have.lastInMs)) have.lastInMs = f.lastInMs;
   for (const t of f.threadIds ?? []) if (!have.threadIds!.includes(t)) have.threadIds!.push(t);
+  if (f.pitch) have.pitch = true;
 }
 
 function clip(s: string | undefined, max: number): string {
@@ -183,6 +184,7 @@ function leadFactsFromMail(threads: InboxThread[], skip: Set<string>): EntryFact
       out.push({
         kind: "lead", source: "email", key: emailKey(email), name: m.fromName && m.fromName !== m.fromAddress ? m.fromName : undefined,
         email, detail: [clip(m.subject, 60), line].filter(Boolean).join("／") || undefined, firstAtMs: at, lastInMs: at, threadIds: [th.id],
+        pitch: isSalesPitch(`${m.subject ?? ""}\n${m.text ?? ""}`) || undefined,
       });
     }
   }
@@ -317,6 +319,7 @@ async function runSync(refreshAfter?: number): Promise<PipelineSyncReport> {
     mergeFacts(leads, {
       kind: "lead", source: "contact_form", key: emailKey(email), name: (c.from_name ?? "").trim() || undefined, email,
       phone: info.phone || undefined, detail: info.detail || undefined, firstAtMs: at, lastInMs: at,
+      pitch: isSalesPitch(`${c.subject ?? ""}\n${c.body_text ?? ""}`) || undefined,
     });
   }
 
