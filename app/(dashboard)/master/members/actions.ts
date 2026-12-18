@@ -1,4 +1,5 @@
 "use server";
+import { passwordProblem } from "@/lib/password-rules";
 import { localizeError } from "@/lib/run-action";
 
 import { revalidatePath } from "next/cache";
@@ -102,9 +103,8 @@ export async function createMember(formData: FormData): Promise<{ error: string 
   const callerIsAdmin = await getCurrentIsAdmin();
   const isAdmin = callerIsAdmin && formData.get("isAdmin") === "on";
 
-  if (password && password.length < 6) {
-    return { error: await localizeError("パスワードは6文字以上で入力してください") };
-  }
+  const pwProblem1 = password ? passwordProblem(password, email) : null;
+  if (pwProblem1) return { error: await localizeError(pwProblem1) };
 
   const avatarFile = formData.get("avatar") as File | null;
   let avatarUrl: string | undefined;
@@ -174,9 +174,8 @@ export async function updateMemberAction(id: string, formData: FormData): Promis
   const lessonReminder = formData.get("lessonReminder") === "on";
   const lineNotify     = formData.get("lineNotify")     === "on";
 
-  if (newPassword && newPassword.length < 6) {
-    return { error: await localizeError("パスワードは6文字以上で入力してください") };
-  }
+  const pwProblem2 = newPassword ? passwordProblem(newPassword, email ?? existing?.email) : null;
+  if (pwProblem2) return { error: await localizeError(pwProblem2) };
 
   const avatarFile = formData.get("avatar") as File | null;
   let avatarUrl: string | undefined;
@@ -254,4 +253,24 @@ export async function deleteMemberAction(id: string) {
   await deleteMember(id);
   await logActivity({ action: "delete", entityType: "member", entityId: id, summary: `担当者を削除: ${existing?.name ?? ""}` });
   revalidatePath("/master/members");
+}
+
+/**
+ * 2段階認証をやり直す（管理者だけ。2026-12-18〜）。その人の認証アプリの登録を消す。
+ * 次にログインしたとき、管理者なら QR からもう一度設定する。認証アプリを失くした・機種を替えたとき用。
+ */
+export async function resetMfaAction(id: string): Promise<{ ok: boolean; error?: string }> {
+  await requireAdmin();
+  const target = await getMember(id);
+  if (!target?.authUserId) return { ok: false, error: "ログイン用のアカウントがありません" };
+  const admin = createAdminClient();
+  const { data, error } = await admin.auth.admin.mfa.listFactors({ userId: target.authUserId });
+  if (error) return { ok: false, error: `読めませんでした：${error.message}` };
+  for (const f of data?.factors ?? []) {
+    const { error: e } = await admin.auth.admin.mfa.deleteFactor({ id: f.id, userId: target.authUserId });
+    if (e) return { ok: false, error: `消せませんでした：${e.message}` };
+  }
+  const me = await getCurrentMember();
+  await logActivity({ action: "update", entityType: "member", entityId: id, summary: `2段階認証をやり直し: ${target.name}`, memberId: me?.id, memberName: me?.name }).catch(() => {});
+  return { ok: true };
 }

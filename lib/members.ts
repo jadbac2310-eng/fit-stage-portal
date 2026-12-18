@@ -259,14 +259,36 @@ export async function getMemberByAuthUserId(authUserId: string): Promise<Member 
   return fromDb(data[0] as DbRow);
 }
 
-async function getCurrentMemberUncached(): Promise<Member | null> {
+/**
+ * 管理者は2段階認証が必須（2026-12-18 尚樹「パスワードのセキュリティ上げる」→「やって」）。
+ * 止めるとき（認証アプリを失くした管理者がほかにいない等の非常時）：Vercel の環境変数 ADMIN_MFA=off。
+ */
+export function adminMfaRequired(): boolean {
+  return (process.env.ADMIN_MFA ?? "").trim().toLowerCase() !== "off";
+}
+
+/** ログインしている人と、2段階認証が済んでいるか（aal2）。2段階認証の画面（/mfa）が使う */
+export async function getSessionMember(): Promise<{ member: Member | null; aal2: boolean }> {
   const supabase = await createAuthClient();
   // getUser() だと毎回 認証サーバーへの往復が1回増える（middleware でも確かめているので2回目）。
   // getClaims() は鍵が公開鍵方式なら手元で確かめる（違えば getUser() と同じ問い合わせになるだけ）。2026-12-01
   const { data } = await supabase.auth.getClaims();
   const userId = data?.claims?.sub;
-  if (!userId) return null;
-  return getMemberByAuthUserId(userId);
+  if (!userId) return { member: null, aal2: false };
+  const aal2 = (data?.claims as { aal?: string } | undefined)?.aal === "aal2";
+  return { member: await getMemberByAuthUserId(userId), aal2 };
+}
+
+/** 管理者なのに2段階認証が済んでいない（/mfa へ送る） */
+export function needsMfa(m: Pick<Member, "isAdmin"> | null, aal2: boolean): boolean {
+  return !!m && m.isAdmin && adminMfaRequired() && !aal2;
+}
+
+async function getCurrentMemberUncached(): Promise<Member | null> {
+  const { member, aal2 } = await getSessionMember();
+  // 管理者で2段階認証がまだなら、ログインしていない扱い（画面・サーバーアクションのどちらからも使えない）
+  if (needsMfa(member, aal2)) return null;
+  return member;
 }
 
 export async function getCurrentIsAdmin(): Promise<boolean> {

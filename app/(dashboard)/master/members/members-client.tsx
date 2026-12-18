@@ -1,5 +1,6 @@
 "use client";
 
+import { passwordProblem } from "@/lib/password-rules";
 import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useSubmitLock } from "@/lib/use-submit-lock";
@@ -8,7 +9,7 @@ import {
   Camera, User, Lock, Eye, EyeOff, KeyRound, ShieldCheck, Receipt, Crown, BellRing, CalendarClock, Cake, Languages,
 } from "lucide-react";
 import { Member } from "@/lib/members";
-import { createMember, updateMemberAction, deleteMemberAction } from "./actions";
+import { createMember, updateMemberAction, deleteMemberAction, resetMfaAction } from "./actions";
 import { cn } from "@/lib/cn";
 import { Avatar } from "@/components/ui/avatar";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
@@ -151,7 +152,7 @@ function PasswordSection({ isEdit, hasPassword }: { isEdit: boolean; hasPassword
         )}
       </div>
       <div>
-        <PasswordInput name="password" placeholder={isEdit ? "新しいパスワード" : "パスワード"} />
+        <PasswordInput name="password" placeholder={isEdit ? "新しいパスワード（12文字以上）" : "パスワード（12文字以上）"} />
         {/* 値追跡用の隠れinputは使わず、直接formDataから取得 */}
       </div>
       <div>
@@ -162,6 +163,28 @@ function PasswordSection({ isEdit, hasPassword }: { isEdit: boolean; hasPassword
           パスワードが一致しません
         </p>
       )}
+    </div>
+  );
+}
+
+// ─── 2段階認証のやり直し（管理者だけ。2026-12-18〜） ─────────
+function ResetMfaButton({ memberId, name }: { memberId: string; name: string }) {
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <span className="text-xs text-gray-500">2段階認証（認証アプリを失くした・機種を替えたとき）</span>
+      <button type="button" disabled={busy}
+        className="text-xs text-blue-600 hover:underline font-medium disabled:opacity-50"
+        onClick={async () => {
+          if (!window.confirm(`${name} さんの2段階認証をやり直しますか？ 次のログインで、認証アプリの設定からやり直します。`)) return;
+          setBusy(true);
+          const r = await resetMfaAction(memberId);
+          setBusy(false);
+          setMsg(r.ok ? "やり直しにしました" : (r.error ?? "できませんでした"));
+        }}>
+        {msg || "やり直す"}
+      </button>
     </div>
   );
 }
@@ -343,8 +366,8 @@ function MemberForm({
       setError("パスワードが一致しません");
       return;
     }
-    if (pw && pw.length < 6) {
-      setError("パスワードは6文字以上で入力してください");
+    if (pw && passwordProblem(pw)) {
+      setError(passwordProblem(pw)!);
       return;
     }
     setError("");
@@ -551,6 +574,7 @@ function MemberForm({
       {/* パスワード */}
       <div className="bg-gray-50 rounded-xl p-3 border border-gray-200">
         <PasswordSection isEdit={isEdit} hasPassword={!!defaultValues?.authUserId} />
+        {isAdmin && isEdit && defaultValues?.id && defaultValues?.authUserId && <ResetMfaButton memberId={defaultValues.id} name={defaultValues.name ?? ""} />}
       </div>
 
       {error && <p className="text-xs text-red-500">{error}</p>}

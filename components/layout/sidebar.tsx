@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ExternalLink, LogOut, X } from "lucide-react";
+import { ExternalLink, KeyRound, LogOut, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { visibleNavGroups, getActiveHref, navLabel, navGroupTitle, navDesc } from "./nav-config";
 import { useLang, useT } from "@/components/i18n/lang-provider";
@@ -110,6 +110,11 @@ export function Sidebar({
             <span className="text-sm font-medium text-white truncate">{userName}</span>
           </div>
         )}
+        {/* 自分のパスワードを変える（2026-12-18〜） */}
+        <Link href="/account" className="flex items-center gap-3 px-3 py-2 text-sm font-medium text-white/80 hover:bg-white/10 hover:text-white transition-colors w-full">
+          <KeyRound size={18} />
+          {t("パスワードを変える", "Change password")}
+        </Link>
         <button
           onClick={handleLogout}
           className="flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-white/80 hover:bg-white/10 hover:text-white transition-colors w-full"
