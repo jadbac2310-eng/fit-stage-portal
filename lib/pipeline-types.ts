@@ -36,6 +36,7 @@ export const SOURCE_LABELS: Record<string, { ja: string; en: string }> = {
   line:         { ja: "LINE",                   en: "LINE" },
   instagram:    { ja: "Instagram",              en: "Instagram" },
   threads:      { ja: "Threads",                en: "Threads" },
+  whatsapp:     { ja: "WhatsApp",               en: "WhatsApp" },
   phone:        { ja: "電話",                   en: "Phone" },
   manual:       { ja: "紹介・その他",           en: "Referral / other" },
   line_store:   { ja: "店舗の公式LINE",         en: "Studio LINE" },
@@ -56,6 +57,7 @@ export const SOURCE_TONE: Record<string, string> = {
   hp_form:      "bg-gold-500 text-white border-gold-500",
   instagram:    "bg-pink-600 text-white border-pink-600",
   threads:      "bg-black text-white border-black",
+  whatsapp:     "bg-[#128C7E] text-white border-[#128C7E]",
   phone:        "bg-white text-gray-800 border-gray-500",
   manual:       "bg-white text-gray-800 border-gray-500",
 };
@@ -65,10 +67,15 @@ export function sourceTone(source: string): string {
 }
 
 /** 手で足すときに選べる経路（応募者） */
-export const APPLICANT_MANUAL_SOURCES = ["instagram", "threads", "line", "email", "manual"] as const;
+export const APPLICANT_MANUAL_SOURCES = ["instagram", "threads", "whatsapp", "line", "email", "manual"] as const;
 
 /** 手で足すときに選べる経路（新規のお客さま。Instagram・Threads の DM は自動で取り込めないので手で） */
-export const LEAD_MANUAL_SOURCES = ["instagram", "threads", "line_store", "line_onsite", "email", "phone", "manual"] as const;
+export const LEAD_MANUAL_SOURCES = ["whatsapp", "instagram", "threads", "line_store", "line_onsite", "email", "phone", "manual"] as const;
+
+/** 返信が自動で記録される経路（Gmail で読める）。ほかは「返信済み」を手で押す */
+export function repliesTracked(source: string): boolean {
+  return source === "email" || source === "contact_form" || source === "hp_form";
+}
 
 export function statusLabel(kind: PipelineKind, status: string, en: boolean): string {
   const l = STATUS_LABELS[kind][status];

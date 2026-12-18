@@ -9,7 +9,7 @@ import { useLang, useT } from "@/components/i18n/lang-provider";
 import { weekdayLabel, type Lang, type T } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import {
-  APPLICANT_MANUAL_SOURCES, APPLICANT_STATUSES, LEAD_MANUAL_SOURCES, LEAD_STATUSES, sourceLabel, sourceTone, statusLabel,
+  APPLICANT_MANUAL_SOURCES, APPLICANT_STATUSES, LEAD_MANUAL_SOURCES, LEAD_STATUSES, repliesTracked, sourceLabel, sourceTone, statusLabel,
   type PipelineEntry, type PipelineKind,
 } from "@/lib/pipeline-types";
 import { nextStep, nextStepRank, stageIndex, type NextStep } from "@/lib/pipeline-logic";
@@ -234,8 +234,8 @@ export function PipelineView({
                 "Applications from the website form and emails sent directly to info@ are added automatically. Replying from Gmail marks them \"Contacted\"; a schedule entry with \"面談\" and their name fills in the interview time. Add Instagram etc. applicants by hand.",
               )
               : t(
-                "公式LINE・メール・HP のお問い合わせで話している、まだ顧客でない人です。名前の上の色の札が、どこでやりとりしているか（緑＝店舗の公式LINE、濃い緑＝出張の公式LINE、紺＝FIT STAGE のメール、金＝HPのお問い合わせ）。返信はそれぞれのアプリから。メールはこちらから返すと自動で「返信済み」、LINEは返したら「返信済み」を押してください。Instagram・Threads の DM は自動で入らないので「手で足す」から。",
-                "People talking to us on LINE, email or the contact form who are not clients yet. The colored tag above each name shows where you're talking (green = studio LINE, dark green = on-site LINE, navy = FIT STAGE email, gold = website contact form). Reply in each app. Email replies mark them \"Replied\" automatically; on LINE, press \"Replied\" after you answer. Instagram and Threads DMs are not imported, so add them by hand.",
+                "公式LINE・メール・HP のお問い合わせで話している、まだ顧客でない人です。名前の上の色の札が、どこでやりとりしているか（緑＝店舗の公式LINE、濃い緑＝出張の公式LINE、青緑＝WhatsApp、紺＝FIT STAGE のメール、金＝HPのお問い合わせ）。返信はそれぞれのアプリから。メールはこちらから返すと自動で「返信済み」、LINE・WhatsApp などは返したら「返信済み」を押してください。WhatsApp・Instagram・Threads は自動で入らないので「手で足す」から。",
+                "People talking to us on LINE, email or the contact form who are not clients yet. The colored tag above each name shows where you're talking (green = studio LINE, dark green = on-site LINE, teal = WhatsApp, navy = FIT STAGE email, gold = website contact form). Reply in each app. Email replies mark them \"Replied\" automatically; on LINE, WhatsApp etc., press \"Replied\" after you answer. WhatsApp, Instagram and Threads are not imported, so add them by hand.",
               )}
           </p>
 
@@ -510,6 +510,8 @@ function Editor({ e, isAdmin, canEdit, lang, t }: { e: PipelineEntry; isAdmin: b
           <span className="block text-[10px] text-gray-500 mt-0.5">
             {isLine
               ? t("LINEは返信が記録されないので、返したら「返信済み」を押してください。", "LINE replies are not recorded — press \"Replied\" after you answer.")
+              : !repliesTracked(e.source)
+              ? t(`${sourceLabel(e.source, false)}は返信が記録されないので、返したら押してください。`, `${sourceLabel(e.source, true)} replies are not recorded — press it after you answer.`)
               : e.contactedManual
                 ? t("手で決めた値です（自動では変わりません）。", "Set by hand (won't change automatically).")
                 : t("Gmail でこちらから送ると、自動で済みになります。", "Becomes done automatically when we email them from Gmail.")}
@@ -568,7 +570,7 @@ function AddApplicant({ kind, t, lang, onDone }: { kind: PipelineKind; t: T; lan
   const act = useAction();
   const lead = kind === "lead";
   const sources: readonly string[] = lead ? LEAD_MANUAL_SOURCES : APPLICANT_MANUAL_SOURCES;
-  const [f, setF] = useState({ name: "", source: "instagram", email: "", phone: "", area: "", detail: "", firstAt: "" });
+  const [f, setF] = useState({ name: "", source: lead ? "whatsapp" : "instagram", email: "", phone: "", area: "", detail: "", firstAt: "" });
   const set = (k: keyof typeof f) => (ev: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: ev.target.value });
   const field = "border border-[var(--portal-line)] bg-white px-2 py-1.5 text-sm w-full";
   const lbl = "block text-[11px] font-bold text-gray-600 mb-1";
@@ -576,7 +578,7 @@ function AddApplicant({ kind, t, lang, onDone }: { kind: PipelineKind; t: T; lan
     <div className="border border-[var(--portal-navy)] bg-white p-3 space-y-2">
       <p className="text-sm font-bold text-gray-900">
         {lead
-          ? t("新規のお客さまを手で足す（Instagram・Threads の DM・電話・紹介など）", "Add a new client by hand (Instagram / Threads DM, phone, referral…)")
+          ? t("新規のお客さまを手で足す（WhatsApp・Instagram・Threads・電話・紹介など）", "Add a new client by hand (WhatsApp, Instagram, Threads, phone, referral…)")
           : t("応募者を手で足す（Instagram・LINE・紹介など）", "Add an applicant by hand (Instagram, LINE, referral…)")}
       </p>
       <div className="grid gap-2 md:grid-cols-3">
@@ -591,7 +593,7 @@ function AddApplicant({ kind, t, lang, onDone }: { kind: PipelineKind; t: T; lan
         <label><span className={lbl}>{t("メール（あれば）", "Email (optional)")}</span><input type="email" className={field} value={f.email} onChange={set("email")} /></label>
         <label><span className={lbl}>{t("電話（あれば）", "Phone (optional)")}</span><input className={field} value={f.phone} onChange={set("phone")} maxLength={40} /></label>
         <label><span className={lbl}>{t("地域・希望エリア", "Area")}</span><input className={field} value={f.area} onChange={set("area")} maxLength={200} /></label>
-        <label className="md:col-span-3"><span className={lbl}>{lead ? t("ひとこと（Instagram のアカウント名・どんな相談か）", "Note (Instagram handle, what they asked)") : t("ひとこと（どんな人か）", "Note")}</span><input className={field} value={f.detail} onChange={set("detail")} maxLength={300} /></label>
+        <label className="md:col-span-3"><span className={lbl}>{lead ? t("ひとこと（WhatsApp の番号・Instagram のアカウント名・どんな相談か）", "Note (WhatsApp number, Instagram handle, what they asked)") : t("ひとこと（どんな人か）", "Note")}</span><input className={field} value={f.detail} onChange={set("detail")} maxLength={300} /></label>
       </div>
       <div className="flex items-center gap-2">
         <button
