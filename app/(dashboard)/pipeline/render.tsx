@@ -6,6 +6,35 @@ import type { PipelineSyncReport } from "@/lib/pipeline-types";
 import { PipelineView } from "./pipeline-view";
 import { canEditPipeline } from "@/lib/pipeline-access";
 import type { PipelineKind } from "@/lib/pipeline-types";
+import { getWhatsappMessages } from "@/lib/whatsapp-inbox";
+import { waTypeLabel, type WaChatLine } from "@/lib/whatsapp-logic";
+import { normPhone } from "@/lib/join-match";
+
+/** WhatsApp の人の、やりとり（両方向）。開いた行の中に出す。1人40通まで */
+async function whatsappChats(entries: Awaited<ReturnType<typeof loadPipeline>>["entries"], en: boolean): Promise<Record<string, WaChatLine[]>> {
+  const wa = entries.filter((e) => e.source === "whatsapp" && e.phone);
+  if (wa.length === 0) return {};
+  let msgs: Awaited<ReturnType<typeof getWhatsappMessages>> = [];
+  try {
+    msgs = await getWhatsappMessages({ sinceDays: 60, limit: 5000 });
+  } catch {
+    return {};
+  }
+  const byPhone = new Map<string, WaChatLine[]>();
+  for (const m of msgs) {
+    const k = normPhone(m.wa_id);
+    if (!k) continue;
+    const list = byPhone.get(k) ?? [];
+    list.push({ dir: m.direction, type: m.message_type, text: m.text ?? waTypeLabel(m.message_type, en), at: m.sent_at });
+    byPhone.set(k, list);
+  }
+  const out: Record<string, WaChatLine[]> = {};
+  for (const e of wa) {
+    const list = byPhone.get(normPhone(e.phone));
+    if (list && list.length > 0) out[e.id] = list.slice(-40);
+  }
+  return out;
+}
 
 /**
  * 応募者・新規のお客さま（2026-12-17 尚樹「トレーナー応募は全部ポータルにリストアップ。連絡がついているか、日程が決まっているかを
@@ -50,6 +79,7 @@ export async function renderPipeline(
   }
 
   const renderedAt = new Date().getTime();
+  const chats = kind === "lead" ? await whatsappChats(entries, lang === "en") : {};
 
   return (
     <PipelineView
@@ -63,6 +93,7 @@ export async function renderPipeline(
       mailProblem={report.mailProblem ? (isAdmin ? report.mailProblem : "hidden") : undefined}
       failed={!!report.failed}
       now={renderedAt}
+      chats={chats}
     />
   );
 }

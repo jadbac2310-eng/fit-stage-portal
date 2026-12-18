@@ -11,6 +11,7 @@ const PUBLIC_PATHS = [
   "/api/consent-webhook", // HPの確認事項のページの「同意する」ボタン（x-webhook-secret で検証・同意の記録とLINE通知）
   "/api/line/webhook",   // LINE Webhook（署名で検証）
   "/api/line/inbox/",    // お客様用の公式LINE（店舗・出張）の Webhook（アカウントごとの署名で検証・保存だけ）
+  "/api/whatsapp/webhook", // WhatsApp Business（Cloud API）の Webhook（Meta の署名か ?key= で検証・保存だけ）
   "/api/line/login",     // LINE通知からの自動ログイン（署名トークンで検証）
   "/api/cron/",          // Cron（CRON_SECRET で検証）
   "/trial-confirm",      // お客様が体験の確定メールの「予約を確認しました」から開く（署名つきリンクで検証）

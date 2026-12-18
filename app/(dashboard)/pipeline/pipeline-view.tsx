@@ -13,6 +13,7 @@ import {
   type PipelineEntry, type PipelineKind,
 } from "@/lib/pipeline-types";
 import { nextStep, nextStepRank, stageIndex, type NextStep } from "@/lib/pipeline-logic";
+import type { WaChatLine } from "@/lib/whatsapp-logic";
 import {
   addApplicantAction, refreshPipelineAction, setContactedAction, setHiddenAction, setInterviewAction, setMemoAction, setStatusAction,
 } from "./actions";
@@ -127,7 +128,7 @@ function useAction() {
 }
 
 export function PipelineView({
-  isAdmin, canEdit, entries, kind, showHidden, tableMissing, mailProblem, failed, now,
+  isAdmin, canEdit, entries, kind, showHidden, tableMissing, mailProblem, failed, now, chats = {},
 }: {
   isAdmin: boolean;
   /** 直せる人か（管理者・サム・野口）。ほかのスタッフは見るだけ（lib/pipeline-access.ts） */
@@ -142,6 +143,8 @@ export function PipelineView({
   failed: boolean;
   /** サーバーで描いた時刻（「送って○日」をサーバーと画面で同じにするため） */
   now: number;
+  /** WhatsApp の人のやりとり（行の id → 古い順） */
+  chats?: Record<string, WaChatLine[]>;
 }) {
   const t = useT();
   const lang = useLang();
@@ -308,7 +311,7 @@ export function PipelineView({
               <ul className="divide-y divide-[var(--portal-line)]">
                 {shown.map(({ e, s }) => (
                   <Row
-                    key={e.id} e={e} step={s} isAdmin={isAdmin} canEdit={canEdit} lang={lang} t={t}
+                    key={e.id} e={e} step={s} isAdmin={isAdmin} canEdit={canEdit} lang={lang} t={t} chat={chats[e.id]}
                     open={open === e.id} onToggle={() => setOpen(open === e.id ? null : e.id)}
                   />
                 ))}
@@ -370,8 +373,8 @@ function LastContact({ e, lang, t }: { e: PipelineEntry; lang: Lang; t: T }) {
   );
 }
 
-function Row({ e, step, isAdmin, canEdit, lang, t, open, onToggle }: {
-  e: PipelineEntry; step: NextStep; isAdmin: boolean; canEdit: boolean; lang: Lang; t: T; open: boolean; onToggle: () => void;
+function Row({ e, step, isAdmin, canEdit, lang, t, open, onToggle, chat }: {
+  e: PipelineEntry; step: NextStep; isAdmin: boolean; canEdit: boolean; lang: Lang; t: T; open: boolean; onToggle: () => void; chat?: WaChatLine[];
 }) {
   const en = lang === "en";
   const applicant = e.kind === "applicant";
@@ -441,12 +444,35 @@ function Row({ e, step, isAdmin, canEdit, lang, t, open, onToggle }: {
         <div className="hidden md:block"><LastContact e={e} lang={lang} t={t} /></div>
         <ChevronDown size={16} className={cn("hidden md:block text-gray-400 mt-0.5 transition-transform", open && "rotate-180")} />
       </button>
-      {open && <Editor e={e} isAdmin={isAdmin} canEdit={canEdit} lang={lang} t={t} />}
+      {open && <Editor e={e} isAdmin={isAdmin} canEdit={canEdit} lang={lang} t={t} chat={chat} />}
     </li>
   );
 }
 
-function Editor({ e, isAdmin, canEdit, lang, t }: { e: PipelineEntry; isAdmin: boolean; canEdit: boolean; lang: Lang; t: T }) {
+/** WhatsApp のやりとり（お客さま＝左の灰色、こちら＝右の紺）。返信はアプリから */
+function Chat({ lines, lang, t }: { lines: WaChatLine[]; lang: Lang; t: T }) {
+  return (
+    <div className="border border-[var(--portal-line)] bg-white">
+      <p className="px-2 py-1 border-b border-[var(--portal-line)] text-[11px] font-bold text-gray-600">
+        {t("WhatsApp のやりとり（新しいものが下・返信は WhatsApp Business アプリから）", "WhatsApp conversation (newest at the bottom; reply in the WhatsApp Business app)")}
+      </p>
+      <ul className="max-h-80 overflow-y-auto p-2 space-y-1.5">
+        {lines.map((m, i) => (
+          <li key={i} className={cn("flex", m.dir === "out" ? "justify-end" : "justify-start")}>
+            <div className={cn("max-w-[85%] px-2 py-1 text-xs whitespace-pre-wrap break-words", m.dir === "out" ? "bg-navy-900 text-white" : "bg-gray-100 text-gray-900")}>
+              {m.text}
+              <span className={cn("block text-[10px] tabular-nums mt-0.5", m.dir === "out" ? "text-white/70" : "text-gray-500")}>
+                {m.dir === "out" ? t("こちら ", "Us ") : ""}{jst(m.at, lang, true)}
+              </span>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function Editor({ e, isAdmin, canEdit, lang, t, chat }: { e: PipelineEntry; isAdmin: boolean; canEdit: boolean; lang: Lang; t: T; chat?: WaChatLine[] }) {
   const en = lang === "en";
   const applicant = e.kind === "applicant";
   const act = useAction();
@@ -466,7 +492,8 @@ function Editor({ e, isAdmin, canEdit, lang, t }: { e: PipelineEntry; isAdmin: b
           {e.phone && <a className="underline" href={`tel:${e.phone.replace(/[^\d+]/g, "")}`}>{e.phone}</a>}
         </p>
       )}
-      {e.detail && (isLine ? (
+      {chat && chat.length > 0 && <Chat lines={chat} lang={lang} t={t} />}
+      {!(chat && chat.length > 0) && e.detail && (isLine ? (
         <details className="text-xs text-gray-600">
           <summary className="cursor-pointer select-none text-gray-500">{t("最初に届いたメッセージを見る（こちらの返信はここに出ません）", "Show their first message (our replies don't appear here)")}</summary>
           <p className="mt-1 whitespace-pre-wrap break-words">{e.detail}</p>
@@ -510,6 +537,8 @@ function Editor({ e, isAdmin, canEdit, lang, t }: { e: PipelineEntry; isAdmin: b
           <span className="block text-[10px] text-gray-500 mt-0.5">
             {isLine
               ? t("LINEは返信が記録されないので、返したら「返信済み」を押してください。", "LINE replies are not recorded — press \"Replied\" after you answer.")
+              : e.source === "whatsapp"
+              ? t("WhatsApp は、ポータルとつないだあとは、アプリから返すと自動で「返信済み」になります。手で足した人は押してください。", "Once WhatsApp is connected, replying in the app marks this automatically. Press it for people added by hand.")
               : !repliesTracked(e.source)
               ? t(`${sourceLabel(e.source, false)}は返信が記録されないので、返したら押してください。`, `${sourceLabel(e.source, true)} replies are not recorded — press it after you answer.`)
               : e.contactedManual

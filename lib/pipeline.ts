@@ -3,6 +3,9 @@ import { createAdminClient, fetchAllRows } from "./supabase";
 import { loadMailInbox, type InboxThread } from "./mail-inbox";
 import { getInboxMessages } from "./line-inbox";
 import { lineMessageTypeLabel } from "./line-inbox-types";
+import { getWhatsappMessages } from "./whatsapp-inbox";
+import { formatWaPhone, groupWaLeads, whatsappKey } from "./whatsapp-logic";
+import { normPhone } from "./join-match";
 import { getMembers } from "./members";
 import {
   applicantFromFormMail, applicantFromWebhook, autoApplicantStatus, autoLeadStatus, advanceStatus, contactFormInfo,
@@ -199,6 +202,9 @@ type Sources = {
   events: ScheduleEvent[];
   memberEmails: Set<string>;
   customers: { id: string; email: string; status: string }[];
+  whatsapp: Awaited<ReturnType<typeof getWhatsappMessages>>;
+  /** 電話番号のある顧客（WhatsApp の人を番号で顧客とつなぐ） */
+  customerPhones: { id: string; phone: string; status: string }[];
 };
 
 async function safe<T>(label: string, p: Promise<T>, fallback: T): Promise<T> {
@@ -213,7 +219,7 @@ async function safe<T>(label: string, p: Promise<T>, fallback: T): Promise<T> {
 
 async function readSources(now: number, refreshAfter?: number): Promise<Sources> {
   const db = createAdminClient();
-  const [mail, line, contactForms, events, members, customers] = await Promise.all([
+  const [mail, line, contactForms, events, members, customers, whatsapp, customerPhones] = await Promise.all([
     safe("Gmail", loadMailInbox({ refreshAfter }), null),
     safe("公式LINEの受信", getInboxMessages({ sinceDays: LINE_DAYS, limit: 2000 }), []),
     safe("お問い合わせ", (async () => {
@@ -240,11 +246,18 @@ async function readSources(now: number, refreshAfter?: number): Promise<Sources>
       if (error) throw error;
       return (data ?? []).filter((c) => normEmail(c.email)).map((c) => ({ id: c.id, email: normEmail(c.email), status: c.status }));
     })(), []),
+    safe("WhatsApp", getWhatsappMessages({ sinceDays: LINE_DAYS, limit: 5000 }), []),
+    safe("顧客の電話", (async () => {
+      const { data, error } = await fetchAllRows<{ id: string; phone_number: string | null; status: string }>((f, t) =>
+        db.from("customers").select("id, phone_number, status").not("phone_number", "is", null).order("id", { ascending: true }).range(f, t));
+      if (error) throw error;
+      return (data ?? []).map((c) => ({ id: c.id, phone: normPhone(c.phone_number), status: c.status })).filter((c) => c.phone);
+    })(), [] as Sources["customerPhones"]),
   ]);
   return {
     threads: mail && mail.ok ? mail.threads : null,
     mailProblem: mail === null ? "unknown" : mail.ok ? undefined : mail.reason,
-    line, contactForms, events,
+    line, contactForms, events, whatsapp, customerPhones,
     memberEmails: new Set(members.map((m) => normEmail(m.email)).filter(Boolean)),
     customers,
   };
@@ -310,6 +323,16 @@ async function runSync(refreshAfter?: number): Promise<PipelineSyncReport> {
       firstAtMs: at, lastInMs: at,
     });
   }
+  // WhatsApp：お客さまの番号ごとに1行（お客さまから1通も届いていない番号は入れない）。
+  // アプリからこちらが送った返信（smb_message_echoes）も届くので、返信済み・最後のやりとりは自動で決まる。
+  for (const g of groupWaLeads(src.whatsapp)) {
+    mergeFacts(leads, {
+      kind: "lead", source: "whatsapp", key: whatsappKey(g.waId), name: g.name, phone: formatWaPhone(g.waId),
+      detail: clip(g.firstText, 100) || undefined, firstAtMs: g.firstAtMs, lastInMs: g.lastInMs, lastOutMs: g.lastOutMs,
+      contactedSeen: contactedAfter(g.outTimes, g.firstInMs) || undefined,
+      pitch: isSalesPitch(g.allText) || undefined,
+    });
+  }
   // HP のお問い合わせ
   for (const c of src.contactForms) {
     const email = normEmail(c.from_address);
@@ -330,8 +353,20 @@ async function runSync(refreshAfter?: number): Promise<PipelineSyncReport> {
   }
 
   const customerByEmail = new Map(src.customers.map((c) => [c.email, c]));
+  // 電話番号が同じ顧客が1人だけのときに、つなぐ（家族で同じ番号などはつながない）
+  const phoneCount = new Map<string, number>();
+  for (const c of src.customerPhones) phoneCount.set(c.phone, (phoneCount.get(c.phone) ?? 0) + 1);
+  const customerByPhone = new Map(src.customerPhones.filter((c) => phoneCount.get(c.phone) === 1).map((c) => [c.phone, c]));
+  const customerOf = (f: EntryFacts): { id: string; status: string } | undefined => {
+    const row = byKey.get(`lead|${f.key}`);
+    const byMail = customerByEmail.get(normEmail(f.email ?? row?.email));
+    if (byMail) return byMail;
+    if (f.source !== "whatsapp") return undefined; // 番号でつなぐのは WhatsApp の人だけ
+    const ph = normPhone(f.phone ?? row?.phone);
+    return ph ? customerByPhone.get(ph) : undefined;
+  };
   const leadCustomerIds = [...leads.values()]
-    .map((f) => customerByEmail.get(normEmail(f.email ?? byKey.get(`lead|${f.key}`)?.email)))
+    .map((f) => customerOf(f))
     .filter((c): c is NonNullable<typeof c> => !!c).map((c) => c.id);
   const trials = await safe("体験レッスン", trialCustomerIds([...new Set(leadCustomerIds)]), new Set<string>());
 
@@ -350,8 +385,8 @@ async function runSync(refreshAfter?: number): Promise<PipelineSyncReport> {
     if (f.kind === "applicant") {
       const name = row?.name || f.name || "";
       f.interviewAtMs = findInterview(name, src.events, now, firstAt);
-    } else if (email) {
-      const c = customerByEmail.get(email);
+    } else {
+      const c = customerOf(f);
       if (c) {
         f.joined = c.status === "active";
         f.trial = trials.has(c.id) || c.status === "trial";
@@ -371,8 +406,8 @@ async function runSync(refreshAfter?: number): Promise<PipelineSyncReport> {
         continue;
       }
       // まだ無い人：お客さまは、もう顧客（入会・退会）なら入れない
-      if (f.kind === "lead" && f.email) {
-        const c = customerByEmail.get(normEmail(f.email));
+      if (f.kind === "lead") {
+        const c = customerOf(f);
         if (c && (c.status === "active" || c.status === "inactive")) continue;
       }
       inserts.push(newRow(f, now));
