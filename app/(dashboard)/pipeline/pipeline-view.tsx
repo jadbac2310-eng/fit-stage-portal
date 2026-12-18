@@ -127,9 +127,11 @@ function useAction() {
 }
 
 export function PipelineView({
-  isAdmin, entries, kind, showHidden, tableMissing, mailProblem, failed, now,
+  isAdmin, canEdit, entries, kind, showHidden, tableMissing, mailProblem, failed, now,
 }: {
   isAdmin: boolean;
+  /** 直せる人か（管理者・サム・野口）。ほかのスタッフは見るだけ（lib/pipeline-access.ts） */
+  canEdit: boolean;
   entries: PipelineEntry[];
   /** トレーナー応募（applicant）か、新規のお客さま（lead）か。2026-12-17 に画面を分けた */
   kind: PipelineKind;
@@ -283,7 +285,7 @@ export function PipelineView({
                   {showHidden ? t("外した行を隠す", "Hide removed rows") : t("外した行も見る", "Show removed rows")}
                 </Link>
               )}
-              {tab === "applicant" && (
+              {tab === "applicant" && canEdit && (
                 <button
                   type="button" onClick={() => setAdding((v) => !v)}
                   className="inline-flex items-center gap-1 border border-[var(--portal-navy)] bg-navy-900 px-2.5 py-1.5 text-xs font-bold text-white"
@@ -294,7 +296,7 @@ export function PipelineView({
             </span>
           </div>
 
-          {adding && tab === "applicant" && <AddApplicant t={t} lang={lang} onDone={() => setAdding(false)} />}
+          {adding && tab === "applicant" && canEdit && <AddApplicant t={t} lang={lang} onDone={() => setAdding(false)} />}
 
           {shown.length === 0 ? (
             <p className="text-sm text-gray-500 bg-white border border-[var(--portal-line)] px-4 py-6 text-center">
@@ -306,7 +308,7 @@ export function PipelineView({
               <ul className="divide-y divide-[var(--portal-line)]">
                 {shown.map(({ e, s }) => (
                   <Row
-                    key={e.id} e={e} step={s} isAdmin={isAdmin} lang={lang} t={t}
+                    key={e.id} e={e} step={s} isAdmin={isAdmin} canEdit={canEdit} lang={lang} t={t}
                     open={open === e.id} onToggle={() => setOpen(open === e.id ? null : e.id)}
                   />
                 ))}
@@ -368,8 +370,8 @@ function LastContact({ e, lang, t }: { e: PipelineEntry; lang: Lang; t: T }) {
   );
 }
 
-function Row({ e, step, isAdmin, lang, t, open, onToggle }: {
-  e: PipelineEntry; step: NextStep; isAdmin: boolean; lang: Lang; t: T; open: boolean; onToggle: () => void;
+function Row({ e, step, isAdmin, canEdit, lang, t, open, onToggle }: {
+  e: PipelineEntry; step: NextStep; isAdmin: boolean; canEdit: boolean; lang: Lang; t: T; open: boolean; onToggle: () => void;
 }) {
   const en = lang === "en";
   const applicant = e.kind === "applicant";
@@ -436,12 +438,12 @@ function Row({ e, step, isAdmin, lang, t, open, onToggle }: {
         <div className="hidden md:block"><LastContact e={e} lang={lang} t={t} /></div>
         <ChevronDown size={16} className={cn("hidden md:block text-gray-400 mt-0.5 transition-transform", open && "rotate-180")} />
       </button>
-      {open && <Editor e={e} isAdmin={isAdmin} lang={lang} t={t} />}
+      {open && <Editor e={e} isAdmin={isAdmin} canEdit={canEdit} lang={lang} t={t} />}
     </li>
   );
 }
 
-function Editor({ e, isAdmin, lang, t }: { e: PipelineEntry; isAdmin: boolean; lang: Lang; t: T }) {
+function Editor({ e, isAdmin, canEdit, lang, t }: { e: PipelineEntry; isAdmin: boolean; canEdit: boolean; lang: Lang; t: T }) {
   const en = lang === "en";
   const applicant = e.kind === "applicant";
   const act = useAction();
@@ -468,6 +470,10 @@ function Editor({ e, isAdmin, lang, t }: { e: PipelineEntry; isAdmin: boolean; l
         </details>
       ) : <p className="text-xs text-gray-600 whitespace-pre-wrap break-words">{e.detail}</p>)}
 
+      {!canEdit && (
+        <p className="text-[11px] text-gray-500">{t("見るだけです。状況・連絡・面談の日時・メモを直せるのは、サム・野口・管理者です。", "View only. Sam, Aimi and admins can change status, contact, interview time and memo.")}</p>
+      )}
+      <fieldset disabled={!canEdit} className="m-0 min-w-0 border-0 p-0">
       <div className="grid gap-3 md:grid-cols-2">
         <label className="block">
           <span className="block text-[11px] font-bold text-gray-600 mb-1">{t("状況", "Status")}</span>
@@ -534,6 +540,7 @@ function Editor({ e, isAdmin, lang, t }: { e: PipelineEntry; isAdmin: boolean; l
             className={cn(small, "mt-1 bg-navy-900 text-white border-navy-900")}>{t("メモを保存", "Save memo")}</button>
         </div>
       </div>
+      </fieldset>
 
       <div className="flex flex-wrap items-center gap-2">
         {act.error && <p className="text-xs text-red-600">{act.error}</p>}

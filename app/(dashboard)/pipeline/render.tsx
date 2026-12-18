@@ -4,6 +4,7 @@ import { makeT } from "@/lib/i18n";
 import { loadPipeline, syncPipeline } from "@/lib/pipeline";
 import type { PipelineSyncReport } from "@/lib/pipeline-types";
 import { PipelineView } from "./pipeline-view";
+import { canEditPipeline } from "@/lib/pipeline-access";
 import type { PipelineKind } from "@/lib/pipeline-types";
 
 /**
@@ -53,6 +54,7 @@ export async function renderPipeline(
   return (
     <PipelineView
       isAdmin={isAdmin}
+      canEdit={canEditPipeline(me)}
       entries={entries}
       kind={kind}
       showHidden={showHidden}

@@ -11,6 +11,7 @@ const EXACT: Record<string, string> = {
   // ログイン・権限
   "ログインが必要です": "Please log in.",
   "ログインし直してください": "Please log in again.",
+  "見るだけの権限です（直せるのは、サム・野口・管理者です）": "View only. Sam, Aimi and admins can make changes here.",
   "管理者のみ操作できます": "Only an admin can do this.",
   "権限がありません（管理者のみ実行できます）": "You don't have permission (admins only).",
   "代表・管理者だけが操作できます": "Only the owner or an admin can do this.",

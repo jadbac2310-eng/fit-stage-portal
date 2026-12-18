@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { getCurrentMember, requireAdmin } from "@/lib/members";
+import { canEditPipeline } from "@/lib/pipeline-access";
 import { runAction, ActionError, type ActionResult } from "@/lib/run-action";
 import { isStatusOf, APPLICANT_MANUAL_SOURCES, type PipelineKind } from "@/lib/pipeline-types";
 import {
@@ -11,12 +12,19 @@ import {
 
 /**
  * 応募者・新規のお客さま（/pipeline）の手で直す所。
- * 状況・連絡・面談の日時・メモ・手で足す … 管理者とスタッフ（ログインしている担当者）。
+ * 状況・連絡・面談の日時・メモ・手で足す … 管理者と、lib/pipeline-access.ts の人（サム・野口。2026-12-17 尚樹）。ほかのスタッフは見るだけ。
+ * 「更新」（取り込み直し）… ログインしている担当者なら誰でも。
  * 一覧から外す・戻す … 管理者だけ。
  */
 
 async function requireMember(): Promise<void> {
   if (!(await getCurrentMember())) throw new ActionError("ログインし直してください");
+}
+
+async function requireEditor(): Promise<void> {
+  const me = await getCurrentMember();
+  if (!me) throw new ActionError("ログインし直してください");
+  if (!canEditPipeline(me)) throw new ActionError("見るだけの権限です（直せるのは、サム・野口・管理者です）");
 }
 
 async function guard(body: () => Promise<void>): Promise<void> {
@@ -48,7 +56,7 @@ export async function refreshPipelineAction(): Promise<ActionResult> {
 
 export async function setStatusAction(id: string, kind: PipelineKind, status: string): Promise<ActionResult> {
   return runAction(async () => {
-    await requireMember();
+    await requireEditor();
     if (status !== "auto" && !isStatusOf(kind, status)) throw new ActionError("状況の値が正しくありません");
     await guard(() => setPipelineStatus(id, status));
   });
@@ -56,7 +64,7 @@ export async function setStatusAction(id: string, kind: PipelineKind, status: st
 
 export async function setContactedAction(id: string, contacted: boolean): Promise<ActionResult> {
   return runAction(async () => {
-    await requireMember();
+    await requireEditor();
     await guard(() => setPipelineContacted(id, contacted));
   });
 }
@@ -64,7 +72,7 @@ export async function setContactedAction(id: string, contacted: boolean): Promis
 /** 面談の日時。空にすると、ポータルのスケジュールからの自動に戻る */
 export async function setInterviewAction(id: string, local: string): Promise<ActionResult> {
   return runAction(async () => {
-    await requireMember();
+    await requireEditor();
     const v = (local ?? "").trim();
     const iso = v ? jstLocalToISO(v) : null;
     if (v && !iso) throw new ActionError("日時の形が正しくありません");
@@ -74,7 +82,7 @@ export async function setInterviewAction(id: string, local: string): Promise<Act
 
 export async function setMemoAction(id: string, memo: string): Promise<ActionResult> {
   return runAction(async () => {
-    await requireMember();
+    await requireEditor();
     await guard(() => setPipelineMemo(id, memo ?? ""));
   });
 }
@@ -90,7 +98,7 @@ export async function addApplicantAction(input: {
   name: string; email?: string; phone?: string; area?: string; source: string; detail?: string; firstAt?: string;
 }): Promise<ActionResult> {
   return runAction(async () => {
-    await requireMember();
+    await requireEditor();
     const name = (input.name ?? "").trim().slice(0, 100);
     if (!name) throw new ActionError("名前を入れてください");
     const source = (APPLICANT_MANUAL_SOURCES as readonly string[]).includes(input.source) ? input.source : "manual";
