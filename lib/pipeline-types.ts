@@ -31,18 +31,44 @@ export const STATUS_LABELS: Record<PipelineKind, Record<string, { ja: string; en
 
 /** 経路（DB の値 → 表示） */
 export const SOURCE_LABELS: Record<string, { ja: string; en: string }> = {
-  hp_form:      { ja: "HPのフォーム",       en: "Website form" },
-  email:        { ja: "メール",             en: "Email" },
-  line:         { ja: "LINE",               en: "LINE" },
-  instagram:    { ja: "Instagram",          en: "Instagram" },
-  manual:       { ja: "手入力",             en: "Added by hand" },
-  line_store:   { ja: "店舗のLINE",         en: "Studio LINE" },
-  line_onsite:  { ja: "出張のLINE",         en: "On-site LINE" },
-  contact_form: { ja: "HPのお問い合わせ",   en: "Website contact form" },
+  hp_form:      { ja: "HPの応募フォーム",       en: "Website form" },
+  email:        { ja: "FIT STAGE のメール",     en: "FIT STAGE email" },
+  line:         { ja: "LINE",                   en: "LINE" },
+  instagram:    { ja: "Instagram",              en: "Instagram" },
+  threads:      { ja: "Threads",                en: "Threads" },
+  phone:        { ja: "電話",                   en: "Phone" },
+  manual:       { ja: "紹介・その他",           en: "Referral / other" },
+  line_store:   { ja: "店舗の公式LINE",         en: "Studio LINE" },
+  line_onsite:  { ja: "出張の公式LINE",         en: "On-site LINE" },
+  contact_form: { ja: "HPのお問い合わせ",       en: "Website contact form" },
 };
 
+/**
+ * 経路の色（一覧でいちばん目立たせる。2026-12-18 尚樹「メールなのか出張の LINE なのか店舗の LINE なのかはっきり」）
+ * LINE は緑（店舗＝塗り、出張＝濃い緑）、メールは濃紺、HPは金、Instagram は桃、Threads は黒。
+ */
+export const SOURCE_TONE: Record<string, string> = {
+  line_store:   "bg-[#06C755] text-white border-[#06C755]",
+  line_onsite:  "bg-emerald-900 text-white border-emerald-900",
+  line:         "bg-[#06C755] text-white border-[#06C755]",
+  email:        "bg-navy-900 text-white border-navy-900",
+  contact_form: "bg-gold-500 text-white border-gold-500",
+  hp_form:      "bg-gold-500 text-white border-gold-500",
+  instagram:    "bg-pink-600 text-white border-pink-600",
+  threads:      "bg-black text-white border-black",
+  phone:        "bg-white text-gray-800 border-gray-500",
+  manual:       "bg-white text-gray-800 border-gray-500",
+};
+
+export function sourceTone(source: string): string {
+  return SOURCE_TONE[source] ?? "bg-white text-gray-800 border-gray-500";
+}
+
 /** 手で足すときに選べる経路（応募者） */
-export const APPLICANT_MANUAL_SOURCES = ["instagram", "line", "email", "manual"] as const;
+export const APPLICANT_MANUAL_SOURCES = ["instagram", "threads", "line", "email", "manual"] as const;
+
+/** 手で足すときに選べる経路（新規のお客さま。Instagram・Threads の DM は自動で取り込めないので手で） */
+export const LEAD_MANUAL_SOURCES = ["instagram", "threads", "line_store", "line_onsite", "email", "phone", "manual"] as const;
 
 export function statusLabel(kind: PipelineKind, status: string, en: boolean): string {
   const l = STATUS_LABELS[kind][status];

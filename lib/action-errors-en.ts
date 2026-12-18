@@ -76,6 +76,7 @@ const EXACT: Record<string, string> = {
   "外注費は0以上の数字で入力してください": "Please enter the outsourcing cost (0 or more).",
   "訪問の日付と時刻を入れてください": "Please enter the visit date and time.",
   "名前を入れてください": "Please enter a name.",
+  "同じメールアドレスの人がもう一覧にいます": "Someone with this email address is already on the list.",
   "お名前を入れてください": "Please enter a name.",
   "お名前が空です": "The name is empty.",
   "氏名を入力してください": "Please enter a full name.",

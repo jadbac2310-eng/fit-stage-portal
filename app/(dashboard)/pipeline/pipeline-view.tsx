@@ -9,7 +9,7 @@ import { useLang, useT } from "@/components/i18n/lang-provider";
 import { weekdayLabel, type Lang, type T } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import {
-  APPLICANT_MANUAL_SOURCES, APPLICANT_STATUSES, LEAD_STATUSES, sourceLabel, statusLabel,
+  APPLICANT_MANUAL_SOURCES, APPLICANT_STATUSES, LEAD_MANUAL_SOURCES, LEAD_STATUSES, sourceLabel, sourceTone, statusLabel,
   type PipelineEntry, type PipelineKind,
 } from "@/lib/pipeline-types";
 import { nextStep, nextStepRank, stageIndex, type NextStep } from "@/lib/pipeline-logic";
@@ -234,8 +234,8 @@ export function PipelineView({
                 "Applications from the website form and emails sent directly to info@ are added automatically. Replying from Gmail marks them \"Contacted\"; a schedule entry with \"面談\" and their name fills in the interview time. Add Instagram etc. applicants by hand.",
               )
               : t(
-                "公式LINE・メール・HP のお問い合わせで話している、まだ顧客でない人です。メールはこちらから返すと自動で「返信済み」。LINEは返信が記録されないので、返したら「返信済み」を押してください。体験の予約・入会はメールアドレスで顧客とつながると自動で進みます。",
-                "People talking to us on LINE, email or the contact form who are not clients yet. Email replies mark them \"Replied\" automatically. LINE replies are not recorded, so press \"Replied\" after you answer on LINE. Trial bookings and joining update automatically when the email matches a client.",
+                "公式LINE・メール・HP のお問い合わせで話している、まだ顧客でない人です。名前の上の色の札が、どこでやりとりしているか（緑＝店舗の公式LINE、濃い緑＝出張の公式LINE、紺＝FIT STAGE のメール、金＝HPのお問い合わせ）。返信はそれぞれのアプリから。メールはこちらから返すと自動で「返信済み」、LINEは返したら「返信済み」を押してください。Instagram・Threads の DM は自動で入らないので「手で足す」から。",
+                "People talking to us on LINE, email or the contact form who are not clients yet. The colored tag above each name shows where you're talking (green = studio LINE, dark green = on-site LINE, navy = FIT STAGE email, gold = website contact form). Reply in each app. Email replies mark them \"Replied\" automatically; on LINE, press \"Replied\" after you answer. Instagram and Threads DMs are not imported, so add them by hand.",
               )}
           </p>
 
@@ -285,7 +285,7 @@ export function PipelineView({
                   {showHidden ? t("外した行を隠す", "Hide removed rows") : t("外した行も見る", "Show removed rows")}
                 </Link>
               )}
-              {tab === "applicant" && canEdit && (
+              {canEdit && (
                 <button
                   type="button" onClick={() => setAdding((v) => !v)}
                   className="inline-flex items-center gap-1 border border-[var(--portal-navy)] bg-navy-900 px-2.5 py-1.5 text-xs font-bold text-white"
@@ -296,7 +296,7 @@ export function PipelineView({
             </span>
           </div>
 
-          {adding && tab === "applicant" && canEdit && <AddApplicant t={t} lang={lang} onDone={() => setAdding(false)} />}
+          {adding && canEdit && <AddApplicant kind={tab} t={t} lang={lang} onDone={() => setAdding(false)} />}
 
           {shown.length === 0 ? (
             <p className="text-sm text-gray-500 bg-white border border-[var(--portal-line)] px-4 py-6 text-center">
@@ -384,19 +384,22 @@ function Row({ e, step, isAdmin, canEdit, lang, t, open, onToggle }: {
       <button type="button" onClick={onToggle} aria-expanded={open} className={cn("w-full text-left px-3 py-3 hover:bg-gray-50 transition", COLS[e.kind], open && "bg-gray-50")}>
         <div className="hidden md:block text-xs tabular-nums text-gray-700">{jst(e.firstAt, lang)}</div>
         <div className="min-w-0">
+          <span className={cn("inline-block border font-bold whitespace-nowrap text-xs px-2 py-0.5 mb-1", sourceTone(e.source))}>{sourceLabel(e.source, en)}</span>
           <div className="flex items-baseline gap-2">
             <span className="font-bold text-gray-900 text-sm break-words min-w-0">{e.name || t("（名前なし）", "(no name)")}</span>
             <span className={cn(badge, "md:hidden ml-auto", statusTone(e.kind, e.status))}>{statusLabel(e.kind, e.status, en)}</span>
           </div>
           <div className="mt-0.5 flex flex-wrap items-center gap-1">
-            <span className={cn(badge, "bg-white text-gray-600 border-gray-300")}>{sourceLabel(e.source, en)}</span>
             {e.hidden && <span className={cn(badge, "bg-gray-100 text-gray-500 border-gray-300")}>{t("一覧から外した", "Removed")}</span>}
             <span className="md:hidden text-[11px] text-gray-500 tabular-nums">{t("届いた日 ", "Received ")}{jst(e.firstAt, lang)}</span>
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-1.5">
-            <span className={cn("inline-block border font-bold text-[11px] px-1.5 leading-5", nextTone(step))}>
-              {step.ours ? "▶ " : ""}{nextLabel(step, lang, t, e.kind)}
-            </span>
+            {/* 新規のお客さまは、返信がポータルからはできないので「▶ こちらから返信する」の赤い札は出さない（2026-12-18 尚樹）。未返信は「返信」の欄で分かる */}
+            {(applicant || !step.ours) && (
+              <span className={cn("inline-block border font-bold text-[11px] px-1.5 leading-5", nextTone(step))}>
+                {step.ours ? "▶ " : ""}{nextLabel(step, lang, t, e.kind)}
+              </span>
+            )}
             <span className="md:hidden"><Steps kind={e.kind} status={e.status} /></span>
           </div>
         </div>
@@ -408,7 +411,7 @@ function Row({ e, step, isAdmin, canEdit, lang, t, open, onToggle }: {
             </>
           ) : (
             isLineLead(e)
-              ? <span className="text-gray-600">{t(`${e.source === "line_onsite" ? "出張" : "店舗"}のLINEでやりとり中（中身は公式LINEのアプリで）`, `Talking on the ${e.source === "line_onsite" ? "on-site" : "studio"} LINE (see the LINE app)`)}</span>
+              ? <span className="text-gray-600">{t(`${e.source === "line_onsite" ? "出張" : "店舗"}の公式LINEでやりとり中（中身は公式LINEのアプリで）`, `Talking on the ${e.source === "line_onsite" ? "on-site" : "studio"} LINE (see the LINE app)`)}</span>
               : <span className="line-clamp-2">{e.detail || <span className="text-gray-400">—</span>}</span>
           )}
           {e.memo && <span className="block mt-0.5 text-[11px] text-blue-800 line-clamp-2">{t("メモ：", "Memo: ")}{e.memo}</span>}
@@ -561,33 +564,39 @@ function Editor({ e, isAdmin, canEdit, lang, t }: { e: PipelineEntry; isAdmin: b
   );
 }
 
-function AddApplicant({ t, lang, onDone }: { t: T; lang: Lang; onDone: () => void }) {
+function AddApplicant({ kind, t, lang, onDone }: { kind: PipelineKind; t: T; lang: Lang; onDone: () => void }) {
   const act = useAction();
+  const lead = kind === "lead";
+  const sources: readonly string[] = lead ? LEAD_MANUAL_SOURCES : APPLICANT_MANUAL_SOURCES;
   const [f, setF] = useState({ name: "", source: "instagram", email: "", phone: "", area: "", detail: "", firstAt: "" });
   const set = (k: keyof typeof f) => (ev: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: ev.target.value });
   const field = "border border-[var(--portal-line)] bg-white px-2 py-1.5 text-sm w-full";
   const lbl = "block text-[11px] font-bold text-gray-600 mb-1";
   return (
     <div className="border border-[var(--portal-navy)] bg-white p-3 space-y-2">
-      <p className="text-sm font-bold text-gray-900">{t("応募者を手で足す（Instagram・LINE・紹介など）", "Add an applicant by hand (Instagram, LINE, referral…)")}</p>
+      <p className="text-sm font-bold text-gray-900">
+        {lead
+          ? t("新規のお客さまを手で足す（Instagram・Threads の DM・電話・紹介など）", "Add a new client by hand (Instagram / Threads DM, phone, referral…)")
+          : t("応募者を手で足す（Instagram・LINE・紹介など）", "Add an applicant by hand (Instagram, LINE, referral…)")}
+      </p>
       <div className="grid gap-2 md:grid-cols-3">
         <label><span className={lbl}>{t("名前（必須）", "Name (required)")}</span><input className={field} value={f.name} onChange={set("name")} maxLength={100} /></label>
         <label>
-          <span className={lbl}>{t("経路", "Via")}</span>
+          <span className={lbl}>{t("どこでやりとりしているか", "Where you're talking")}</span>
           <select className={field} value={f.source} onChange={set("source")}>
-            {APPLICANT_MANUAL_SOURCES.map((s) => <option key={s} value={s}>{sourceLabel(s, lang === "en")}</option>)}
+            {sources.map((s) => <option key={s} value={s}>{sourceLabel(s, lang === "en")}</option>)}
           </select>
         </label>
-        <label><span className={lbl}>{t("届いた日", "Received")}</span><input type="date" className={field} value={f.firstAt} onChange={set("firstAt")} /></label>
+        <label><span className={lbl}>{lead ? t("最初の連絡の日", "First contact") : t("届いた日", "Received")}</span><input type="date" className={field} value={f.firstAt} onChange={set("firstAt")} /></label>
         <label><span className={lbl}>{t("メール（あれば）", "Email (optional)")}</span><input type="email" className={field} value={f.email} onChange={set("email")} /></label>
         <label><span className={lbl}>{t("電話（あれば）", "Phone (optional)")}</span><input className={field} value={f.phone} onChange={set("phone")} maxLength={40} /></label>
         <label><span className={lbl}>{t("地域・希望エリア", "Area")}</span><input className={field} value={f.area} onChange={set("area")} maxLength={200} /></label>
-        <label className="md:col-span-3"><span className={lbl}>{t("ひとこと（どんな人か）", "Note")}</span><input className={field} value={f.detail} onChange={set("detail")} maxLength={300} /></label>
+        <label className="md:col-span-3"><span className={lbl}>{lead ? t("ひとこと（Instagram のアカウント名・どんな相談か）", "Note (Instagram handle, what they asked)") : t("ひとこと（どんな人か）", "Note")}</span><input className={field} value={f.detail} onChange={set("detail")} maxLength={300} /></label>
       </div>
       <div className="flex items-center gap-2">
         <button
           type="button" disabled={act.pending || !f.name.trim()}
-          onClick={() => act.run(() => addApplicantAction(f), onDone)}
+          onClick={() => act.run(() => addApplicantAction({ ...f, kind }), onDone)}
           className="border border-[var(--portal-navy)] bg-navy-900 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50"
         >
           {act.pending ? t("足しています…", "Adding…") : t("足す", "Add")}

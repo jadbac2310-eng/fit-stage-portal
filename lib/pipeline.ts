@@ -9,7 +9,7 @@ import {
   contactedAfter, emailKey, findInterview, isBlockedLeadAddress, isSalesPitch, lineKey, manualKey, newRow, normEmail, patchRow,
   type EntryFacts, type ScheduleEvent, type StoredRow,
 } from "./pipeline-logic";
-import type { PipelineEntry, PipelineSyncReport } from "./pipeline-types";
+import type { PipelineEntry, PipelineKind, PipelineSyncReport } from "./pipeline-types";
 
 /**
  * 応募者・新規のお客さま（/pipeline。2026-12-17 尚樹）。
@@ -500,15 +500,15 @@ export async function setPipelineHidden(id: string, hidden: boolean): Promise<vo
 
 export class PipelineDuplicate extends Error {}
 
-/** 手で応募者を足す（Instagram・LINE・紹介など）。同じメールの人がもういれば PipelineDuplicate */
+/** 手で応募者・新規のお客さまを足す（Instagram・Threads・LINE・紹介など）。同じメールの人がもういれば PipelineDuplicate */
 export async function addPipelineApplicant(input: {
-  name: string; email?: string; phone?: string; area?: string; source: string; detail?: string; firstAtIso?: string;
+  kind?: PipelineKind; name: string; email?: string; phone?: string; area?: string; source: string; detail?: string; firstAtIso?: string;
 }): Promise<void> {
   const email = normEmail(input.email);
   const key = email ? emailKey(email) : manualKey(randomUUID());
   const now = Date.now();
   const row = newRow({
-    kind: "applicant", source: input.source, key, name: input.name, email: email || undefined, phone: input.phone || undefined,
+    kind: input.kind ?? "applicant", source: input.source, key, name: input.name, email: email || undefined, phone: input.phone || undefined,
     area: input.area || undefined, detail: input.detail || undefined,
     firstAtMs: input.firstAtIso ? new Date(input.firstAtIso).getTime() : now,
   }, now);

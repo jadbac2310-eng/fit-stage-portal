@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getCurrentMember, requireAdmin } from "@/lib/members";
 import { canEditPipeline } from "@/lib/pipeline-access";
 import { runAction, ActionError, type ActionResult } from "@/lib/run-action";
-import { isStatusOf, APPLICANT_MANUAL_SOURCES, type PipelineKind } from "@/lib/pipeline-types";
+import { isStatusOf, APPLICANT_MANUAL_SOURCES, LEAD_MANUAL_SOURCES, type PipelineKind } from "@/lib/pipeline-types";
 import {
   syncPipeline, setPipelineStatus, setPipelineContacted, setPipelineInterview, setPipelineMemo, setPipelineHidden,
   addPipelineApplicant, PipelineNotFound, PipelineDuplicate,
@@ -95,23 +95,27 @@ export async function setHiddenAction(id: string, hidden: boolean): Promise<Acti
 }
 
 export async function addApplicantAction(input: {
-  name: string; email?: string; phone?: string; area?: string; source: string; detail?: string; firstAt?: string;
+  kind?: PipelineKind; name: string; email?: string; phone?: string; area?: string; source: string; detail?: string; firstAt?: string;
 }): Promise<ActionResult> {
   return runAction(async () => {
     await requireEditor();
     const name = (input.name ?? "").trim().slice(0, 100);
     if (!name) throw new ActionError("名前を入れてください");
-    const source = (APPLICANT_MANUAL_SOURCES as readonly string[]).includes(input.source) ? input.source : "manual";
+    const kind: PipelineKind = input.kind === "lead" ? "lead" : "applicant";
+    const allowed: readonly string[] = kind === "lead" ? LEAD_MANUAL_SOURCES : APPLICANT_MANUAL_SOURCES;
+    const source = allowed.includes(input.source) ? input.source : "manual";
     const emailIn = (input.email ?? "").trim();
     if (emailIn && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailIn)) throw new ActionError("メールアドレスの形が正しくありません");
     const firstAtIso = input.firstAt ? jstLocalToISO(`${input.firstAt.slice(0, 10)}T12:00`) ?? undefined : undefined;
     try {
       await addPipelineApplicant({
-        name, email: emailIn, phone: (input.phone ?? "").trim().slice(0, 40), area: (input.area ?? "").trim().slice(0, 200),
+        kind, name, email: emailIn, phone: (input.phone ?? "").trim().slice(0, 40), area: (input.area ?? "").trim().slice(0, 200),
         source, detail: (input.detail ?? "").trim().slice(0, 300), firstAtIso,
       });
     } catch (e) {
-      if (e instanceof PipelineDuplicate) throw new ActionError("同じメールアドレスの応募者がもう一覧にいます");
+      if (e instanceof PipelineDuplicate) {
+        throw new ActionError(kind === "lead" ? "同じメールアドレスの人がもう一覧にいます" : "同じメールアドレスの応募者がもう一覧にいます");
+      }
       throw e;
     }
     revalidatePath("/recruits"); revalidatePath("/leads");
