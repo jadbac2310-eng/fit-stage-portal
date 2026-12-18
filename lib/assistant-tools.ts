@@ -1,4 +1,5 @@
 import type Anthropic from "@anthropic-ai/sdk";
+import { getWikiPages } from "./wiki";
 import { tieredLessonPricesAll } from "./session-tiers";
 import { getCustomers, isFctCustomer } from "./customers";
 import { getLessons } from "./lessons";
@@ -491,6 +492,17 @@ export const ASSISTANT_TOOLS: Anthropic.Tool[] = [
         category: { type: "string", description: "ジャンル（ホテル営業 / サイト・SEO / 経理 / 採用 / 法人 / 新店舗 / その他）" },
         assignee: { type: "string", description: "担当者名" },
         overdueOnly: { type: "boolean", description: "期限を過ぎているものだけ" },
+      },
+    },
+  },
+  {
+    name: "read_handbook",
+    description: "社内ハンドブック（ポータルの「ハンドブック」画面と同じ中身）を読む。料金（店舗・出張・英語の出張・オンライン・回数券・入会金・交通費）、キャンセル規定、支払い方法、サービスの中身、対応エリア、体験の流れ、回数券のすすめ方、お客さま対応のルール、文章・表現のルール、事故のときの対応など、「決まり・料金・やり方」の質問は必ずこれで調べてから答える。keyword を渡すとその言葉を含むページの本文を返す（複数の言葉はスペース区切り・どれかを含むページ）。slug を渡すとそのページの全文。どちらも無ければページの一覧。",
+    input_schema: {
+      type: "object",
+      properties: {
+        keyword: { type: "string", description: "探す言葉（例：「キャンセル」「英語 料金」「交通費」「回数券」）" },
+        slug: { type: "string", description: "ページの slug（一覧で分かる）" },
       },
     },
   },
@@ -1090,6 +1102,34 @@ async function run(name: string, input: ToolInput, scope: AssistantScope): Promi
           dueOn: t.dueOn, overdue: isTaskOverdue(t, today), memo: t.memo,
         })),
       };
+    }
+
+    case "read_handbook": {
+      // ハンドブックはスタッフ全員が画面で読める中身なので、管理者でなくても全部返す（2026-12-18 尚樹「あゆみがポータルの AI に聞いたら全部答えられるように」）
+      const pages = await getWikiPages();
+      const slug = str(input.slug);
+      if (slug) {
+        const page = pages.find((p) => p.slug === slug);
+        return page ? { title: page.title, folder: page.folder, slug: page.slug, updatedAt: page.updatedAt, content: page.content }
+          : { error: `そのページはありません: ${slug}`, pages: pages.map((p) => ({ title: p.title, slug: p.slug })) };
+      }
+      const words = (str(input.keyword) ?? "").split(/[\s　]+/).map((w) => w.trim()).filter(Boolean);
+      if (words.length === 0) {
+        return { count: pages.length, pages: pages.map((p) => ({ title: p.title, folder: p.folder, slug: p.slug })) };
+      }
+      const hit = pages.filter((p) => words.some((w) => `${p.title}\n${p.content}`.includes(w)));
+      // 当たったページの本文をそのまま返す（長すぎないよう、合計 40,000 字まで）
+      let budget = 40000;
+      const out: { title: string; slug: string; content: string }[] = [];
+      for (const p of hit) {
+        if (budget <= 0) break;
+        const content = p.content.length > budget ? `${p.content.slice(0, budget)}…（続きは slug で読む）` : p.content;
+        budget -= content.length;
+        out.push({ title: p.title, slug: p.slug, content });
+      }
+      return hit.length
+        ? { count: hit.length, pages: out }
+        : { count: 0, note: "その言葉を含むページはありません。別の言い方で探すか、slug なしで一覧を見る。", pages: pages.map((p) => ({ title: p.title, slug: p.slug })) };
     }
 
     default:

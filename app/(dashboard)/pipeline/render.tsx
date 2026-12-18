@@ -14,17 +14,29 @@ import { whatsappWebhookKey } from "@/lib/whatsapp-key";
 import { createAdminClient } from "@/lib/supabase";
 
 /** 管理者に出す「WhatsApp をつなぐ」の中身（受け口の URL と、最後に届いた時刻） */
-async function whatsappSetup(): Promise<{ url?: string; lastAt?: string; tableMissing: boolean }> {
+async function lastWebhookHit(): Promise<{ at: string; summary: string } | undefined> {
+  try {
+    const { data } = await createAdminClient().from("activity_logs").select("created_at, summary")
+      .eq("entity_type", "whatsapp_webhook").order("created_at", { ascending: false }).limit(1);
+    const r = data?.[0] as { created_at?: string; summary?: string } | undefined;
+    return r?.created_at ? { at: r.created_at, summary: r.summary ?? "" } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function whatsappSetup(): Promise<{ url?: string; lastAt?: string; tableMissing: boolean; lastHit?: { at: string; summary: string } }> {
   const key = whatsappWebhookKey();
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host");
   const url = key && host ? `https://${host}/api/whatsapp/webhook?key=${key}` : undefined;
+  const lastHit = await lastWebhookHit();
   try {
     const { data, error } = await createAdminClient().from("whatsapp_messages").select("sent_at").order("sent_at", { ascending: false }).limit(1);
-    if (error) return { url, tableMissing: true };
-    return { url, lastAt: (data?.[0] as { sent_at?: string } | undefined)?.sent_at, tableMissing: false };
+    if (error) return { url, tableMissing: true, lastHit };
+    return { url, lastAt: (data?.[0] as { sent_at?: string } | undefined)?.sent_at, tableMissing: false, lastHit };
   } catch {
-    return { url, tableMissing: true };
+    return { url, tableMissing: true, lastHit };
   }
 }
 

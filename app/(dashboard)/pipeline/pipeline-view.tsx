@@ -152,7 +152,7 @@ export function PipelineView({
   /** WhatsApp の人のやりとり（行の id → 古い順） */
   chats?: Record<string, WaChatLine[]>;
   /** 管理者だけ：WhatsApp をつなぐための URL と、最後に届いた時刻 */
-  waSetup?: { url?: string; lastAt?: string; tableMissing: boolean };
+  waSetup?: { url?: string; lastAt?: string; tableMissing: boolean; lastHit?: { at: string; summary: string } };
 }) {
   const t = useT();
   const lang = useLang();
@@ -462,7 +462,7 @@ function Row({ e, step, isAdmin, canEdit, lang, t, open, onToggle, chat, staff, 
 }
 
 /** 管理者だけ：WhatsApp（360dialog）をつなぐ手順と、受け口の URL のコピー（2026-12-18） */
-function WhatsappSetup({ s, lang, t }: { s: { url?: string; lastAt?: string; tableMissing: boolean }; lang: Lang; t: T }) {
+function WhatsappSetup({ s, lang, t }: { s: { url?: string; lastAt?: string; tableMissing: boolean; lastHit?: { at: string; summary: string } }; lang: Lang; t: T }) {
   const [copied, setCopied] = useState(false);
   const connected = !!s.lastAt;
   const copy = async () => {
@@ -478,6 +478,11 @@ function WhatsappSetup({ s, lang, t }: { s: { url?: string; lastAt?: string; tab
           : t("WhatsApp をつなぐ（管理者だけに出ています）", "Connect WhatsApp (admins only)")}
       </summary>
       <div className="px-3 pb-3 text-xs text-gray-700 space-y-2 leading-relaxed">
+        <p className={s.lastHit ? "text-gray-800" : "text-amber-700"}>
+          {s.lastHit
+            ? t(`最後に受け口に届いた：${jst(s.lastHit.at, lang, true)}（${s.lastHit.summary}）`, `Last call to the webhook: ${jst(s.lastHit.at, lang, true)} (${s.lastHit.summary})`)
+            : t("受け口には、まだ一度も届いていません（2026-12-18 から数えています）。業者の画面に下の URL が保存されているか、受け取る種類が選ばれているかを確かめてください。", "Nothing has reached the webhook yet (counted since 2026-12-18). Check that the URL below is saved in the provider's settings and the event types are selected.")}
+        </p>
         {s.tableMissing && <p className="text-red-700">{t("まだ WhatsApp を残す表がありません。先に表を作ってください。", "The WhatsApp table does not exist yet.")}</p>}
         <ol className="list-decimal pl-5 space-y-1">
           <li>{t("WhatsApp の業者の画面で Webhook の設定を開く（YCloud は「Developers」→「Webhook」→「Add Endpoints」、360dialog は番号の「API Settings」→ Webhook）。", 'Open the webhook settings at your WhatsApp provider (YCloud: Developers → Webhook → Add Endpoints; 360dialog: the number\'s API Settings).')}</li>
