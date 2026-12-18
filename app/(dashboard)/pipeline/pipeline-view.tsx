@@ -472,8 +472,8 @@ function WhatsappSetup({ s, lang, t }: { s: { url?: string; lastAt?: string; tab
       <div className="px-3 pb-3 text-xs text-gray-700 space-y-2 leading-relaxed">
         {s.tableMissing && <p className="text-red-700">{t("まだ WhatsApp を残す表がありません。先に表を作ってください。", "The WhatsApp table does not exist yet.")}</p>}
         <ol className="list-decimal pl-5 space-y-1">
-          <li>{t("360dialog の画面で、番号を足したら「API Settings」→ Webhook の鉛筆を押す。", 'In 360dialog, open the number\'s "API Settings" and edit the webhook.')}</li>
-          <li>{t("下の URL をそのまま貼って「Save」。メールに届く確認のコードを入れる。", 'Paste the URL below, press "Save", then enter the code sent by email.')}</li>
+          <li>{t("WhatsApp の業者の画面で Webhook の設定を開く（YCloud は「Developers」→「Webhook」→「Add Endpoints」、360dialog は番号の「API Settings」→ Webhook）。", 'Open the webhook settings at your WhatsApp provider (YCloud: Developers → Webhook → Add Endpoints; 360dialog: the number\'s API Settings).')}</li>
+          <li>{t("下の URL をそのまま貼って保存する（YCloud は受け取る種類で、届いたメッセージ・アプリから送ったメッセージ・過去のやりとりを選ぶ）。", 'Paste the URL below and save (on YCloud, pick inbound messages, messages sent from the app, and history).')}</li>
           <li>{t("つないでから24時間以内に保存すると、過去6か月のやりとりも自動で入る。", "Saving within 24 hours of connecting also imports the past 6 months.")}</li>
         </ol>
         {s.url ? (

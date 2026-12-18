@@ -171,3 +171,46 @@ export function groupWaLeads(rows: Pick<WaRow, "wa_id" | "direction" | "profile_
   }
   return [...by.values()].filter((g) => g.firstInMs !== undefined);
 }
+
+// ─── YCloud（WhatsApp の業者。無料プランあり）の Webhook の形（2026-12-18 尚樹「月9000円は重い」） ───
+// 1回の通知に1件：{ type: "whatsapp.inbound_message.received", whatsappInboundMessage: {...} } など。
+// 届いたメッセージ＝whatsapp.inbound_message.received、アプリからこちらが送ったもの＝whatsapp.smb.message.echoes／created、
+// つないだときの過去のやりとり＝whatsapp.smb.history。グループ（whatsapp.group.…）は読まない。
+
+type YMsg = AnyMsg & { wamid?: string; sendTime?: string; createTime?: string; customerProfile?: { name?: string } };
+
+function isoOf(v: string | undefined): string {
+  const t = v ? new Date(v).getTime() : NaN;
+  return new Date(Number.isFinite(t) ? t : Date.now()).toISOString();
+}
+
+export function isYcloudWebhook(body: unknown): boolean {
+  const t = (body as { type?: unknown } | null)?.type;
+  return typeof t === "string" && t.startsWith("whatsapp.");
+}
+
+export function parseYcloudWebhook(body: unknown): WaRow[] {
+  const b = body as { type?: string; whatsappInboundMessage?: YMsg; whatsappMessage?: YMsg } | null;
+  const type = b?.type ?? "";
+  if (!type.startsWith("whatsapp.") || type.startsWith("whatsapp.group.")) return [];
+  const row = (m: YMsg | undefined, direction: WaDirection): WaRow[] => {
+    if (!m) return [];
+    const id = m.wamid ?? m.id;
+    const waId = digits(direction === "in" ? m.from : m.to);
+    if (!id || !waId) return [];
+    return [{
+      wa_message_id: String(id), wa_id: waId, direction,
+      profile_name: direction === "in" ? ((m.customerProfile?.name ?? "").trim() || null) : null,
+      message_type: m.type ?? "unknown", text: messageText(m),
+      business_phone: digits(direction === "in" ? m.to : m.from) || null,
+      sent_at: isoOf(m.sendTime ?? m.createTime),
+    }];
+  };
+  if (type === "whatsapp.inbound_message.received") return row(b?.whatsappInboundMessage, "in");
+  if (type === "whatsapp.smb.message.echoes" || type === "whatsapp.smb.message.created") return row(b?.whatsappMessage, "out");
+  if (type === "whatsapp.smb.history") {
+    // 過去のやりとり：お客さまからのものは whatsappInboundMessage、こちらからのものは whatsappMessage で来る見込み
+    return [...row(b?.whatsappInboundMessage, "in"), ...row(b?.whatsappMessage, "out")];
+  }
+  return [];
+}

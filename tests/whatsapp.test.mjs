@@ -84,3 +84,22 @@ test("番号の見せ方と、番号ごとのまとめ", () => {
   assert.equal(g[0].lastOutMs, Date.parse("2026-12-10T02:00:00Z"));
   assert.deepEqual(g[0].outTimes, [Date.parse("2026-12-10T02:00:00Z")]);
 });
+
+test("YCloud の形（届いた・アプリから送った・グループは読まない）", () => {
+  assert.equal(W.isYcloudWebhook({ type: "whatsapp.inbound_message.received" }), true);
+  assert.equal(W.isYcloudWebhook({ entry: [] }), false);
+  const inb = W.parseYcloudWebhook({
+    id: "evt_1", type: "whatsapp.inbound_message.received", apiVersion: "v2",
+    whatsappInboundMessage: { id: "m1", wamid: "wamid.y1", from: "+" + CUST, to: "+" + BIZ, customerProfile: { name: "Alex" },
+      sendTime: "2026-12-18T01:00:00.000Z", type: "text", text: { body: "Hello from YCloud" } },
+  });
+  assert.deepEqual(inb.map((r) => [r.wa_message_id, r.wa_id, r.direction, r.profile_name, r.text, r.business_phone]),
+    [["wamid.y1", CUST, "in", "Alex", "Hello from YCloud", BIZ]]);
+  const echo = W.parseYcloudWebhook({
+    type: "whatsapp.smb.message.echoes",
+    whatsappMessage: { id: "m2", wamid: "wamid.y2", from: "+" + BIZ, to: "+" + CUST, type: "text", text: { body: "Hi!" }, sendTime: "2026-12-18T01:05:00.000Z" },
+  });
+  assert.deepEqual(echo.map((r) => [r.wa_id, r.direction, r.text]), [[CUST, "out", "Hi!"]]);
+  assert.deepEqual(W.parseYcloudWebhook({ type: "whatsapp.group.inbound_message.received", whatsappInboundMessage: { wamid: "g", from: CUST } }), []);
+  assert.deepEqual(W.parseYcloudWebhook({ type: "whatsapp.smb.history", phase: 1, progress: 50 }), []);
+});

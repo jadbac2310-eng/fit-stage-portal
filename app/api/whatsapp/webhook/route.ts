@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { parseWhatsappWebhook, safeEqual, verifyMetaSignature } from "@/lib/whatsapp-logic";
+import { isYcloudWebhook, parseWhatsappWebhook, parseYcloudWebhook, safeEqual, verifyMetaSignature } from "@/lib/whatsapp-logic";
 import { saveWhatsappRows } from "@/lib/whatsapp-inbox";
 import { whatsappWebhookKey } from "@/lib/whatsapp-key";
 
@@ -8,6 +8,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * WhatsApp（会社の番号の WhatsApp Business アプリを Cloud API とつないだもの）の Webhook（2026-12-18）。
+ * 業者は YCloud（無料プランあり）か 360dialog。どちらの形でも読む。
  * 届いたメッセージ・アプリからこちらが送った返信・つないだときの過去のやりとりを whatsapp_messages に残すだけ。
  * 返信・自動応答はしない（やりとりは今までどおり WhatsApp Business アプリで）。
  *
@@ -39,7 +40,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true });
   }
   try {
-    await saveWhatsappRows(parseWhatsappWebhook(body));
+    // YCloud（type: "whatsapp.…"）と Meta の形（entry[].changes[]。360dialog も同じ）の両方を読む
+    await saveWhatsappRows(isYcloudWebhook(body) ? parseYcloudWebhook(body) : parseWhatsappWebhook(body));
   } catch (e) {
     const code = (e as { code?: string } | null)?.code;
     console.error(`[whatsapp] 保存できませんでした${code ? ` (code=${code})` : ""}`);
