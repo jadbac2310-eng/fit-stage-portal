@@ -6,7 +6,7 @@ import { addMembershipApplication } from "@/lib/membership-applications";
 import { getStores } from "@/lib/stores";
 import { getMembers } from "@/lib/members";
 import { pushLineMessage } from "@/lib/line";
-import { portalUrl, canNotifyByLine } from "@/lib/line-notify";
+import { portalUrl, hpNotifyTargets } from "@/lib/line-notify";
 import { autoContractTrial } from "@/lib/auto-contract";
 
 /**
@@ -92,11 +92,8 @@ async function notifyAdmins(a: {
   if ((process.env.LINE_NOTIFY_JOIN ?? "").trim().toLowerCase() === "off") return;
   try {
     const members = await getMembers();
-    // 既定は管理者全員。JOIN_NOTIFY_MEMBER_IDS で送信先を明示指定もできる。
-    const explicit = (process.env.JOIN_NOTIFY_MEMBER_IDS ?? "")
-      .split(",").map((s) => s.trim()).filter(Boolean);
-    const targets = members.filter((m) =>
-      canNotifyByLine(m) && (explicit.length > 0 ? explicit.includes(m.id) : m.isAdmin));
+    // 既定は管理者全員（JOIN_NOTIFY_MEMBER_IDS で明示も可）＋担当者マスタで「お客さまの通知」にした人（野口）
+    const targets = hpNotifyTargets(members, "customer", "JOIN_NOTIFY_MEMBER_IDS");
     if (targets.length === 0) return;
 
     const text = [

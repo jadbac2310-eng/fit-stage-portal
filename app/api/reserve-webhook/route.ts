@@ -5,7 +5,7 @@ import { addTrialLesson } from "@/lib/trial-lessons";
 import { getStores } from "@/lib/stores";
 import { getMembers } from "@/lib/members";
 import { pushLineMessage } from "@/lib/line";
-import { portalUrl, canNotifyByLine } from "@/lib/line-notify";
+import { portalUrl, hpNotifyTargets } from "@/lib/line-notify";
 import { channelLabel } from "@/lib/acquisition-channel";
 import { matchStoreByName, matchMemberByName } from "@/lib/reserve-match";
 
@@ -128,10 +128,8 @@ async function notifyAdmins(customerName: string, storeName: string | undefined,
   if ((process.env.LINE_NOTIFY_RESERVATION ?? "").trim().toLowerCase() === "off") return;
   try {
     const members = await getMembers();
-    // 既定は管理者全員。RESERVE_NOTIFY_MEMBER_IDS で送信先を明示指定もできる。
-    const explicit = (process.env.RESERVE_NOTIFY_MEMBER_IDS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-    const targets = members.filter((m) =>
-      canNotifyByLine(m) && (explicit.length > 0 ? explicit.includes(m.id) : m.isAdmin));
+    // 既定は管理者全員（RESERVE_NOTIFY_MEMBER_IDS で明示も可）＋担当者マスタで「お客さまの通知」にした人（野口）
+    const targets = hpNotifyTargets(members, "customer", "RESERVE_NOTIFY_MEMBER_IDS");
     if (targets.length === 0) return;
 
     const text = [

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getMembers } from "@/lib/members";
 import { pushLineMessage } from "@/lib/line";
-import { canNotifyByLine } from "@/lib/line-notify";
+import { hpNotifyTargets } from "@/lib/line-notify";
 import { channelLabel } from "@/lib/acquisition-channel";
 import { enqueueContactForm } from "@/lib/ai-mail";
 
@@ -72,10 +72,8 @@ export async function POST(req: NextRequest) {
 
   try {
     const members = await getMembers();
-    // 既定は管理者全員。CONTACT_NOTIFY_MEMBER_IDS で送信先を明示指定もできる。
-    const explicit = (process.env.CONTACT_NOTIFY_MEMBER_IDS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-    const targets = members.filter((m) =>
-      canNotifyByLine(m) && (explicit.length > 0 ? explicit.includes(m.id) : m.isAdmin));
+    // 既定は管理者全員（CONTACT_NOTIFY_MEMBER_IDS で明示も可）＋担当者マスタで「お客さまの通知」にした人（野口）
+    const targets = hpNotifyTargets(members, "customer", "CONTACT_NOTIFY_MEMBER_IDS");
     if (targets.length === 0) {
       return NextResponse.json({ success: true, notified: 0 });
     }

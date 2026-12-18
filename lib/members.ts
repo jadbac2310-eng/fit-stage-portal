@@ -37,6 +37,12 @@ export interface Member {
    * 列は new_terms_rate（commission_rate とは別。commission_rate は計算に使われていない古い値が残っているため）。
    */
   newTermsRate?: number;
+  /** チーム（'english' ＝ 英語トレーナーのチーム。サムがまとめる）。スケジュールの絞り込みに使う（2026-12-18〜） */
+  team?: string;
+  /** トレーナー応募の LINE の通知を受け取る（管理者には別に届く。2026-12-18〜 サム） */
+  notifyRecruit: boolean;
+  /** お客さまのお問い合わせ・体験予約・入会・同意の LINE の通知を受け取る（管理者には別に届く。2026-12-18〜 野口） */
+  notifyCustomer: boolean;
   lineUserId?: string;
   lineLinkCode?: string;
   createdAt: string;
@@ -63,6 +69,9 @@ type DbRow = {
   training_until?: string | null;
   training_from?: string | null;
   new_terms_rate?: number | null;
+  team?: string | null;
+  notify_recruit?: boolean | null;
+  notify_customer?: boolean | null;
   line_user_id?: string | null;
   line_link_code?: string | null;
   created_at: string;
@@ -90,6 +99,9 @@ function fromDb(row: DbRow): Member {
     trainingUntil: row.training_until ?? undefined,
     trainingFrom:  row.training_from  ?? undefined,
     newTermsRate:  row.new_terms_rate ?? undefined,
+    team:          row.team ?? undefined,
+    notifyRecruit:  row.notify_recruit === true,
+    notifyCustomer: row.notify_customer === true,
     lineUserId:   row.line_user_id   ?? undefined,
     lineLinkCode: row.line_link_code ?? undefined,
     createdAt:  row.created_at,
@@ -142,7 +154,7 @@ export async function getMemberByEmail(email: string): Promise<Member | null> {
 }
 
 export async function addMember(
-  data: Omit<Member, "id" | "createdAt">
+  data: Omit<Member, "id" | "createdAt" | "notifyRecruit" | "notifyCustomer">
 ): Promise<Member> {
   const client = createAdminClient();
   const base = {
@@ -167,7 +179,7 @@ export async function addMember(
 
 export async function updateMember(
   id: string,
-  data: Partial<Omit<Member, "id" | "createdAt" | "commissionRate" | "birthDate" | "languages" | "trainingPay" | "trainingUntil" | "trainingFrom" | "newTermsRate">> & { commissionRate?: number | null; birthDate?: string | null; languages?: string | null; trainingPay?: number | null; trainingUntil?: string | null; trainingFrom?: string | null; newTermsRate?: number | null }
+  data: Partial<Omit<Member, "id" | "createdAt" | "commissionRate" | "birthDate" | "languages" | "trainingPay" | "trainingUntil" | "trainingFrom" | "newTermsRate" | "team">> & { team?: string | null; commissionRate?: number | null; birthDate?: string | null; languages?: string | null; trainingPay?: number | null; trainingUntil?: string | null; trainingFrom?: string | null; newTermsRate?: number | null }
 ): Promise<Member | null> {
   const patch: Record<string, unknown> = {};
   if (data.name       !== undefined) patch.name         = data.name;
@@ -189,6 +201,9 @@ export async function updateMember(
   if (data.trainingUntil  !== undefined) patch.training_until  = data.trainingUntil  ?? null;
   if (data.trainingFrom   !== undefined) patch.training_from   = data.trainingFrom   ?? null;
   if (data.newTermsRate   !== undefined) patch.new_terms_rate  = data.newTermsRate   ?? null;
+  if (data.team           !== undefined) patch.team            = data.team           ?? null;
+  if (data.notifyRecruit  !== undefined) patch.notify_recruit  = data.notifyRecruit;
+  if (data.notifyCustomer !== undefined) patch.notify_customer = data.notifyCustomer;
 
   const client = createAdminClient();
   let { data: row, error } = await client.from("members").update(patch).eq("id", id).select().single();

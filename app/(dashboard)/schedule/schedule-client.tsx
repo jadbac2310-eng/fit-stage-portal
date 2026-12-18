@@ -2289,6 +2289,10 @@ function TimelineView({
   );
 }
 
+// 担当者の絞り込みの特別な値（members.id と混ざらない固定の文字）
+const TEAM_ENGLISH = "team:english";
+const SALES_PREFIX = "sales:";
+
 // ─── メイン ───────────────────────────────────────────
 export function ScheduleClient({
   items, memberName, isAdmin = false, currentMemberId, initialMember, members = [],
@@ -2385,7 +2389,21 @@ export function ScheduleClient({
     return m;
   }, [items]);
 
+  // 英語トレーナーのチーム（担当者マスタの「英語トレーナーのチーム」。2026-12-18〜 サムがまとめるチームを一覧で見る）
+  const englishTeamIds = useMemo(() => members.filter((m) => m.team === "english").map((m) => m.id), [members]);
+  // 営業担当（役割に「営業」がある人と、予定に営業担当として出てくる人）。「○○さんが営業担当のお客さま」を選べるようにする
+  const salesMembers = useMemo(() => {
+    const ids = new Set(items.map((it) => it.salesId).filter((x): x is string => !!x));
+    return members.filter((m) => (m.role ?? "").includes("営業") || ids.has(m.id));
+  }, [members, items]);
+  const isTeamFilter = filterMember === TEAM_ENGLISH;
+
   const visibleItems = useMemo(() => {
+    // 英語トレーナーのチーム：チームのだれかが教える・参加する予定（体験は営業担当として同席する回も）
+    const inTeam = (id?: string | null) => !!id && englishTeamIds.includes(id);
+    const asTeam = (it: ScheduleItem) =>
+      inTeam(it.trainerId) || inTeam(it.ownerId) || !!it.participantIds?.some((p) => inTeam(p)) ||
+      (it.type === "trial" && inTeam(it.salesId));
     // 絞り込んでいる担当者が「自分が動く予定」か「担当営業として見るだけ」かを見分ける。
     //
     // 体験レッスンは営業担当も同席するので、自分の予定として扱う。
@@ -2401,6 +2419,7 @@ export function ScheduleClient({
       .filter((it) => {
         const memberOk = filterMember === "all"
           ? true
+          : filterMember === TEAM_ENGLISH ? asTeam(it)
           : filterRole === "trainer" ? asTrainer(it)
           : filterRole === "sales"   ? asSalesOnly(it)
           : asTrainer(it) || it.salesId === filterMember;
@@ -2409,10 +2428,10 @@ export function ScheduleClient({
         return memberOk && storeOk && customerOk;
       })
       // 「自分は教えないが担当営業の回」に目印を付ける
-      .map((it) => (filterMember !== "all" && asSalesOnly(it) ? { ...it, salesOnly: true } : it))
+      .map((it) => (filterMember !== "all" && filterMember !== TEAM_ENGLISH && asSalesOnly(it) ? { ...it, salesOnly: true } : it))
       // 引き継ぎを付ける。元になる履歴は絞り込み前の全部から作る
       .map((it) => (it.type === "regular" ? { ...it, handover: handoverOf(it, byCustomer, firstTrials) } : it));
-  }, [items, filterMember, filterRole, filterStore, filterCustomer, byCustomer, firstTrials]);
+  }, [items, filterMember, filterRole, filterStore, filterCustomer, byCustomer, firstTrials, englishTeamIds]);
 
   // 読み込んでいる期間より前を見たいとき（3か月ずつ広げる）
   const earlierHref = (() => {
@@ -2482,6 +2501,8 @@ export function ScheduleClient({
         title={tt("スケジュール", "Schedule")}
         sub={filterMember === "all"
           ? tt("全員のスケジュール", "Everyone's schedule")
+          : isTeamFilter
+          ? tt("英語トレーナーのチームのスケジュール", "English trainer team's schedule")
           : (() => {
               const who = members.find((m) => m.id === filterMember)?.name ?? "";
               return filterRole === "sales" ? tt(`${who} さんが営業担当のお客さま`, `${who}'s sales clients`)
@@ -2551,25 +2572,43 @@ export function ScheduleClient({
         <div className="flex items-center gap-2">
           <span className="w-12 flex-shrink-0 text-xs font-bold text-gray-600">{tt("担当者", "Staff")}</span>
           <select
-            value={filterMember}
-            onChange={(e) => setFilterMember(e.target.value)}
+            value={filterRole === "sales" && !isTeamFilter && salesMembers.some((m) => m.id === filterMember) ? `${SALES_PREFIX}${filterMember}` : filterMember}
+            onChange={(e) => {
+              const v = e.target.value;
+              // 「○○さんが営業担当のお客さま」は、担当者を選んで立場を「営業のお客さま」にするのと同じ
+              if (v.startsWith(SALES_PREFIX)) { setFilterMember(v.slice(SALES_PREFIX.length)); setFilterRole("sales"); return; }
+              setFilterMember(v);
+              if (filterRole === "sales") setFilterRole("trainer");
+            }}
             className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-gray-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
           >
             <option value="all">{tt("全員のスケジュール", "Everyone")}</option>
             {currentMemberId && (
               <option value={currentMemberId}>{tt(`自分（${memberName}）`, `Me (${memberName})`)}</option>
             )}
-            {members
-              .filter((m) => m.id !== currentMemberId)
-              .map((m) => (
-                <option key={m.id} value={m.id}>{m.name}</option>
-              ))}
+            {(englishTeamIds.length > 0 || salesMembers.length > 0) && (
+              <optgroup label={tt("チーム・営業", "Teams & sales")}>
+                {englishTeamIds.length > 0 && (
+                  <option value={TEAM_ENGLISH}>{tt("英語トレーナーのチーム", "English trainer team")}</option>
+                )}
+                {salesMembers.map((m) => (
+                  <option key={`s-${m.id}`} value={`${SALES_PREFIX}${m.id}`}>{tt(`${m.name} さんが営業担当のお客さま`, `${m.name}'s sales clients`)}</option>
+                ))}
+              </optgroup>
+            )}
+            <optgroup label={tt("担当者", "Staff")}>
+              {members
+                .filter((m) => m.id !== currentMemberId)
+                .map((m) => (
+                  <option key={m.id} value={m.id}>{m.name}</option>
+                ))}
+            </optgroup>
           </select>
         </div>
       )}
 
       {/* 立場の切り替え。自分が教える回と、担当営業として見る回を分ける */}
-      {filterMember !== "all" && (
+      {filterMember !== "all" && !isTeamFilter && (
         <div className={tabsWrap}>
           {([
             ["trainer", tt("自分のスケジュール", "Coaching")],

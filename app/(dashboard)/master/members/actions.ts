@@ -160,6 +160,14 @@ export async function updateMemberAction(id: string, formData: FormData): Promis
   const isAdmin = callerIsAdmin ? formData.get("isAdmin") === "on" : existing?.isAdmin ?? false;
   const training = callerIsAdmin ? decideTraining(formData, existing) : undefined;
   const newRate  = callerIsAdmin ? readNewRate(formData) : undefined;
+  // チームと通知の受け持ちは管理者だけ。欄が無いフォームからは触らない（2026-12-18〜）
+  const teamNotify = callerIsAdmin && formData.get("teamNotifyField") !== null
+    ? {
+        team: formData.get("teamEnglish") === "on" ? "english" : null,
+        notifyRecruit: formData.get("notifyRecruit") === "on",
+        notifyCustomer: formData.get("notifyCustomer") === "on",
+      }
+    : undefined;
   // オーナー（歩合の対象外）の切り替えは管理者のみ
   const isOwner = callerIsAdmin ? formData.get("isOwner") === "on" : existing?.isOwner ?? false;
   // レッスンのリマインドは本人も切り替えられる（自分宛の通知なので）
@@ -228,6 +236,7 @@ export async function updateMemberAction(id: string, formData: FormData): Promis
     ...(callerIsAdmin && training !== undefined && training),
     // 新しい条件の歩合も支払いの条件なので管理者だけ
     ...(callerIsAdmin && newRate !== undefined && { newTermsRate: newRate }),
+    ...(teamNotify ?? {}),
     ...(avatarUrl  !== undefined && { avatarUrl }),
     ...(authUserId !== existing?.authUserId && { authUserId }),
   });

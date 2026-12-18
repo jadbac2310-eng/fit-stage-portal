@@ -283,6 +283,33 @@ function NewRateField({ defaultValues }: { defaultValues?: Partial<Member> }) {
   );
 }
 
+// ─── チームと通知の受け持ち（2026-12-18〜・管理者だけが変えられる） ─────────
+/** 英語トレーナーのチーム（スケジュールの絞り込みに使う）と、HP から届く知らせを足して受け取るか */
+function TeamNotifyField({ defaultValues }: { defaultValues?: Partial<Member> }) {
+  return (
+    <div className="bg-gray-50 rounded-xl p-3 border border-[var(--portal-line)] space-y-2">
+      <input type="hidden" name="teamNotifyField" value="1" />
+      <p className="text-xs font-semibold text-gray-600">チーム・通知の受け持ち</p>
+      <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+        <input type="checkbox" name="teamEnglish" defaultChecked={defaultValues?.team === "english"} className="w-4 h-4 accent-blue-600" />
+        英語トレーナーのチーム
+      </label>
+      <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+        <input type="checkbox" name="notifyRecruit" defaultChecked={defaultValues?.notifyRecruit === true} className="w-4 h-4 accent-blue-600" />
+        トレーナー応募の LINE の通知を受け取る
+      </label>
+      <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+        <input type="checkbox" name="notifyCustomer" defaultChecked={defaultValues?.notifyCustomer === true} className="w-4 h-4 accent-blue-600" />
+        お客さまの LINE の通知を受け取る（お問い合わせ・体験予約・入会・同意）
+      </label>
+      <p className="text-xs text-gray-500 leading-relaxed">
+        英語トレーナーのチームの人は、スケジュールの担当者の絞り込みで「英語トレーナーのチーム」にまとめて出ます。
+        通知は、管理者に届くものに足して届きます（本人が LINE を連携していないと届きません）。
+      </p>
+    </div>
+  );
+}
+
 // ─── フォーム ─────────────────────────────────────────
 function MemberForm({
   defaultValues,
@@ -431,6 +458,7 @@ function MemberForm({
       {/* 研修中の歩合（2026-11-23）。管理者が「研修中」をオン／オフする。支払いの条件なので管理者だけ。 */}
       {isAdmin && isEdit && <TrainingField defaultValues={defaultValues} />}
       {isAdmin && isEdit && <NewRateField defaultValues={defaultValues} />}
+      {isAdmin && isEdit && <TeamNotifyField defaultValues={defaultValues} />}
 
       <div>
         <label className="text-xs font-semibold text-gray-600 mb-1.5 flex items-center gap-1.5">
@@ -616,6 +644,15 @@ function MemberCard({ member, isAdmin, currentMemberId }: { member: Member; isAd
             <span className="flex items-center gap-1 text-xs text-amber-700 bg-amber-50 px-2 py-1 rounded-full font-medium">
               <Crown size={11} /> オーナー
             </span>
+          )}
+          {member.team === "english" && (
+            <span className="text-xs text-blue-700 bg-blue-50 px-2 py-1 rounded-full font-medium whitespace-nowrap">英語チーム</span>
+          )}
+          {isAdmin && member.notifyRecruit && (
+            <span className="text-xs text-gray-600 bg-gray-100 px-2 py-1 rounded-full font-medium whitespace-nowrap">応募の通知</span>
+          )}
+          {isAdmin && member.notifyCustomer && (
+            <span className="text-xs text-gray-600 bg-gray-100 px-2 py-1 rounded-full font-medium whitespace-nowrap">お客さまの通知</span>
           )}
           {isAdmin && member.trainingPay != null && member.trainingFrom && !member.trainingUntil && (
             <span className="text-xs text-gold-600 bg-gold-50 px-2 py-1 rounded-full font-medium whitespace-nowrap">
