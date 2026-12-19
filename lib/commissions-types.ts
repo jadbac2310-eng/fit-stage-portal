@@ -148,6 +148,22 @@ export const ONLINE_TRAINING_PAY = 2000;
 export const NEW_ONLINE_TRAINER_RATE = 0.70;
 export const ONLINE_TRAINING_PAY_FROM = "2026-12-16T15:00:00.000Z";
 
+/**
+ * 新しいお客さまの歩合率（2026-12-19 尚樹「これから入会するお客さんのコミッションは全部45%。今日以降登録のお客さん全員に統一」）。
+ * 日本時間 2026-12-19 0:00 以降にポータルに登録したお客さまのレッスン・体験は、だれが担当しても
+ * 対面（店舗・出張・体験）45%・オンライン 70%。それより前に登録したお客さまは今までどおり（50%・80%）。
+ * 先に決まる順：研修中の額 → お客さまごとの決まり（担当者×顧客の率・固定額）→ 担当者マスタの新しい条件の率 → これ → 既定。
+ */
+export const NEW_CUSTOMER_RATE_FROM = "2026-12-18T15:00:00.000Z";
+export const NEW_CUSTOMER_TRAINER_RATE = 0.45;
+export const NEW_CUSTOMER_ONLINE_RATE = 0.70;
+
+export function isNewTermsCustomer(c: { createdAt?: string | null } | null | undefined): boolean {
+  if (!c?.createdAt) return false;
+  const t = new Date(c.createdAt).getTime();
+  return Number.isFinite(t) && t >= new Date(NEW_CUSTOMER_RATE_FROM).getTime();
+}
+
 export function isOnlineTrainerRateLesson(l: { deliveryMode?: string | null; course?: string | null; scheduledAt?: string | null }): boolean {
   if (l.deliveryMode !== "online" && l.course !== "オンラインパーソナル") return false;
   if (!l.scheduledAt) return false;
