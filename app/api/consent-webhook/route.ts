@@ -118,7 +118,9 @@ export async function POST(req: NextRequest) {
       ? members.find((m) => m.id.replace(/[^a-z0-9]/gi, "").toLowerCase().startsWith(staffCode))
       : undefined;
     // 2026-12-18〜 担当者マスタで「お客さまの通知」にした人（野口）にも届く
-    const targets = members.filter((m) => canNotifyByLine(m) && (m.isAdmin || m.id === sender?.id || m.notifyCustomer));
+    // お客さまの担当は言語で分ける（2026-12-19 尚樹「外人の通知はサムに、日本人の通知はあゆみに」）：英語のページ＝notifyCustomerEn（サム）、日本語＝notifyCustomer（野口）
+    const handles = (m: (typeof members)[number]) => (lang === "en" ? m.notifyCustomerEn : m.notifyCustomer);
+    const targets = members.filter((m) => canNotifyByLine(m) && (m.isAdmin || m.id === sender?.id || handles(m)));
     if (targets.length === 0) {
       return NextResponse.json({ success: true, notified: 0 });
     }
@@ -145,7 +147,7 @@ export async function POST(req: NextRequest) {
       "あなたが送ったリンクからの同意です。ポータルの「同意の記録」の「体験レッスンを登録」で、日時と担当を入れてください。",
     ].filter((l) => l !== null).join("\n");
     const results = await Promise.all(targets.map((m) =>
-      pushLineMessage(m.lineUserId!, `${m.isAdmin || m.notifyCustomer ? text : staffText}\n\n▶ 同意の記録を見る\n${loginLink(m, "/master/consents")}`)));
+      pushLineMessage(m.lineUserId!, `${m.isAdmin || handles(m) ? text : staffText}\n\n▶ 同意の記録を見る\n${loginLink(m, "/master/consents")}`)));
     return NextResponse.json({ success: true, notified: results.filter((r) => r.ok).length });
   } catch (e) {
     console.error("[consent-webhook] LINE通知に失敗", e);

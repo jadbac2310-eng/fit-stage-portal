@@ -93,7 +93,9 @@ async function notifyAdmins(a: {
   try {
     const members = await getMembers();
     // 既定は管理者全員（JOIN_NOTIFY_MEMBER_IDS で明示も可）＋担当者マスタで「お客さまの通知」にした人（野口）
-    const targets = hpNotifyTargets(members, "customer", "JOIN_NOTIFY_MEMBER_IDS");
+    // 英語の2枚（店舗（英語フォーム）・出張（英語フォーム））は英語のお客さまの担当（サム）、ほかは日本語の担当（野口）へ（2026-12-19〜）
+    const lang = (a.storeName ?? "").includes("英語") ? "en" : "ja";
+    const targets = hpNotifyTargets(members, "customer", "JOIN_NOTIFY_MEMBER_IDS", lang);
     if (targets.length === 0) return;
 
     const text = [

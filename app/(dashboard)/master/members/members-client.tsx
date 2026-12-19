@@ -323,7 +323,11 @@ function TeamNotifyField({ defaultValues }: { defaultValues?: Partial<Member> })
       </label>
       <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
         <input type="checkbox" name="notifyCustomer" defaultChecked={defaultValues?.notifyCustomer === true} className="w-4 h-4 accent-blue-600" />
-        お客さまの LINE の通知を受け取る（お問い合わせ・体験予約・入会・同意）
+        日本語のお客さまの LINE の通知を受け取る（お問い合わせ・体験予約・入会・同意）
+      </label>
+      <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+        <input type="checkbox" name="notifyCustomerEn" defaultChecked={defaultValues?.notifyCustomerEn === true} className="w-4 h-4 accent-blue-600" />
+        英語のお客さまの LINE の通知を受け取る（英語の入会フォーム・英語の同意）
       </label>
       <p className="text-xs text-gray-500 leading-relaxed">
         グローバルチームの人は、スケジュールの担当者の絞り込みで「グローバルチーム」を選ぶと、全員の予定がまとめて出ます。
@@ -677,6 +681,9 @@ function MemberCard({ member, isAdmin, currentMemberId }: { member: Member; isAd
           )}
           {isAdmin && member.notifyCustomer && (
             <span className="text-xs text-gray-600 bg-gray-100 px-2 py-1 rounded-full font-medium whitespace-nowrap">お客さまの通知</span>
+          )}
+          {isAdmin && member.notifyCustomerEn && (
+            <span className="text-xs text-gray-600 bg-gray-100 px-2 py-1 rounded-full font-medium whitespace-nowrap">英語のお客さまの通知</span>
           )}
           {isAdmin && member.trainingPay != null && member.trainingFrom && !member.trainingUntil && (
             <span className="text-xs text-gold-600 bg-gold-50 px-2 py-1 rounded-full font-medium whitespace-nowrap">
