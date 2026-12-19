@@ -80,6 +80,8 @@ export async function createTrialFromConsentAction(
       email,
       fullName,
       phoneNumber: record.phoneNumber,
+      // 同意ボタンで届いた生年月日（2026-12-19〜。前の記録には無い）
+      dateOfBirth: record.dateOfBirth,
       status: "trial",
       customerType: "individual",
       agreedToTerms: false,

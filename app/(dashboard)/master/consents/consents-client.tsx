@@ -151,9 +151,9 @@ export function ConsentsClient({ ready, records, trainers, isAdmin, stores = [] 
                     {r.consentVersion && <span className="ml-2">{tt("確認事項の版：", "Terms version: ")}{r.consentVersion}</span>}
                     {r.language === "en" && <span className="ml-2">{tt("英語のフォーム", "English form")}</span>}
                   </p>
-                  {(r.email || r.phoneNumber) && (
+                  {(r.email || r.phoneNumber || r.dateOfBirth) && (
                     <p className="text-xs text-gray-500 mt-0.5 break-all">
-                      {[r.email, r.phoneNumber].filter(Boolean).join(tt("／", " / "))}
+                      {[r.dateOfBirth ? tt(`生年月日 ${r.dateOfBirth}`, `Born ${r.dateOfBirth}`) : null, r.email, r.phoneNumber].filter(Boolean).join(tt("／", " / "))}
                     </p>
                   )}
                   {r.healthDetail && (

@@ -11,7 +11,7 @@ import { loginLink } from "@/lib/line-login";
  * 2026-11-30 尚樹「同意ボタンいれたらあかんの？」。
  * LINE・WhatsApp で日程も健康状態も聞き終わっているお客様に、フォームをもう一度書いてもらうのは重複が多い。
  * そういう方には確認事項のリンクだけを送り、お名前・電話番号・メールアドレスを書いて「同意する」を押してもらう
- * （メールアドレスは 2026-12-19〜。尚樹「同意書に名前だけじゃなくてメールアドレスで連絡を入れるようにしておいて」）。
+ * （メールアドレス・生年月日は 2026-12-19〜。尚樹「同意書に名前だけじゃなくてメールアドレスで連絡を入れるようにしておいて」）。
  *
  * ここでやるのは ①同意の記録（consent_records）に1件残す ②LINEに知らせる（管理者と、リンクを送った担当。2026-12-05）の2つだけ。
  * **顧客・体験は作らない**（体験予約・初回フォームの受け口 reserve-webhook とは別物）。
@@ -29,6 +29,8 @@ type Body = {
   phone_number?: string;
   /** 2026-12-19〜。前のページから届いた分には無い */
   email?: string;
+  /** レッスンを受ける方の生年月日（YYYY-MM-DD。2026-12-19〜） */
+  date_of_birth?: string;
   consent_version?: string;
   consent_lang?: string;
   consent_form?: string;
@@ -67,6 +69,14 @@ export async function POST(req: NextRequest) {
   // 形の合わないものは残さない（「体験レッスンを登録」でそのまま顧客のメールになるため）
   const emailRaw = clip(body.email, 200).toLowerCase();
   const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailRaw) ? emailRaw : "";
+  // 生年月日は YYYY-MM-DD で、1900年から今日までの日付だけ残す
+  const dobRaw = clip(body.date_of_birth, 10);
+  // 2月30日のような、ない日付ははじく（日付に直して同じ文字に戻るか）。はじいた分は空のまま記録する
+  const dobDate = new Date(`${dobRaw}T00:00:00Z`);
+  const dobOk = /^\d{4}-\d{2}-\d{2}$/.test(dobRaw) && !Number.isNaN(dobDate.getTime())
+    && dobDate.toISOString().slice(0, 10) === dobRaw
+    && dobRaw >= "1900-01-01" && dobRaw <= new Date().toISOString().slice(0, 10);
+  const dateOfBirth = dobOk ? dobRaw : "";
   const version = clip(body.consent_version, 40);
   const form = clip(body.consent_form, 60) || "確認事項のページ（同意ボタン）";
   const lang = clip(body.consent_lang, 10);
@@ -85,6 +95,7 @@ export async function POST(req: NextRequest) {
       fullName: nameForRecord,
       phoneNumber: phone || undefined,
       email: email || undefined,
+      dateOfBirth: dateOfBirth || undefined,
       form,
       language: lang || undefined,
       consentVersion: version || undefined,
@@ -116,6 +127,7 @@ export async function POST(req: NextRequest) {
     const text = [
       "✅ 確認事項への同意が届きました",
       `お名前: ${fullName}`,
+      dateOfBirth ? `生年月日: ${dateOfBirth}` : null,
       byProxy ? `ご記入者: ${signer}` : null,
       phone ? `電話: ${phone}` : null,
       email ? `メール: ${email}` : null,

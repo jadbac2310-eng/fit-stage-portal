@@ -7,6 +7,8 @@ export type ConsentRecord = {
   fullName: string;
   email?: string;
   phoneNumber?: string;
+  /** レッスンを受ける方の生年月日（YYYY-MM-DD。同意ボタンで 2026-12-19〜） */
+  dateOfBirth?: string;
   /** どのフォームか（体験予約／英語の初回フォーム／入会（店舗）など） */
   form: string;
   language?: string;

@@ -17,6 +17,7 @@ type DbRow = {
   full_name: string;
   email: string | null;
   phone_number: string | null;
+  date_of_birth: string | null;
   form: string;
   language: string | null;
   consent_version: string | null;
@@ -33,6 +34,7 @@ function fromDb(row: DbRow): ConsentRecord {
     fullName:       row.full_name,
     email:          row.email ?? undefined,
     phoneNumber:    row.phone_number ?? undefined,
+    dateOfBirth:    row.date_of_birth ?? undefined,
     form:           row.form,
     language:       row.language ?? undefined,
     consentVersion: row.consent_version ?? undefined,
@@ -55,6 +57,8 @@ export async function addConsentRecord(input: NewConsentRecord): Promise<void> {
     full_name:       input.fullName.trim().slice(0, 200),
     email:           clip(input.email, 200),
     phone_number:    clip(input.phoneNumber, 60),
+    // 書くのは値があるときだけ（列を足す前の環境でも、ほかのフォームの記録は今までどおり残せるように）
+    ...(input.dateOfBirth ? { date_of_birth: input.dateOfBirth } : {}),
     form:            input.form.trim().slice(0, 60),
     language:        clip(input.language, 10),
     consent_version: clip(input.consentVersion, 40),
