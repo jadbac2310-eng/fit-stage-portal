@@ -68,7 +68,7 @@ export function canNotifyByLine(m: Pick<Member, "lineUserId" | "lineNotify">): b
 }
 
 /**
- * HP から届く知らせの宛先（2026-12-18 尚樹「トレーナー応募はサムに、お客さん関係はあゆみ（野口）に」）。
+ * HP から届く知らせの宛先（2026-12-18 尚樹「トレーナー応募はサムに、お客さん関係はあいみ（野口）に」）。
  * 環境変数（RECRUIT_NOTIFY_MEMBER_IDS など）で明示していればその人たち、無ければ管理者全員。
  * それに、担当者マスタで「通知を受け取る」にした人を足す（recruit＝トレーナー応募、customer＝お客さま）。
  * LINE を連携していない人には届かない（canNotifyByLine）。
@@ -77,7 +77,7 @@ export function hpNotifyTargets<T extends Pick<Member, "id" | "isAdmin" | "lineU
   members: T[],
   topic: "recruit" | "customer",
   envVar: string,
-  /** お客さまの知らせの言語（2026-12-19 尚樹「外人の通知はサムに、日本人の通知はあゆみに」）。英語は notifyCustomerEn の人、日本語は notifyCustomer の人へ */
+  /** お客さまの知らせの言語（2026-12-19 尚樹「外人の通知はサムに、日本人の通知はあいみに」）。英語は notifyCustomerEn の人、日本語は notifyCustomer の人へ */
   lang: "ja" | "en" = "ja",
 ): T[] {
   const explicit = (process.env[envVar] ?? "").split(",").map((s) => s.trim()).filter(Boolean);

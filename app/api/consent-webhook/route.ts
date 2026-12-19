@@ -118,7 +118,7 @@ export async function POST(req: NextRequest) {
       ? members.find((m) => m.id.replace(/[^a-z0-9]/gi, "").toLowerCase().startsWith(staffCode))
       : undefined;
     // 2026-12-18〜 担当者マスタで「お客さまの通知」にした人（野口）にも届く
-    // お客さまの担当は言語で分ける（2026-12-19 尚樹「外人の通知はサムに、日本人の通知はあゆみに」）：英語のページ＝notifyCustomerEn（サム）、日本語＝notifyCustomer（野口）
+    // お客さまの担当は言語で分ける（2026-12-19 尚樹「外人の通知はサムに、日本人の通知はあいみに」）：英語のページ＝notifyCustomerEn（サム）、日本語＝notifyCustomer（野口）
     const handles = (m: (typeof members)[number]) => (lang === "en" ? m.notifyCustomerEn : m.notifyCustomer);
     const targets = members.filter((m) => canNotifyByLine(m) && (m.isAdmin || m.id === sender?.id || handles(m)));
     if (targets.length === 0) {

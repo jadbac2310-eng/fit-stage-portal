@@ -1129,7 +1129,7 @@ async function run(name: string, input: ToolInput, scope: AssistantScope): Promi
     }
 
     case "read_handbook": {
-      // ハンドブックはスタッフ全員が画面で読める中身なので、管理者でなくても全部返す（2026-12-18 尚樹「あゆみがポータルの AI に聞いたら全部答えられるように」）
+      // ハンドブックはスタッフ全員が画面で読める中身なので、管理者でなくても全部返す（2026-12-18 尚樹「あいみがポータルの AI に聞いたら全部答えられるように」）
       const pages = await getWikiPages();
       const slug = str(input.slug);
       if (slug) {
