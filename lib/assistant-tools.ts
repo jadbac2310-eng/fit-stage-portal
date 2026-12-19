@@ -119,6 +119,28 @@ const pct = (num: number, den: number) => (den > 0 ? `${Math.round((num / den) *
 // ─── 名前の解決（表記ゆれに強く） ───────────────────────
 
 /** 「坂根」「さかね」「坂根さん」などを担当者に当てる。敬称を落とし、部分一致で探す */
+/**
+ * ハンドブック「トレーナー・スタッフ」（slug trainers。HP のトレーナー紹介と同じ中身）から、
+ * その人の節（略歴・資格・得意・言葉・担当）を取り出す。見つからなければ undefined。
+ * 2026-12-19 尚樹「トレーナーの略歴とかHPの情報もわかるように」：担当者の道具の結果に一緒に載せる。
+ */
+async function trainerProfile(name: string): Promise<string | undefined> {
+  const page = (await getWikiPages()).find((p) => p.slug === "trainers");
+  if (!page) return undefined;
+  const norm = (x: string) => x.replace(/[\s　（）()／/・]/g, "").toLowerCase();
+  const tokens = name.split(/[\s　]+/).map(norm).filter((t) => t.length >= 2);
+  const whole = norm(name);
+  const sections = page.content.split(/\n(?=## )/).filter((sec) => sec.startsWith("## "));
+  const hit = sections.find((sec) => {
+    const head = norm(sec.split("\n")[0]);
+    return head.includes(whole) || tokens.some((t) => head.includes(t));
+  });
+  if (hit) return hit.trim();
+  // スタッフ（野口・椋野など）は見出しではなく箇条書きの1行に書いてある
+  const line = page.content.split("\n").find((l) => l.startsWith("- ") && (norm(l).includes(whole) || tokens.some((t) => norm(l).includes(t))));
+  return line?.trim();
+}
+
 function findMember<T extends { name: string }>(members: T[], raw?: string): T | undefined {
   if (!raw) return undefined;
   const q = raw.replace(/(さん|くん|君|ちゃん|様|氏|先生|トレーナー)$/u, "").replace(/\s/g, "");
@@ -417,7 +439,7 @@ export const ASSISTANT_TOOLS: Anthropic.Tool[] = [
   },
   {
     name: "get_member_activity",
-    description: "担当者（スタッフ）1人の稼働をまとめて取得。期間内の担当レッスン数（完了/予定/キャンセル）・店舗別の内訳・顧客別の件数・体験の実施と成約率・歩合・最終ログイン・直近の操作履歴。「○○はサボってる？」「○○の今月は」「○○の稼働は」に使い、客観的な数字を提示する。",
+    description: "担当者（スタッフ）1人の紹介（profile：HP と同じ略歴・資格・得意・話せる言葉・担当）と稼働をまとめて取得。「○○さんってどんな人？」にもこれを使い、profile を先に答える。期間内の担当レッスン数（完了/予定/キャンセル）・店舗別の内訳・顧客別の件数・体験の実施と成約率・歩合・最終ログイン・直近の操作履歴。「○○はサボってる？」「○○の今月は」「○○の稼働は」に使い、客観的な数字を提示する。",
     input_schema: {
       type: "object",
       properties: {
@@ -959,8 +981,10 @@ async function run(name: string, input: ToolInput, scope: AssistantScope): Promi
         return Array.from(m.entries()).sort((x, y) => y[1].total - x[1].total).map(([k, a]) => ({ key: k, ...a }));
       };
       const today = todayJst();
+      const profile = await trainerProfile(member.name);
       return {
         name: member.name, role: member.role, isOwner: member.isOwner, period: p.label,
+        profile: profile ?? "ハンドブック「トレーナー・スタッフ」に、この人の紹介はまだありません",
         lessons: {
           total: inP.length,
           completed: inP.filter((l) => isBillableLessonStatus(l.status)).length,
