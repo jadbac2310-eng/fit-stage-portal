@@ -10,7 +10,8 @@ import { loginLink } from "@/lib/line-login";
  *
  * 2026-11-30 尚樹「同意ボタンいれたらあかんの？」。
  * LINE・WhatsApp で日程も健康状態も聞き終わっているお客様に、フォームをもう一度書いてもらうのは重複が多い。
- * そういう方には確認事項のリンクだけを送り、お名前と電話番号を書いて「同意する」を押してもらう。
+ * そういう方には確認事項のリンクだけを送り、お名前・電話番号・メールアドレスを書いて「同意する」を押してもらう
+ * （メールアドレスは 2026-12-19〜。尚樹「同意書に名前だけじゃなくてメールアドレスで連絡を入れるようにしておいて」）。
  *
  * ここでやるのは ①同意の記録（consent_records）に1件残す ②LINEに知らせる（管理者と、リンクを送った担当。2026-12-05）の2つだけ。
  * **顧客・体験は作らない**（体験予約・初回フォームの受け口 reserve-webhook とは別物）。
@@ -26,6 +27,8 @@ type Body = {
   /** ご家族などが代わりに書いたときの、書いた方のお名前 */
   signer_name?: string;
   phone_number?: string;
+  /** 2026-12-19〜。前のページから届いた分には無い */
+  email?: string;
   consent_version?: string;
   consent_lang?: string;
   consent_form?: string;
@@ -61,6 +64,9 @@ export async function POST(req: NextRequest) {
   }
   const signer = clip(body.signer_name, 100);
   const phone = clip(body.phone_number, 50);
+  // 形の合わないものは残さない（「体験レッスンを登録」でそのまま顧客のメールになるため）
+  const emailRaw = clip(body.email, 200).toLowerCase();
+  const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailRaw) ? emailRaw : "";
   const version = clip(body.consent_version, 40);
   const form = clip(body.consent_form, 60) || "確認事項のページ（同意ボタン）";
   const lang = clip(body.consent_lang, 10);
@@ -78,6 +84,7 @@ export async function POST(req: NextRequest) {
     await addConsentRecord({
       fullName: nameForRecord,
       phoneNumber: phone || undefined,
+      email: email || undefined,
       form,
       language: lang || undefined,
       consentVersion: version || undefined,
@@ -111,6 +118,7 @@ export async function POST(req: NextRequest) {
       `お名前: ${fullName}`,
       byProxy ? `ご記入者: ${signer}` : null,
       phone ? `電話: ${phone}` : null,
+      email ? `メール: ${email}` : null,
       version ? `確認事項の版: ${version}` : null,
       lang === "en" ? "ページ: 英語" : null,
       "",
