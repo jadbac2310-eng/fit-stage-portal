@@ -37,7 +37,7 @@ export interface Member {
    * 列は new_terms_rate（commission_rate とは別。commission_rate は計算に使われていない古い値が残っているため）。
    */
   newTermsRate?: number;
-  /** チーム（'english' ＝ 英語トレーナーのチーム。サムがまとめる）。スケジュールの絞り込みに使う（2026-12-18〜） */
+  /** チーム（'english' ＝ グローバルチーム（英語などで教えるトレーナー）。サムがまとめる）。スケジュールの絞り込みに使う（2026-12-18〜） */
   team?: string;
   /** トレーナー応募の LINE の通知を受け取る（管理者には別に届く。2026-12-18〜 サム） */
   notifyRecruit: boolean;

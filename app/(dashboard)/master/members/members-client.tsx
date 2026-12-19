@@ -307,7 +307,7 @@ function NewRateField({ defaultValues }: { defaultValues?: Partial<Member> }) {
 }
 
 // ─── チームと通知の受け持ち（2026-12-18〜・管理者だけが変えられる） ─────────
-/** 英語トレーナーのチーム（スケジュールの絞り込みに使う）と、HP から届く知らせを足して受け取るか */
+/** グローバルチーム（スケジュールの絞り込みに使う）と、HP から届く知らせを足して受け取るか */
 function TeamNotifyField({ defaultValues }: { defaultValues?: Partial<Member> }) {
   return (
     <div className="bg-gray-50 rounded-xl p-3 border border-[var(--portal-line)] space-y-2">
@@ -315,7 +315,7 @@ function TeamNotifyField({ defaultValues }: { defaultValues?: Partial<Member> })
       <p className="text-xs font-semibold text-gray-600">チーム・通知の受け持ち</p>
       <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
         <input type="checkbox" name="teamEnglish" defaultChecked={defaultValues?.team === "english"} className="w-4 h-4 accent-blue-600" />
-        英語トレーナーのチーム
+        グローバルチーム
       </label>
       <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
         <input type="checkbox" name="notifyRecruit" defaultChecked={defaultValues?.notifyRecruit === true} className="w-4 h-4 accent-blue-600" />
@@ -326,7 +326,7 @@ function TeamNotifyField({ defaultValues }: { defaultValues?: Partial<Member> })
         お客さまの LINE の通知を受け取る（お問い合わせ・体験予約・入会・同意）
       </label>
       <p className="text-xs text-gray-500 leading-relaxed">
-        英語トレーナーのチームの人は、スケジュールの担当者の絞り込みで「英語トレーナーのチーム」にまとめて出ます。
+        グローバルチームの人は、スケジュールの担当者の絞り込みで「グローバルチーム」を選ぶと、全員の予定がまとめて出ます。
         通知は、管理者に届くものに足して届きます（本人が LINE を連携していないと届きません）。
       </p>
     </div>
@@ -670,7 +670,7 @@ function MemberCard({ member, isAdmin, currentMemberId }: { member: Member; isAd
             </span>
           )}
           {member.team === "english" && (
-            <span className="text-xs text-blue-700 bg-blue-50 px-2 py-1 rounded-full font-medium whitespace-nowrap">英語チーム</span>
+            <span className="text-xs text-blue-700 bg-blue-50 px-2 py-1 rounded-full font-medium whitespace-nowrap">グローバル</span>
           )}
           {isAdmin && member.notifyRecruit && (
             <span className="text-xs text-gray-600 bg-gray-100 px-2 py-1 rounded-full font-medium whitespace-nowrap">応募の通知</span>
