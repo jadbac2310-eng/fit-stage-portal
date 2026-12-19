@@ -70,7 +70,14 @@ type Body = {
   consent_lang?: string;      // 'ja'／'en'
   health_answer?: string;     // 持病・ケガなどの申告（あり／なし）
   health_detail?: string;     // 申告の中身
+  /** 英語の体験予約フォーム（HPの /en/reserve/、2026-12-19〜）から来たときだけ "en" */
+  lang?: string;
 };
+
+/** 日本時間の今日（YYYY-MM-DD） */
+function jstToday(): string {
+  return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+}
 
 
 /** datetime-local の値（日本時間）を UTC の ISO 文字列にする */
@@ -113,6 +120,7 @@ function buildNote(b: Body, secondISO: string | null): string {
     ["お悩み・目的", b.goals],
     ["運動習慣", b.habit],
     ["持病・痛み・運動の制限", b.health],
+    ["フォーム", b.lang === "en" ? "英語の体験予約フォーム" : undefined],
     ["詳しい内容・ご要望", b.goal],
     // こちらから送ったフォームに書いてもらった分は、どのフォームかを経路に出す（HPで見つけた人と分けて数えるため）
     ["経路", b.form_label?.trim() ? b.form_label : channelLabel(b)],
@@ -124,7 +132,7 @@ function buildNote(b: Body, secondISO: string | null): string {
 }
 
 /** 予約が入ったことを管理者のLINEへ通知する（失敗しても申込は成功扱い） */
-async function notifyAdmins(customerName: string, storeName: string | undefined, firstISO: string | null, extra?: { formLabel?: string; place?: string; people?: string; lang?: "ja" | "both" }) {
+async function notifyAdmins(customerName: string, storeName: string | undefined, firstISO: string | null, extra?: { formLabel?: string; place?: string; people?: string; lang?: "ja" | "en" | "both" }) {
   if ((process.env.LINE_NOTIFY_RESERVATION ?? "").trim().toLowerCase() === "off") return;
   try {
     const members = await getMembers();
@@ -134,7 +142,7 @@ async function notifyAdmins(customerName: string, storeName: string | undefined,
     if (targets.length === 0) return;
 
     const text = [
-      extra?.formLabel ? `📝 ${extra.formLabel}の記入が届きました` : "🔔 体験レッスンの申込が入りました",
+      extra?.formLabel ? `📝 ${extra.formLabel}の記入が届きました` : lang === "en" ? "🔔 体験レッスンの申込が入りました（英語のフォーム）" : "🔔 体験レッスンの申込が入りました",
       `お名前: ${customerName}`,
       storeName ? `希望店舗: ${storeName}` : null,
       extra?.place ? `場所: ${extra.place}` : null,
@@ -179,6 +187,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "full_name and email are required" }, { status: 400 });
   }
 
+  const english = body.lang === "en";
   const firstISO = jstLocalToISO(body.preferred_at_1);
   const secondISO = jstLocalToISO(body.preferred_at_2);
 
@@ -190,6 +199,8 @@ export async function POST(req: NextRequest) {
       status: "trial",
       customerType: "individual",
       agreedToTerms: false,
+      // 英語のフォームから来た新しいお客さまは、今日から英語の料金（出張の体験 1名 11,000円など）
+      ...(english && { englishPriceFrom: jstToday() }),
     });
 
     // 体験レッスンの下書き作成。ここで失敗しても顧客登録は成功として返す。
@@ -242,7 +253,8 @@ export async function POST(req: NextRequest) {
       place: body.place?.trim() || undefined,
       people: body.form_label?.trim() ? body.people?.trim() || undefined : undefined,
       // お客様が書いた欄（お名前・ご要望・日程の補足・持病などの中身・場所）に日本語の字が1つも無ければ、両方の担当へ（2026-12-19〜）
-      lang: japaneseFormLang(fullName, body.goal, body.schedule_note, body.health_detail, body.place),
+      // 英語のフォームからは英語のお客さまの担当（サム）へ（2026-12-19〜）
+      lang: english ? "en" : japaneseFormLang(fullName, body.goal, body.schedule_note, body.health_detail, body.place),
     });
 
     return NextResponse.json({ success: true, customer_id: customer.id, trial_created: trialCreated });

@@ -16,10 +16,11 @@ import { makeT } from "@/lib/i18n";
  *    HPの確認事項のページ（?agree=1）で、お名前と電話番号を書いて「同意する」を押してもらう。
  *    届くと「同意の記録」に1件入り、管理者のLINEに知らせが来る。顧客・体験は、その記録の「体験レッスンを登録」から作る。
  * ② まだ何も決まっていない人 → HPの体験予約フォーム（店舗・出張）。日程の希望・健康状態・同意まで1つで入り、
- *    顧客と体験はポータルに自動でできる（①はいらない）。フォームは日本語だけなので、英語の方は日程を決めてから①。
+ *    顧客と体験はポータルに自動でできる（①はいらない）。英語のフォーム（/en/reserve/）も 2026-12-19 に足した
+ *    （尚樹「たしてよい」）。英語のフォームから来ると、サムに知らせが行き、顧客に英語の料金が付く。
  *
  * 入会する方（回数券などで続ける方）は「入会申し込み」の「お客様にお渡しする」。
- * HPのURL（/consent/?agree=1・/en/consent/?agree=1・/store/reserve/・?store=onsite）を変えたら、ここも直す。
+ * HPのURL（/consent/?agree=1・/en/consent/?agree=1・/store/reserve/・/en/reserve/・?store=onsite）を変えたら、ここも直す。
  */
 
 export type TrialCase = "agree" | "reserve";
@@ -31,9 +32,15 @@ const CONSENT: Record<Lang, string> = {
   ja: "https://www.fitstage.jp/consent/?agree=1",
   en: "https://www.fitstage.jp/en/consent/?agree=1",
 };
-const RESERVE: Record<Place, string> = {
-  store: "https://www.fitstage.jp/store/reserve/",
-  onsite: "https://www.fitstage.jp/store/reserve/?store=onsite",
+const RESERVE: Record<Lang, Record<Place, string>> = {
+  ja: {
+    store: "https://www.fitstage.jp/store/reserve/",
+    onsite: "https://www.fitstage.jp/store/reserve/?store=onsite",
+  },
+  en: {
+    store: "https://www.fitstage.jp/en/reserve/",
+    onsite: "https://www.fitstage.jp/en/reserve/?store=onsite",
+  },
 };
 
 function consentMessage(lang: Lang, url: string) {
@@ -54,7 +61,14 @@ function consentMessage(lang: Lang, url: string) {
       ].join("\n");
 }
 
-function reserveMessage(url: string) {
+function reserveMessage(lang: Lang, url: string) {
+  if (lang === "en") return [
+    "You can book a trial session using the form below.",
+    "It covers your preferred dates and a short health check (it takes a few minutes).",
+    url,
+    "",
+    "If you have any questions, just reply to this message.",
+  ].join("\n");
   return [
     "体験レッスンは、下のフォームからお申し込みいただけます。",
     "ご希望の日時と、健康状態の確認までまとめてご入力いただけます（数分で終わります）。",
@@ -103,9 +117,9 @@ export function TrialSendBody({ kind }: { kind: Case }) {
     return () => { alive = false; };
   }, [kind]);
 
-  const url = kind === "agree" ? (code ? `${CONSENT[lang]}&s=${code}` : CONSENT[lang]) : RESERVE[place];
-  const text = kind === "agree" ? consentMessage(lang, url) : reserveMessage(url);
-  const useWhatsApp = kind === "agree" && lang === "en";
+  const url = kind === "agree" ? (code ? `${CONSENT[lang]}&s=${code}` : CONSENT[lang]) : RESERVE[lang][place];
+  const text = kind === "agree" ? consentMessage(lang, url) : reserveMessage(lang, url);
+  const useWhatsApp = lang === "en";
 
   const seg = (on: boolean) => cn(
     "flex-1 py-2 rounded-lg text-xs font-semibold transition border",
@@ -115,12 +129,12 @@ export function TrialSendBody({ kind }: { kind: Case }) {
 
   return (
     <div>
+      <div className="flex gap-1.5 mb-3 max-w-xs" role="group" aria-label={t("言語", "Language")}>
+        <button type="button" onClick={() => setLang("ja")} aria-pressed={lang === "ja"} className={seg(lang === "ja")}>日本語</button>
+        <button type="button" onClick={() => setLang("en")} aria-pressed={lang === "en"} className={seg(lang === "en")}>English</button>
+      </div>
       {kind === "agree" ? (
         <>
-          <div className="flex gap-1.5 mb-3 max-w-xs" role="group" aria-label={t("言語", "Language")}>
-            <button type="button" onClick={() => setLang("ja")} aria-pressed={lang === "ja"} className={seg(lang === "ja")}>日本語</button>
-            <button type="button" onClick={() => setLang("en")} aria-pressed={lang === "en"} className={seg(lang === "en")}>English</button>
-          </div>
           <p className="text-[11px] text-gray-600 leading-relaxed mb-3">
             {t("健康状態・ケガ・個人情報の確認ページです。お客様はお名前と電話番号を書いて「同意する」を押すだけ（1分ほど）。届くと「同意の記録」に1件入り、あなたと管理者のLINEに知らせが来ます。届いた記録の「体験レッスンを登録」から、顧客と体験を作れます。",
               "A page about health, injuries and personal data. The customer just writes their name and phone number and taps \"I agree\" (about a minute). It then appears in Consent records and you and the admins get a LINE message. Press \"Register trial\" on that record to create the client and the trial.")}
@@ -135,7 +149,9 @@ export function TrialSendBody({ kind }: { kind: Case }) {
           <p className="text-[11px] text-gray-600 leading-relaxed mb-3">
             {t("日程の希望・健康状態・同意まで、このフォーム1つで入ります（①はいりません）。送られると、顧客と体験がポータルに自動でできます。",
               "Preferred dates, health check and consent all go in this one form (no need for ①). Once sent, the client and the trial are created in the portal automatically.")}
-            <span className="block mt-1 font-semibold text-amber-700">{t("※フォームは日本語だけ。英語の方は、WhatsAppで日程を決めてから①を送ってください。", "※ The form is in Japanese only. For English speakers, set the date on WhatsApp first, then send ①.")}</span>
+            {lang === "en" && (
+              <span className="block mt-1 font-semibold text-amber-700">{t("英語のフォームです。届くとサムさんにも知らせが行き、英語の料金（出張の体験 1名 11,000円）で登録されます。", "This is the English form. Sam is notified, and the client is registered with English prices (on-site trial ¥11,000 for 1 person).")}</span>
+            )}
           </p>
         </>
       )}
