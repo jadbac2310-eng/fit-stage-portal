@@ -5,7 +5,7 @@ import { addTrialLesson } from "@/lib/trial-lessons";
 import { getStores } from "@/lib/stores";
 import { getMembers } from "@/lib/members";
 import { pushLineMessage } from "@/lib/line";
-import { portalUrl, hpNotifyTargets } from "@/lib/line-notify";
+import { portalUrl, hpNotifyTargets, japaneseFormLang, BOTH_LANG_NOTE } from "@/lib/line-notify";
 import { channelLabel } from "@/lib/acquisition-channel";
 import { matchStoreByName, matchMemberByName } from "@/lib/reserve-match";
 
@@ -124,12 +124,13 @@ function buildNote(b: Body, secondISO: string | null): string {
 }
 
 /** 予約が入ったことを管理者のLINEへ通知する（失敗しても申込は成功扱い） */
-async function notifyAdmins(customerName: string, storeName: string | undefined, firstISO: string | null, extra?: { formLabel?: string; place?: string; people?: string }) {
+async function notifyAdmins(customerName: string, storeName: string | undefined, firstISO: string | null, extra?: { formLabel?: string; place?: string; people?: string; lang?: "ja" | "both" }) {
   if ((process.env.LINE_NOTIFY_RESERVATION ?? "").trim().toLowerCase() === "off") return;
   try {
     const members = await getMembers();
     // 既定は管理者全員（RESERVE_NOTIFY_MEMBER_IDS で明示も可）＋担当者マスタで「お客さまの通知」にした人（野口）
-    const targets = hpNotifyTargets(members, "customer", "RESERVE_NOTIFY_MEMBER_IDS");
+    const lang = extra?.lang ?? "ja";
+    const targets = hpNotifyTargets(members, "customer", "RESERVE_NOTIFY_MEMBER_IDS", lang);
     if (targets.length === 0) return;
 
     const text = [
@@ -141,6 +142,7 @@ async function notifyAdmins(customerName: string, storeName: string | undefined,
       firstISO ? `${extra?.formLabel ? "日時" : "希望日時"}: ${jstLabel(firstISO)}` : null,
       "",
       portalUrl("/lessons/trial"),
+      lang === "both" ? `\n${BOTH_LANG_NOTE}` : null,
     ].filter(Boolean).join("\n");
 
     await Promise.all(targets.map((m) => pushLineMessage(m.lineUserId!, text)));
@@ -239,6 +241,8 @@ export async function POST(req: NextRequest) {
       formLabel: body.form_label?.trim() || undefined,
       place: body.place?.trim() || undefined,
       people: body.form_label?.trim() ? body.people?.trim() || undefined : undefined,
+      // お客様が書いた欄（お名前・ご要望・日程の補足・持病などの中身・場所）に日本語の字が1つも無ければ、両方の担当へ（2026-12-19〜）
+      lang: japaneseFormLang(fullName, body.goal, body.schedule_note, body.health_detail, body.place),
     });
 
     return NextResponse.json({ success: true, customer_id: customer.id, trial_created: trialCreated });

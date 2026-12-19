@@ -27,3 +27,17 @@ test("英語のお客さまの知らせは、管理者とサムへ（野口に�
 test("トレーナー応募は、言語に関係なく管理者とサムへ", () => {
   assert.deepEqual(ids(hpNotifyTargets(members, "recruit", "X_UNUSED_ENV")), ["owner", "sam"]);
 });
+
+// 日本語のフォームなのに日本語の字が無い送信は、両方へ（同日 尚樹「ややこしいやつは2人ともに送って」）
+const { japaneseFormLang } = await jiti.import("../lib/line-notify.ts");
+
+test("日本語の字があれば日本語の担当だけ", () => {
+  assert.equal(japaneseFormLang("山田 太郎", "肩こりが気になります"), "ja");
+  assert.equal(japaneseFormLang("Taro Yamada", "江坂で受けたい"), "ja");
+  assert.equal(japaneseFormLang("ﾔﾏﾀﾞ"), "ja");
+});
+
+test("日本語の字が1つも無ければ両方の担当へ", () => {
+  assert.equal(japaneseFormLang("John Smith", "I want to lose weight", undefined, ""), "both");
+  assert.deepEqual(ids(hpNotifyTargets(members, "customer", "X_UNUSED_ENV", "both")), ["noguchi", "owner", "sam"]);
+});

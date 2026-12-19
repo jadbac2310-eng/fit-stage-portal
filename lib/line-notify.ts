@@ -77,8 +77,11 @@ export function hpNotifyTargets<T extends Pick<Member, "id" | "isAdmin" | "lineU
   members: T[],
   topic: "recruit" | "customer",
   envVar: string,
-  /** お客さまの知らせの言語（2026-12-19 尚樹「外人の通知はサムに、日本人の通知はあいみに」）。英語は notifyCustomerEn の人、日本語は notifyCustomer の人へ */
-  lang: "ja" | "en" = "ja",
+  /**
+   * お客さまの知らせの言語（2026-12-19 尚樹「外人の通知はサムに、日本人の通知はあいみに」）。英語は notifyCustomerEn の人、日本語は notifyCustomer の人へ。
+   * "both" は、日本語のフォームなのに日本語の字が1つも無い送信（英語のお客様かもしれない）。両方の人へ送る（同日 尚樹「ややこしいやつは2人ともに送って、2人で相談の上」）。
+   */
+  lang: "ja" | "en" | "both" = "ja",
 ): T[] {
   const explicit = (process.env[envVar] ?? "").split(",").map((s) => s.trim()).filter(Boolean);
   return members.filter((m) => {
@@ -86,10 +89,27 @@ export function hpNotifyTargets<T extends Pick<Member, "id" | "isAdmin" | "lineU
     const base = explicit.length > 0 ? explicit.includes(m.id) : m.isAdmin;
     const extra = topic === "recruit"
       ? m.notifyRecruit === true
+      : lang === "both" ? (m.notifyCustomerEn === true || m.notifyCustomer === true)
       : lang === "en" ? m.notifyCustomerEn === true : m.notifyCustomer === true;
     return base || extra;
   });
 }
+
+/** ひらがな・カタカナ・漢字が1字でもあれば true（全角・半角とも） */
+export function hasJapaneseText(...parts: (string | null | undefined)[]): boolean {
+  return /[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\uff66-\uff9f]/.test(parts.filter(Boolean).join(" "));
+}
+
+/**
+ * 日本語のフォームから届いた知らせの宛先の言語。お客様が書いた欄（お名前・本文など）に日本語の字が1つも無ければ "both"
+ * （英語のお客様かもしれないので、日本語の担当と英語の担当の両方へ。知らせの文にも、そう書き添える）。
+ */
+export function japaneseFormLang(...parts: (string | null | undefined)[]): "ja" | "both" {
+  return hasJapaneseText(...parts) ? "ja" : "both";
+}
+
+/** "both" のときに知らせの最後に足す1行 */
+export const BOTH_LANG_NOTE = "※ 日本語の字が無い送信です。英語のお客様かもしれません。あいみさんとサムさんで相談して、担当を決めてください。";
 
 /**
  * memberIds のうち LINE連携済みの人へテキストを送信（best-effort・例外を投げない）。

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getMembers } from "@/lib/members";
 import { pushLineMessage } from "@/lib/line";
-import { hpNotifyTargets } from "@/lib/line-notify";
+import { hpNotifyTargets, japaneseFormLang, BOTH_LANG_NOTE } from "@/lib/line-notify";
 import { channelLabel } from "@/lib/acquisition-channel";
 import { enqueueContactForm } from "@/lib/ai-mail";
 
@@ -73,7 +73,9 @@ export async function POST(req: NextRequest) {
   try {
     const members = await getMembers();
     // 既定は管理者全員（CONTACT_NOTIFY_MEMBER_IDS で明示も可）＋担当者マスタで「お客さまの通知」にした人（野口）
-    const targets = hpNotifyTargets(members, "customer", "CONTACT_NOTIFY_MEMBER_IDS");
+    // お名前・会社名・本文に日本語の字が1つも無ければ、英語のお客様かもしれないので両方の担当へ（2026-12-19〜）
+    const lang = japaneseFormLang(fullName, body.company, body.message);
+    const targets = hpNotifyTargets(members, "customer", "CONTACT_NOTIFY_MEMBER_IDS", lang);
     if (targets.length === 0) {
       return NextResponse.json({ success: true, notified: 0 });
     }
@@ -90,6 +92,7 @@ export async function POST(req: NextRequest) {
       body.message ? `\n内容:\n${clip(body.message, 1500)}` : null,
       "",
       "※ 同じ内容がメール（Formspree）にも届いています。",
+      lang === "both" ? BOTH_LANG_NOTE : null,
     ].filter((l) => l !== null).join("\n");
 
     const results = await Promise.all(targets.map((m) => pushLineMessage(m.lineUserId!, text)));
