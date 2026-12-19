@@ -2389,17 +2389,17 @@ export function ScheduleClient({
     return m;
   }, [items]);
 
-  // 英語トレーナーのチーム（担当者マスタの「英語トレーナーのチーム」。2026-12-18〜 サムがまとめるチームを一覧で見る）
+  // グローバルチーム（担当者マスタの「グローバルチーム」。DBの値は team = 'english'。2026-12-18〜 サムがまとめるチームを一覧で見る）
   const englishTeamIds = useMemo(() => members.filter((m) => m.team === "english").map((m) => m.id), [members]);
-  // 営業担当（役割に「営業」がある人と、予定に営業担当として出てくる人）。「○○さんが営業担当のお客さま」を選べるようにする
-  const salesMembers = useMemo(() => {
-    const ids = new Set(items.map((it) => it.salesId).filter((x): x is string => !!x));
-    return members.filter((m) => (m.role ?? "").includes("営業") || ids.has(m.id));
-  }, [members, items]);
+  // 予定に営業担当として出てくる人
+  const salesIdSet = useMemo(() => new Set(items.map((it) => it.salesId).filter((x): x is string => !!x)), [items]);
+  // 「○○さんのお客さま」の近道は、役割に「営業」がある人だけ（選ぶ所を増やしすぎない。2026-12-19 尚樹）。
+  // トレーナーが体験の営業担当になった分は、担当者を選んだあとの「営業のお客さま」で見る
+  const salesMembers = useMemo(() => members.filter((m) => (m.role ?? "").includes("営業")), [members]);
   const isTeamFilter = filterMember === TEAM_ENGLISH;
 
   const visibleItems = useMemo(() => {
-    // 英語トレーナーのチーム：チームのだれかが教える・参加する予定（体験は営業担当として同席する回も）
+    // グローバルチーム：チームのだれかが教える・参加する予定（体験は営業担当として同席する回も）
     const inTeam = (id?: string | null) => !!id && englishTeamIds.includes(id);
     const asTeam = (it: ScheduleItem) =>
       inTeam(it.trainerId) || inTeam(it.ownerId) || !!it.participantIds?.some((p) => inTeam(p)) ||
@@ -2502,7 +2502,7 @@ export function ScheduleClient({
         sub={filterMember === "all"
           ? tt("全員のスケジュール", "Everyone's schedule")
           : isTeamFilter
-          ? tt("英語トレーナーのチームのスケジュール", "English trainer team's schedule")
+          ? tt("グローバルチームのスケジュール", "Global team's schedule")
           : (() => {
               const who = members.find((m) => m.id === filterMember)?.name ?? "";
               return filterRole === "sales" ? tt(`${who} さんが営業担当のお客さま`, `${who}'s sales clients`)
@@ -2582,17 +2582,17 @@ export function ScheduleClient({
             }}
             className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-gray-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
           >
-            <option value="all">{tt("全員のスケジュール", "Everyone")}</option>
             {currentMemberId && (
               <option value={currentMemberId}>{tt(`自分（${memberName}）`, `Me (${memberName})`)}</option>
             )}
-            {(englishTeamIds.length > 0 || salesMembers.length > 0) && (
-              <optgroup label={tt("チーム・営業", "Teams & sales")}>
-                {englishTeamIds.length > 0 && (
-                  <option value={TEAM_ENGLISH}>{tt("英語トレーナーのチーム", "English trainer team")}</option>
-                )}
+            <option value="all">{tt("全員のスケジュール", "Everyone")}</option>
+            {englishTeamIds.length > 0 && (
+              <option value={TEAM_ENGLISH}>{tt("グローバルチーム", "Global team")}</option>
+            )}
+            {salesMembers.length > 0 && (
+              <optgroup label={tt("営業のお客さま", "Sales clients")}>
                 {salesMembers.map((m) => (
-                  <option key={`s-${m.id}`} value={`${SALES_PREFIX}${m.id}`}>{tt(`${m.name} さんが営業担当のお客さま`, `${m.name}'s sales clients`)}</option>
+                  <option key={`s-${m.id}`} value={`${SALES_PREFIX}${m.id}`}>{tt(`${m.name} さんのお客さま`, `${m.name}'s clients`)}</option>
                 ))}
               </optgroup>
             )}
@@ -2608,7 +2608,8 @@ export function ScheduleClient({
       )}
 
       {/* 立場の切り替え。自分が教える回と、担当営業として見る回を分ける */}
-      {filterMember !== "all" && !isTeamFilter && (
+      {/* その人が営業担当の予定があるときだけ出す（トレーナーだけの人には要らない） */}
+      {filterMember !== "all" && !isTeamFilter && salesIdSet.has(filterMember) && (
         <div className={tabsWrap}>
           {([
             ["trainer", tt("自分のスケジュール", "Coaching")],
