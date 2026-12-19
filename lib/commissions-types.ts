@@ -157,6 +157,17 @@ export const ONLINE_TRAINING_PAY_FROM = "2026-12-16T15:00:00.000Z";
 export const NEW_CUSTOMER_RATE_FROM = "2026-12-18T15:00:00.000Z";
 export const NEW_CUSTOMER_TRAINER_RATE = 0.45;
 export const NEW_CUSTOMER_ONLINE_RATE = 0.70;
+/**
+ * 2027-01-01（日本時間）以降のレッスン・体験は、お客さまの登録日に関係なく、だれが担当しても
+ * 対面 45%・オンライン 70%（2026-12-19 尚樹「今いるトレーナーも、別で設定している分以外は新しい設定を反映」→「1月1日のレッスンから」）。
+ * 組み合わせの率・固定額・その人の率（new_terms_rate）・研修中の額は、これより先に効く。
+ */
+export const ALL_NEW_RATE_FROM = "2026-12-31T15:00:00.000Z";
+export function isAllNewRateDate(at?: string | null): boolean {
+  if (!at) return false;
+  const t = new Date(at).getTime();
+  return Number.isFinite(t) && t >= new Date(ALL_NEW_RATE_FROM).getTime();
+}
 
 export function isNewTermsCustomer(c: { createdAt?: string | null } | null | undefined): boolean {
   if (!c?.createdAt) return false;

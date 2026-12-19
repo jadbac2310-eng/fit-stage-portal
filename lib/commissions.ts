@@ -15,7 +15,7 @@ import {
   isEnglishPriceOn, englishOnsiteSinglePrice, onlineSinglePrice, ENGLISH_ONSITE_TRIAL_PRICE, ENGLISH_ONSITE_TRIAL_PAIR_PRICE,
   STORE_PAIR_TRIAL_COURSE_NAME, isStorePairTrialPeriod,
   ONLINE_TRAINER_RATE, ONLINE_TRAINING_PAY, ONLINE_TRAINING_PAY_FROM, NEW_ONLINE_TRAINER_RATE, isOnlineTrainerRateLesson,
-  NEW_CUSTOMER_TRAINER_RATE, NEW_CUSTOMER_ONLINE_RATE, isNewTermsCustomer,
+  NEW_CUSTOMER_TRAINER_RATE, NEW_CUSTOMER_ONLINE_RATE, isNewTermsCustomer, isAllNewRateDate,
 } from "./commissions-types";
 import { isPairTrialNote } from "./trial-note";
 
@@ -264,25 +264,28 @@ function isNewCustomer(customerId: string | null | undefined, ctx: Pick<Commissi
 }
 
 /** オンラインの歩合率。新しい条件の人・新しいお客さまは 70%、ほかは 80% */
-function onlineRateFor(memberId: string, ctx: Pick<CommissionContext, "members" | "customers">, customerId?: string | null): number {
+function onlineRateFor(memberId: string, ctx: Pick<CommissionContext, "members" | "customers">, customerId?: string | null, at?: string | null): number {
   if (memberNewRate(memberId, ctx) != null) return NEW_ONLINE_TRAINER_RATE;
+  if (isAllNewRateDate(at)) return NEW_CUSTOMER_ONLINE_RATE;
   return isNewCustomer(customerId, ctx) ? NEW_CUSTOMER_ONLINE_RATE : ONLINE_TRAINER_RATE;
 }
 
 /** 通常レッスン1回の歩合率（表示用）。オンライン（2026-12-09〜）は 80%（新しい条件の人は 70%）、それ以外は resolveTrainerRate。 */
 export function resolveLessonTrainerRate(memberId: string, lesson: Lesson, ctx: CommissionContext): number {
-  return isOnlineTrainerRateLesson(lesson) ? onlineRateFor(memberId, ctx, lesson.customerId) : resolveTrainerRate(memberId, lesson.customerId, ctx);
+  return isOnlineTrainerRateLesson(lesson) ? onlineRateFor(memberId, ctx, lesson.customerId, lesson.scheduledAt) : resolveTrainerRate(memberId, lesson.customerId, ctx, lesson.scheduledAt);
 }
 
 /**
  * 担当者×顧客の組み合わせ歩合率（0〜1の割合）。
- * 組み合わせの決まりが無ければ、新しい条件の人はその人の率（例 45%）、2026-12-19 以降に登録したお客さまは 45%、ほかは既定 TRAINER_RATE(50%)。
+ * 組み合わせの決まりが無ければ、新しい条件の人はその人の率（例 45%）、2027-01-01 以降のレッスンと 2026-12-19 以降に登録したお客さまは 45%、ほかは既定 TRAINER_RATE(50%)。
  */
-export function resolveTrainerRate(memberId: string, customerId: string, ctx: CommissionContext): number {
+export function resolveTrainerRate(memberId: string, customerId: string, ctx: CommissionContext, at?: string | null): number {
   const r = ctx.trainerRates?.find((x) => x.memberId === memberId && x.customerId === customerId);
   if (r != null) return r.rate / 100;
   const own = memberNewRate(memberId, ctx);
   if (own != null) return own / 100;
+  // 2027-01-01 以降のレッスンは、だれでも 45%
+  if (isAllNewRateDate(at)) return NEW_CUSTOMER_TRAINER_RATE;
   return isNewCustomer(customerId, ctx) ? NEW_CUSTOMER_TRAINER_RATE : TRAINER_RATE;
 }
 
@@ -303,7 +306,7 @@ export function resolveTrainerPay(
   if (training != null) return { amount: training, fixed: true };
   const r = ctx.trainerRates?.find((x) => x.memberId === memberId && x.customerId === customerId);
   if (r?.fixedAmount != null) return { amount: Math.round(r.fixedAmount), fixed: true };
-  return { amount: Math.round(fee * resolveTrainerRate(memberId, customerId, ctx)), fixed: false };
+  return { amount: Math.round(fee * resolveTrainerRate(memberId, customerId, ctx, scheduledAt)), fixed: false };
 }
 
 /**
@@ -328,7 +331,7 @@ export function resolveLessonTrainerPay(
     }
     const r = ctx.trainerRates?.find((x) => x.memberId === memberId && x.customerId === lesson.customerId);
     if (r?.fixedAmount != null) return { amount: Math.round(r.fixedAmount), fixed: true };
-    return { amount: Math.round(resolveLessonFee(lesson, ctx) * onlineRateFor(memberId, ctx, lesson.customerId)), fixed: false };
+    return { amount: Math.round(resolveLessonFee(lesson, ctx) * onlineRateFor(memberId, ctx, lesson.customerId, lesson.scheduledAt)), fixed: false };
   }
   return resolveTrainerPay(memberId, lesson.customerId, resolveLessonFee(lesson, ctx), ctx, lesson.scheduledAt);
 }

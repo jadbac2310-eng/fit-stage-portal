@@ -42,3 +42,25 @@ test("研修中は研修の額、お客さまごとの決まりはそちらが�
   assert.equal(C.resolveLessonTrainerPay("sam", lesson("new"), c2).amount, 4950);
   assert.equal(C.resolveLessonTrainerPay("sumida", lesson("old"), ctx).amount, 4455);
 });
+
+// 2027-01-01 のレッスンからは、今いるお客さまも 45%・オンライン 70%（2026-12-19 尚樹「1月1日のレッスンから」）
+const jan = (customerId, deliveryMode = "onsite", at = "2026-12-31T15:00:00Z") =>
+  ({ id: "y", customerId, deliveryMode, course: "都度", scheduledAt: at, status: "completed" });
+
+test("1/1 以降のレッスンは、前からのお客さまも 45%・オンライン 70%", () => {
+  assert.equal(C.resolveLessonTrainerPay("sam", jan("old"), ctx).amount, 4455);
+  assert.equal(C.resolveLessonTrainerPay("sam", jan("old", "online"), ctx).amount, 3850);
+  assert.equal(C.resolveLessonTrainerRate("sam", jan("old"), ctx), 0.45);
+  // 12/31 23:59 JST はまだ今までどおり
+  assert.equal(C.resolveLessonTrainerPay("sam", jan("old", "onsite", "2026-12-31T14:59:00Z"), ctx).amount, 4950);
+  // 体験も
+  assert.equal(C.resolveTrainerPay("sam", "old", 9900, ctx, "2027-01-05T03:00:00Z").amount, 4455);
+});
+
+test("1/1 以降も、組み合わせの率・固定額・研修中の額はそちらが先", () => {
+  const c2 = { ...ctx, trainerRates: [{ memberId: "sam", customerId: "old", rate: 50 }, { memberId: "sam", customerId: "new", rate: 60, fixedAmount: 5000 }] };
+  assert.equal(C.resolveLessonTrainerPay("sam", jan("old"), c2).amount, 4950);
+  assert.equal(C.resolveLessonTrainerPay("sam", jan("new"), c2).amount, 5000);
+  assert.equal(C.resolveLessonTrainerPay("trainee", jan("old"), ctx).amount, 3000);
+  assert.equal(C.resolveLessonTrainerPay("trainee", jan("old", "online"), ctx).amount, 2000);
+});

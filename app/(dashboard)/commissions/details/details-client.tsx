@@ -238,7 +238,7 @@ export function DetailsClient({
     for (const t of filteredTrials) {
       const tid = t.trainerMemberId!;
       const member = members.find((m) => m.id === tid);
-      const rate = resolveTrainerRate(tid, t.customerId, ctx);
+      const rate = resolveTrainerRate(tid, t.customerId, ctx, t.scheduledAt);
       const fee = resolveTrialFee(t, ctx);
       const pay = resolveTrainerPay(tid, t.customerId, fee, ctx, t.scheduledAt);
       const commission = pay.amount;
