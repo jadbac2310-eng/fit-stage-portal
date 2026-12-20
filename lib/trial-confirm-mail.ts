@@ -48,6 +48,40 @@ export const STORE_LINE_URL = "https://lin.ee/XkPbVRr";
 /** 出張パーソナル用の公式LINE（HPの /store/ 以外のページと同じ） */
 export const ONSITE_LINE_URL = "https://lin.ee/TLD7W47";
 export const FITSTAGE_TEL = "070-2397-1822";
+/** 英語のお客さまの問い合わせ先（HPの英語ページと同じ WhatsApp。2026-12-20〜 英語の確定メール） */
+export const WHATSAPP_URL = "https://wa.me/message/B2WK4OOPDAL7G1";
+/** 英語のメールに出す電話番号（海外の電話からもかけられる形） */
+export const FITSTAGE_TEL_INTL = "+81 70-2397-1822";
+/** 英語のメールの署名（HPの英語の返信と同じ名前の書き方） */
+export const OWNER_NAME_EN = "Naoki Sakane";
+
+/**
+ * 店舗の英語の表記（HPの /en/ の「Our studios」と同じ）。2026-12-20〜 英語の確定メール・前日のメール・確認ページ。
+ * 店舗の住所・アクセスを変えたら、STORE_INFO とここを両方直す。
+ */
+export const STORE_INFO_EN: Record<StoreInfo["key"], { name: string; address: string; access: string }> = {
+  esaka: {
+    name: "Esaka studio",
+    address: "Domus Esaka II-A, 5-27 Toyotsu-cho, Suita, Osaka 564-0051",
+    access: "About a 6-minute walk from Esaka Station (Midosuji Line)",
+  },
+  shonai: {
+    name: "Shonai studio",
+    address: "1F, 1-2-7 Hinode-cho, Toyonaka, Osaka 561-0821",
+    access: "An 8-minute walk from Shonai Station (Hankyu Takarazuka Line)",
+  },
+  "sone-shiroyama": {
+    name: "Sone-Shiroyama studio",
+    address: "Shiroyamaso 2F, 2-7-2 Shiroyama-cho, Toyonaka, Osaka 561-0803",
+    access: "About a 10-minute walk from Hattori-Tenjin or Sone Station (Hankyu Takarazuka Line)",
+  },
+};
+
+/** 確認ページを英語で出すためのリンク（?lang=en を足す） */
+export function englishConfirmUrl(url: string | undefined | null): string | undefined {
+  if (!url) return undefined;
+  return url.includes("lang=en") ? url : `${url}${url.includes("?") ? "&" : "?"}lang=en`;
+}
 
 /** 店舗名らしき文字列（店舗マスタの名前・申込の希望店舗）から店舗を選ぶ */
 export function findStore(...names: (string | undefined | null)[]): StoreInfo | undefined {
@@ -74,6 +108,22 @@ export function storeForTrial(
 ): StoreInfo | undefined {
   if (deliveryMode === "onsite" && !(masterName ?? "").trim()) return undefined;
   return findStore(masterName, ...others);
+}
+
+/** 「Saturday 20 January 2027, 10:00–11:00 (Japan time)」（英語のメール用） */
+export function jstSlotLabelEn(iso: string, minutes = 60): string {
+  const start = new Date(new Date(iso).getTime() + 9 * 3600 * 1000);
+  const end = new Date(start.getTime() + minutes * 60 * 1000);
+  const wd = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][start.getUTCDay()];
+  const mo = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][start.getUTCMonth()];
+  const hm = (d: Date) => `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
+  return `${wd} ${start.getUTCDate()} ${mo} ${start.getUTCFullYear()}, ${hm(start)}–${hm(end)} (Japan time)`;
+}
+
+/** 「20 Jan」（英語の件名用） */
+export function jstShortDateEn(iso: string): string {
+  const d = new Date(new Date(iso).getTime() + 9 * 3600 * 1000);
+  return `${d.getUTCDate()} ${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getUTCMonth()]}`;
 }
 
 export function jstSlotLabel(iso: string, minutes = 60): string {
@@ -113,12 +163,90 @@ export interface ConfirmMailInput {
   personalNote?: string;
   /** 「予約を確認しました」ボタンのリンク（lib/trial-confirm-token.ts。無ければ確認のお願いの段落を入れない） */
   confirmUrl?: string;
+  /** 英語で送るか（英語のお客さま。2026-12-20〜。リンクは englishConfirmUrl で ?lang=en を付けたものを渡す） */
+  english?: boolean;
 }
 
 /** 本文の中でボタンになる行（HTML版ではこの行と次のURLの行を1つのボタンにする） */
 export const CONFIRM_BUTTON_LINE = "▶ 予約を確認しました（ここを押してください）";
+/** 英語のメールのボタンの行 */
+export const CONFIRM_BUTTON_LINE_EN = "▶ I've checked my booking (tap here)";
+
+/** 英語の体験料金の行（HPの英語の料金と同じ。英語の出張 1名 11,000円・2名 15,000円／出張 9,900円・13,500円／店舗 6,600円・9,900円） */
+export function trialFeeLineEn(i: { pair?: boolean; onsitePrice?: boolean; englishPrice?: boolean }): string {
+  const yen = i.onsitePrice
+    ? (i.englishPrice ? (i.pair ? "15,000" : "11,000") : (i.pair ? "13,500" : "9,900"))
+    : (i.pair ? "9,900" : "6,600");
+  return i.pair ? `¥${yen} for 2 people (total, tax included)` : `¥${yen} (tax included)`;
+}
+
+/** 英語の確定メール（2026-12-20 尚樹「英語のお客様には英語で送って」）。中身は日本語の確定メールと同じ */
+function buildConfirmMailEn(i: ConfirmMailInput): { subject: string; body: string } {
+  const name = tidyName(i.customerName);
+  const storeEn = i.store ? STORE_INFO_EN[i.store.key] : undefined;
+  const placeShort = storeEn?.name ?? i.placeText?.trim() ?? "";
+  const subject = `[FIT STAGE] Your trial session is confirmed (${jstShortDateEn(i.scheduledAt)}${placeShort ? `, ${placeShort}` : ""})`;
+  const place: string[] = storeEn
+    ? [`Studio: FIT STAGE ${storeEn.name}`, `Address: ${storeEn.address}`, `Access: ${storeEn.access}`]
+    : i.placeText?.trim()
+      ? [`Place: ${i.placeText.trim()}`]
+      : ["Place: (please write the place here)"];
+  const lines: (string | null)[] = [
+    `Dear ${name},`,
+    "",
+    "Thank you for booking a trial session with FIT STAGE.",
+    "Your booking is confirmed. Here are the details.",
+    "",
+    "■ Your booking",
+    `Date and time: ${jstSlotLabelEn(i.scheduledAt)}`,
+    ...place,
+    `Session: Trial personal training (60 minutes, ${i.pair ? "2 people" : "1 person"})`,
+    "* The 60 minutes include a short consultation (your goals and how your body feels) and the training itself.",
+    i.trainerName ? `Your trainer: ${tidyName(i.trainerName)}` : null,
+    "",
+    ...(i.confirmUrl
+      ? [
+          "■ Please confirm your booking",
+          "If everything looks right, please tap the button below.",
+          CONFIRM_BUTTON_LINE_EN,
+          i.confirmUrl,
+          "* If we haven't heard from you, we may call you to check your booking.",
+          "",
+        ]
+      : []),
+    "■ Trial fee",
+    trialFeeLineEn(i),
+    "You can pay by cash, credit card or PayPay.",
+    "",
+    "■ What to bring",
+    "- Comfortable clothes you can move in.",
+    i.onsite ? "- A drink, such as water, ready at hand." : "- A drink, such as water.",
+    "",
+    i.personalNote?.trim()
+      ? i.personalNote.trim()
+      : i.onsite
+        ? "On the day, we will start by asking about your usual activity and anything you would like to work on, so there is nothing to worry about."
+        : "On the day, we will start by asking about your usual activity and anything you would like to work on, so just come along and relax.",
+    "",
+    "■ Changes and questions",
+    "For changes or questions, please message us on WhatsApp. You can also call us.",
+    "Free until 9 p.m. the day before. Later cancellations and missed appointments count as one session.",
+    "",
+    "We look forward to seeing you.",
+    "",
+    "――――――――――",
+    `FIT STAGE${storeEn ? ` ${storeEn.name}` : ""}`,
+    `${OWNER_NAME_EN}, Owner`,
+    `Tel: ${FITSTAGE_TEL_INTL}`,
+    `WhatsApp: ${WHATSAPP_URL}`,
+    "Web: https://www.fitstage.jp/en/",
+    "――――――――――",
+  ];
+  return { subject, body: lines.filter((l): l is string => l !== null).join("\n") };
+}
 
 export function buildConfirmMail(i: ConfirmMailInput): { subject: string; body: string } {
+  if (i.english) return buildConfirmMailEn(i);
   const name = tidyName(i.customerName);
   const start = new Date(new Date(i.scheduledAt).getTime() + 9 * 3600 * 1000);
   const shortDate = `${start.getUTCMonth() + 1}/${start.getUTCDate()}`;
@@ -236,11 +364,15 @@ export function confirmMailHtml(body: string, confirmUrl?: string): string {
     escapeHtml(s).replace(/https?:\/\/[^\s<]+/g, (u) => `<a href="${u}" style="color:#17284b">${u}</a>`);
   for (let k = 0; k < lines.length; k++) {
     const line = lines[k];
-    if (confirmUrl && line.trim() === CONFIRM_BUTTON_LINE && lines[k + 1]?.trim() === confirmUrl) {
+    // 英語のメールは ?lang=en を足したリンクなので、「同じリンクで始まる」で見る（2026-12-20〜）
+    const isButton = line.trim() === CONFIRM_BUTTON_LINE || line.trim() === CONFIRM_BUTTON_LINE_EN;
+    const nextUrl = lines[k + 1]?.trim() ?? "";
+    if (confirmUrl && isButton && nextUrl.startsWith(confirmUrl)) {
+      const label = line.trim() === CONFIRM_BUTTON_LINE_EN ? "I've checked my booking" : "予約を確認しました";
       out.push(
-        `<div style="margin:14px 0 10px"><a href="${escapeHtml(confirmUrl)}" ` +
+        `<div style="margin:14px 0 10px"><a href="${escapeHtml(nextUrl)}" ` +
         `style="display:inline-block;background:#17284b;color:#ffffff;text-decoration:none;font-weight:bold;` +
-        `font-size:16px;padding:14px 28px;border-radius:6px;border-bottom:3px solid #C9A84C">予約を確認しました</a></div>`,
+        `font-size:16px;padding:14px 28px;border-radius:6px;border-bottom:3px solid #C9A84C">${label}</a></div>`,
       );
       k++; // URL の行はボタンに含めた
       continue;

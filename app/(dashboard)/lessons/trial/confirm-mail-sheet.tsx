@@ -10,7 +10,7 @@ import { useLang } from "@/components/i18n/lang-provider";
 import { makeT, type Lang } from "@/lib/i18n";
 import { parseTrialNote } from "@/lib/trial-note";
 import type { TrialLesson } from "@/lib/trial-lessons-types";
-import { buildConfirmMail, storeForTrial, hintsFromApplication, isPair } from "@/lib/trial-confirm-mail";
+import { buildConfirmMail, storeForTrial, hintsFromApplication, isPair, englishConfirmUrl } from "@/lib/trial-confirm-mail";
 import { isOnsiteTrialPrice, isEnglishPriceOn } from "@/lib/commissions-types";
 import { sendTrialConfirmMailAction, suggestTrialPersonalNoteAction } from "./actions";
 
@@ -75,6 +75,9 @@ export function ConfirmMailSheet({ lesson, email, englishPriceFrom, storeName, m
   const hints = useMemo(() => hintsFromApplication(items, { onsitePrice, englishPrice }), [items, onsitePrice, englishPrice]);
 
   const [to, setTo] = useState(email ?? "");
+  // メールの言語（2026-12-20 尚樹「英語のお客様には英語で送って」）。顧客に「英語の料金を使い始める日」が入っていれば英語から始め、ここで切り替えられる
+  const [mailLang, setMailLang] = useState<"ja" | "en">(englishPriceFrom ? "en" : "ja");
+  const mailLangRef = useRef(mailLang);
   const [personalNote, setPersonalNote] = useState("");
   // ひとことの下書き：開いたときに1回作る。作っている間に手で書き始めたら上書きしない
   const [noteLoading, setNoteLoading] = useState(true);
@@ -83,7 +86,7 @@ export function ConfirmMailSheet({ lesson, email, englishPriceFrom, storeName, m
   const suggest = useRef(async (force: boolean) => {
     setNoteLoading(true);
     try {
-      const r = await suggestTrialPersonalNoteAction(lesson.id);
+      const r = await suggestTrialPersonalNoteAction(lesson.id, mailLangRef.current);
       if (r.ok && (force || !typedRef.current)) { setPersonalNote(r.text); setNoteBy(r.text ? r.by : null); typedRef.current = false; }
     } catch { /* 下書きが作れなくても、空欄のまま手で書ける */ }
     setNoteLoading(false);
@@ -100,9 +103,25 @@ export function ConfirmMailSheet({ lesson, email, englishPriceFrom, storeName, m
     englishPrice,
     onsite: lesson.deliveryMode === "onsite",
     personalNote,
-    confirmUrl: confirmState?.url,
+    confirmUrl: mailLang === "en" ? englishConfirmUrl(confirmState?.url) : confirmState?.url,
+    english: mailLang === "en",
   });
   const [subject, setSubject] = useState(base.subject);
+  /** 言語を切り替える：件名・本文を作り直し、ひとことの下書きもその言語で作り直す */
+  function switchLang(next: "ja" | "en") {
+    if (next === mailLang) return;
+    if ((editedBody !== null || typedRef.current) && !confirm(tt("書いた内容を消して、言語を切り替えますか？", "Clear what you wrote and switch the language?"))) return;
+    mailLangRef.current = next;
+    setMailLang(next);
+    setEditedBody(null);
+    setPersonalNote("");
+    typedRef.current = false;
+    setSubject(buildConfirmMail({
+      customerName: lesson.customerName, scheduledAt: lesson.scheduledAt, store,
+      placeText: store ? undefined : lesson.location, english: next === "en",
+    }).subject);
+    void suggest.current(true);
+  }
   // 本文を手で直したら、それ以降は「ひとこと」を変えても上書きしない
   const [editedBody, setEditedBody] = useState<string | null>(null);
   const body = editedBody ?? base.body;
@@ -168,6 +187,24 @@ export function ConfirmMailSheet({ lesson, email, englishPriceFrom, storeName, m
         {warnings.map((w) => (
           <p key={w} className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{w}</p>
         ))}
+
+        <div>
+          <label className={label}>{tt("メールの言語", "Email language")}</label>
+          <div className="flex gap-1.5 max-w-xs" role="group" aria-label={tt("メールの言語", "Email language")}>
+            {(["ja", "en"] as const).map((l) => (
+              <button key={l} type="button" onClick={() => switchLang(l)} aria-pressed={mailLang === l}
+                className={`flex-1 py-2 rounded-lg text-xs font-semibold border transition ${mailLang === l ? "bg-gray-900 text-white border-gray-900" : "bg-white text-gray-600 border-gray-200"}`}>
+                {l === "ja" ? "日本語" : "English"}
+              </button>
+            ))}
+          </div>
+          <p className="text-xs text-gray-400 mt-1">
+            {englishPriceFrom
+              ? tt("英語のお客さまなので、英語から始めています。", "This client is set as English-speaking, so English is selected.")
+              : tt("英語のお客さまには English を選んでください（顧客の「英語で受けるお客さま」を入れると、次から最初から English になります）。", "For English-speaking clients, choose English (set \"English-speaking client\" on the client to make it the default).")}
+            {mailLang === "en" && tt(" 担当トレーナーの名前が日本語のときは、本文で英語の表記に直してください。", " If the trainer's name is in Japanese, change it to English in the email text.")}
+          </p>
+        </div>
 
         <div>
           <label className={label}>{tt("宛先", "To")}</label>

@@ -356,7 +356,7 @@ export async function sendTrialConfirmMailAction(
  * 確定メールの「ひとこと」の下書きを作る（申込内容に合わせて。2026-11-14〜）。
  * 画面を開いたときに自動で呼ばれ、結果は編集できる欄に入るだけ（送信はしない）。
  */
-export async function suggestTrialPersonalNoteAction(id: string): Promise<{ ok: true; text: string; by: "ai" | "template" } | { ok: false; error: string }> {
+export async function suggestTrialPersonalNoteAction(id: string, lang: "ja" | "en" = "ja"): Promise<{ ok: true; text: string; by: "ai" | "template" } | { ok: false; error: string }> {
   const [lesson, member] = await Promise.all([getTrialLesson(id), getCurrentMember()]);
   if (!member) return { ok: false, error: await localizeError("ログインが必要です") };
   if (!lesson) return { ok: false, error: await localizeError("体験レッスンが見つかりません") };
@@ -369,6 +369,6 @@ export async function suggestTrialPersonalNoteAction(id: string): Promise<{ ok: 
     parking: get("駐車場"),
     people: get("利用人数"),
     trainer: lesson.trainerMemberName ?? undefined,
-  });
+  }, lang === "en" ? "en" : "ja");
   return { ok: true, ...r };
 }

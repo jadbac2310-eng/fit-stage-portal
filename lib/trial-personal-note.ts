@@ -31,6 +31,18 @@ const SYSTEM = `あなたはパーソナルトレーニングジム「FIT STAGE�
 - ご要望が空なら、目的に触れた一般的な一言にする。
 - 出力は「ひとこと」の文だけ。前置き・かぎかっこ・説明は付けない。`;
 
+const SYSTEM_EN = `You are a staff member at FIT STAGE, a personal training company in Japan.
+You write the short personal line for a trial-session confirmation email to an English-speaking client. The date, place, fee, what to bring and the cancellation policy are elsewhere in the email, so do not repeat them.
+
+How to write:
+- 2 to 3 sentences, 60 words at most, in natural, friendly English. Not stiff.
+- If a trainer's name is given, start with "Your session will be with ___." using the name as given (do not mention gender).
+- Then mention what the client told us (goals, wishes, exercise habits; these may be written in Japanese, translate the meaning) and how we will approach it.
+- Do not add a closing such as "We look forward to seeing you" (it is at the end of the email already).
+- Never promise results (e.g. "you will lose 5 kg"), never claim medical effects, never use the words "treatment" or "massage".
+- Do not say the studio has parking, changing rooms or other facilities. If the client comes by car or bicycle, you may say "If you have any questions about parking, just let us know."
+- Output only the line itself. No preface, no quotation marks, no explanation.`;
+
 function sourceText(s: NoteSource): string {
   return [
     s.goals && `お悩み・目的: ${s.goals}`,
@@ -43,13 +55,21 @@ function sourceText(s: NoteSource): string {
 }
 
 /** AI が使えないときの決まった言い回し（目的の最初の項目に触れるだけ） */
-export function fallbackPersonalNote(s: NoteSource): string {
+export function fallbackPersonalNoteJa(s: NoteSource): string {
   const goal = (s.goals ?? "").split(/[、,]/)[0]?.trim();
   if (!goal) return "";
   return `「${goal}」というご希望を伺いましたので、当日はそこを中心に、無理のない内容でご案内いたします。どうぞ気軽にお越しください。`;
 }
 
-export async function writePersonalNote(s: NoteSource): Promise<{ text: string; by: "ai" | "template" }> {
+/** 英語の決まった言い回し（申込の中身は日本語のことが多いので、引用しない） */
+export function fallbackPersonalNoteEn(s: NoteSource): string {
+  if (!(s.goals ?? "").trim()) return "";
+  return "We will focus on what you told us you would like to work on, at a pace that feels comfortable for you. Just come along and relax.";
+}
+
+export async function writePersonalNote(s: NoteSource, lang: "ja" | "en" = "ja"): Promise<{ text: string; by: "ai" | "template" }> {
+  const en = lang === "en";
+  const fallbackPersonalNote = en ? fallbackPersonalNoteEn : fallbackPersonalNoteJa;
   const input = sourceText(s);
   if (!input) return { text: "", by: "template" };
   if (!process.env.ANTHROPIC_API_KEY) return { text: fallbackPersonalNote(s), by: "template" };
@@ -59,8 +79,8 @@ export async function writePersonalNote(s: NoteSource): Promise<{ text: string; 
       model: process.env.MAIL_NOTE_MODEL?.trim() || "claude-opus-5-5",
       max_tokens: 2000,
       output_config: { effort: "low" },
-      system: SYSTEM,
-      messages: [{ role: "user", content: `お客様の申込内容：\n${input}` }],
+      system: en ? SYSTEM_EN : SYSTEM,
+      messages: [{ role: "user", content: en ? `What the client told us:\n${input}` : `お客様の申込内容：\n${input}` }],
     });
     if (res.stop_reason === "refusal") return { text: fallbackPersonalNote(s), by: "template" };
     const text = res.content

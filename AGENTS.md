@@ -632,6 +632,21 @@ HP の英語ページは同日に 1名60分 11,000円（体験も同じ。2名 1
 - `pair_customer_id` に外部キーは付けていない（付けると体験の読み込みの `customers(full_name)` の結び付きが2通りになって読めなくなる）。2人目の名前は顧客一覧から引く。列が無いDBでも動く（2人目は保存されないだけ）。
 - 入会申込の自動の契約成功（`lib/auto-contract.ts`）は2人目を見ていない（1人目の体験が成約済みなら何もしない）。
 
+## 英語のお客さまへの確定メール・前日のメール・確認ページ（2026-12-20 尚樹「確定メール、英語のお客様には英語で送って。もしくは日本語と英語の両方でも」）
+
+- **英語のお客さまには英語だけの文面で送る**（両方を並べると長くなり、肝心の日時・場所が埋もれるため。まとめ役のおすすめ）。英語のお客さま＝顧客に「英語の料金を使い始める日」（`customers.english_price_from`）が入っている人。HPの英語の体験予約フォームから来た人は自動で入る。
+- **確定メール**（体験レッスン → 確定メール）：上に「メールの言語：日本語／English」の切り替えを足した（`confirm-mail-sheet.tsx`）。英語のお客さまは English から始まる。切り替えると、件名・本文・「ひとこと」の下書き（AI。`lib/trial-personal-note.ts` の `SYSTEM_EN`。申込の中身は日本語なので意味を英語にする）を作り直す。英語の本文は `lib/trial-confirm-mail.ts` の `buildConfirmMailEn`：日時は「Wednesday 20 January 2027, 10:00–11:00 (Japan time)」、店舗は英語の住所（`STORE_INFO_EN`。HPの /en/ の Our studios と同じ）、料金は `trialFeeLineEn`（英語の出張の体験 ¥11,000・2名 ¥15,000／出張 ¥9,900・¥13,500／店舗 ¥6,600・¥9,900）、キャンセル規定はHPの英語の定型文、連絡先は WhatsApp（`WHATSAPP_URL`）と電話 +81 70-2397-1822、署名は「Naoki Sakane, Owner」。**担当トレーナーの名前は担当者マスタの名前がそのまま入る**（日本語の名前なら、送る前に本文で英語の表記に直す。画面にそう書いた）。
+- **前日のリマインドメール**（`lib/trial-reminder-mail.ts`）：英語のお客さまには `buildReminderMailEn`（「free until 9 p.m. today」）。
+- **お客さまの確認ページ** `/trial-confirm`：英語のメールのリンクは `?lang=en` が付き（`englishConfirmUrl`）、ページが英語になる（日時・店舗・連絡先は WhatsApp）。`confirmMailHtml` は、ボタンの行（日本語 `CONFIRM_BUTTON_LINE`／英語 `CONFIRM_BUTTON_LINE_EN`）の次の行が確認のリンクで**始まれば**ボタンにする（`?lang=en` が付いても押せる）。
+- **料金・キャンセル規定・店舗の住所を変えたら、日本語と英語の両方（`buildConfirmMail`・`buildConfirmMailEn`・`buildReminderMail`・`buildReminderMailEn`・`STORE_INFO`・`STORE_INFO_EN`・確認ページ）を直す。**テストは `tests/english-trial-mail.test.mjs`。
+
+## トレーナー・スタッフの住所・電話番号（2026-12-20 尚樹「トレーナーのインボイスや住所、個人情報をポータルで管理したい。住所・電話番号・メールアドレスとか」）
+
+- 担当者マスタの編集画面に「連絡先（管理者と本人だけが見られます）」の欄：郵便番号・住所・電話番号。メールアドレスとインボイス登録番号は前からある欄（members の email・invoice_number）。
+- **入れ物は members とは別の表 `member_private`**（`member_id`・`postal_code`・`address`・`phone`・`updated_at`。SQL `20261220000001_member_private.sql`。同日コネクタから作成）。members は担当者の一覧として、スケジュールなどの画面にもスタッフ全員の分が送られるので、そこに入れると全員のブラウザに住所が届いてしまうため。RLS は有効でポリシーは無し（ブラウザから直接は読めない。サーバーの管理者用のつながりだけ）。
+- 読み書きは `lib/member-private.ts`。担当者マスタの画面（`page.tsx`）が、**管理者には全員の分、スタッフには自分の分だけ**を渡す。保存は担当者の編集（管理者か本人）と、管理者の新規登録。郵便番号は数字7けたなら「123-4567」に、全角の数字は半角に直す。
+- **住所・電話番号をほかの画面に出すときは、`getMembers()` に混ぜない**（全員に送られるため）。`getMemberPrivateMap` を、管理者か本人だけの画面で使う。
+
 ## AI部署（2026-11-16 尚樹「FIT STAGE を AI の担当者による擬似会社にしたい。社長の下に部署、可視化したい」）
 
 `/ai-office`（管理者のみ。目次の「会社」→「AI部署」）。社長（`is_owner`）の下に AI の部署を組織図で並べ、部署ごとに 役割・動く時・今日の状態 を出す。

@@ -6,6 +6,8 @@ import { isOnsiteTrialPrice, isEnglishPriceOn } from "./commissions-types";
 import {
   storeForTrial, isPair, jstSlotLabel, confirmMailHtml, CONFIRM_BUTTON_LINE,
   OWNER_NAME, FITSTAGE_TEL, STORE_LINE_URL, ONSITE_LINE_URL, type StoreInfo,
+  CONFIRM_BUTTON_LINE_EN, STORE_INFO_EN, jstSlotLabelEn, jstShortDateEn, trialFeeLineEn, englishConfirmUrl,
+  OWNER_NAME_EN, FITSTAGE_TEL_INTL, WHATSAPP_URL,
 } from "./trial-confirm-mail";
 import { trialConfirmUrl } from "./trial-confirm-token";
 import { getTrialConfirmMailSent, getTrialConfirmations, isTrialConfirmed, trialSlotKey } from "./activity-logs";
@@ -67,14 +69,72 @@ export interface ReminderMailInput {
   onsite?: boolean;
   /** まだ「予約を確認しました」が押されていなければ、そのリンク */
   confirmUrl?: string;
+  /** 英語で送るか（顧客に「英語の料金を使い始める日」が入っている＝英語のお客さま。2026-12-20〜） */
+  english?: boolean;
 }
 
 function tidyName(name: string): string {
   return name.trim().replace(/[\s　]+/g, " ");
 }
 
+/** 英語のリマインドメール（確定メールの英語版と同じ言い回し・同じ署名） */
+function buildReminderMailEn(i: ReminderMailInput): { subject: string; body: string } {
+  const storeEn = i.store ? STORE_INFO_EN[i.store.key] : undefined;
+  const placeShort = storeEn?.name ?? i.placeText?.trim() ?? "";
+  const subject = `[FIT STAGE] Your trial session tomorrow (${jstShortDateEn(i.scheduledAt)}${placeShort ? `, ${placeShort}` : ""})`;
+  const place: string[] = storeEn
+    ? [`Studio: FIT STAGE ${storeEn.name}`, `Address: ${storeEn.address}`, `Access: ${storeEn.access}`]
+    : i.placeText?.trim() ? [`Place: ${i.placeText.trim()}`] : [];
+  const lines: (string | null)[] = [
+    `Dear ${tidyName(i.customerName)},`,
+    "",
+    "This is FIT STAGE, with a reminder about your trial session tomorrow.",
+    "",
+    "■ Your booking",
+    `Date and time: ${jstSlotLabelEn(i.scheduledAt)}`,
+    ...place,
+    `Session: Trial personal training (60 minutes, ${i.pair ? "2 people" : "1 person"})`,
+    "* The 60 minutes include a short consultation (your goals and how your body feels) and the training itself.",
+    i.trainerName ? `Your trainer: ${tidyName(i.trainerName)}` : null,
+    "",
+    ...(i.confirmUrl
+      ? [
+          "■ Please confirm your booking",
+          "If everything looks right, please tap the button below.",
+          CONFIRM_BUTTON_LINE_EN,
+          i.confirmUrl,
+          "* If we haven't heard from you, we may call you to check your booking.",
+          "",
+        ]
+      : []),
+    "■ Trial fee",
+    trialFeeLineEn(i),
+    "You can pay by cash, credit card or PayPay.",
+    "",
+    "■ What to bring",
+    "- Comfortable clothes you can move in.",
+    i.onsite ? "- A drink, such as water, ready at hand." : "- A drink, such as water.",
+    "",
+    "■ Changes and questions",
+    "Changes and cancellations are free until 9 p.m. today. After 9 p.m., cancellations and missed appointments count as one session.",
+    "Please message us on WhatsApp or call us.",
+    "",
+    "We look forward to seeing you.",
+    "",
+    "――――――――――",
+    `FIT STAGE${storeEn ? ` ${storeEn.name}` : ""}`,
+    `${OWNER_NAME_EN}, Owner`,
+    `Tel: ${FITSTAGE_TEL_INTL}`,
+    `WhatsApp: ${WHATSAPP_URL}`,
+    "Web: https://www.fitstage.jp/en/",
+    "――――――――――",
+  ];
+  return { subject, body: lines.filter((l): l is string => l !== null).join("\n") };
+}
+
 /** リマインドメールの文面（確定メールと同じ言い回し・同じ署名にそろえる） */
 export function buildReminderMail(i: ReminderMailInput): { subject: string; body: string } {
+  if (i.english) return buildReminderMailEn(i);
   const start = new Date(new Date(i.scheduledAt).getTime() + 9 * 3600 * 1000);
   const shortDate = `${start.getUTCMonth() + 1}/${start.getUTCDate()}`;
   const placeShort = i.store?.name ?? i.placeText?.trim() ?? "";
@@ -183,7 +243,10 @@ export async function sendTrialReminderMails(now: Date = new Date()): Promise<{ 
     const get = (l: string) => items.find((x) => x.label === l)?.value;
     const store = storeForTrial(t.deliveryMode, stores.find((s) => s.id === t.storeId)?.name, get("希望店舗"), t.location);
     const confirmed = isTrialConfirmed(confirmations[t.id], t.scheduledAt);
-    const confirmUrl = confirmed ? undefined : trialConfirmUrl(t.id, t.scheduledAt) ?? undefined;
+    const baseConfirmUrl = confirmed ? undefined : trialConfirmUrl(t.id, t.scheduledAt) ?? undefined;
+    // 英語のお客さま（顧客に「英語の料金を使い始める日」が入っている）には英語で送る（2026-12-20〜）
+    const english = !!customer?.englishPriceFrom;
+    const confirmUrl = english ? englishConfirmUrl(baseConfirmUrl) : baseConfirmUrl;
     const mail = buildReminderMail({
       customerName: t.customerName,
       scheduledAt: t.scheduledAt,
@@ -195,8 +258,9 @@ export async function sendTrialReminderMails(now: Date = new Date()): Promise<{ 
       englishPrice: isOnsiteTrialPrice(t) && isEnglishPriceOn(customer, t.scheduledAt),
       onsite: t.deliveryMode === "onsite",
       confirmUrl,
+      english,
     });
-    const html = confirmUrl ? confirmMailHtml(mail.body, confirmUrl) : undefined;
+    const html = baseConfirmUrl ? confirmMailHtml(mail.body, baseConfirmUrl) : undefined;
     const res = await sendMail({ to, subject: mail.subject, text: mail.body, html, account: "store" });
     if (!res.ok) { skipped.push(`${t.id}:send-failed`); continue; }
     sent++;

@@ -2,7 +2,7 @@ import { getTrialLesson } from "@/lib/trial-lessons";
 import { getStores } from "@/lib/stores";
 import { parseTrialNote } from "@/lib/trial-note";
 import { verifyTrialConfirmToken } from "@/lib/trial-confirm-token";
-import { storeForTrial, jstSlotLabel } from "@/lib/trial-confirm-mail";
+import { storeForTrial, jstSlotLabel, jstSlotLabelEn, STORE_INFO_EN } from "@/lib/trial-confirm-mail";
 import { getTrialConfirmations, isTrialConfirmed } from "@/lib/activity-logs";
 import type { TrialLesson } from "@/lib/trial-lessons-types";
 
@@ -27,7 +27,8 @@ export interface ConfirmView {
   access?: string;
 }
 
-export async function loadTrialConfirm(token: string | undefined): Promise<TrialConfirmState> {
+/** lang が "en" のときは、日時・店舗を英語で出す（英語の確定メールのリンクは ?lang=en。2026-12-20〜） */
+export async function loadTrialConfirm(token: string | undefined, lang: "ja" | "en" = "ja"): Promise<TrialConfirmState> {
   const t = verifyTrialConfirmToken(token);
   if (!t) return { kind: "invalid" };
   const lesson = await getTrialLesson(t.trialId);
@@ -37,12 +38,14 @@ export async function loadTrialConfirm(token: string | undefined): Promise<Trial
   const masterName = stores.find((s) => s.id === lesson.storeId)?.name;
   const wish = parseTrialNote(lesson.note).items.find((x) => x.label === "希望店舗")?.value;
   const store = storeForTrial(lesson.deliveryMode, masterName, wish, lesson.location);
+  const en = lang === "en";
+  const storeEn = store ? STORE_INFO_EN[store.key] : undefined;
   const view: ConfirmView = {
     name: lesson.customerName.trim().replace(/[\s　]+/g, " "),
-    slot: jstSlotLabel(lesson.scheduledAt),
-    storeName: store ? `FIT STAGE ${store.name}` : lesson.location?.trim() || undefined,
-    address: store?.address,
-    access: store?.access,
+    slot: en ? jstSlotLabelEn(lesson.scheduledAt) : jstSlotLabel(lesson.scheduledAt),
+    storeName: store ? `FIT STAGE ${en ? storeEn!.name : store.name}` : lesson.location?.trim() || undefined,
+    address: en ? storeEn?.address : store?.address,
+    access: en ? storeEn?.access : store?.access,
   };
 
   if (lesson.status === "cancelled") return { kind: "cancelled", view };

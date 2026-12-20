@@ -9,6 +9,7 @@ import {
   Camera, User, Lock, Eye, EyeOff, KeyRound, ShieldCheck, Receipt, Crown, BellRing, CalendarClock, Cake, Languages,
 } from "lucide-react";
 import { Member } from "@/lib/members";
+import type { MemberPrivate } from "@/lib/member-private";
 import { createMember, updateMemberAction, deleteMemberAction, resetMfaAction } from "./actions";
 import { cn } from "@/lib/cn";
 import { Avatar } from "@/components/ui/avatar";
@@ -340,6 +341,7 @@ function TeamNotifyField({ defaultValues }: { defaultValues?: Partial<Member> })
 // ─── フォーム ─────────────────────────────────────────
 function MemberForm({
   defaultValues,
+  privateValues,
   isEdit = false,
   isAdmin = false,
   onClose,
@@ -347,6 +349,8 @@ function MemberForm({
   submitLabel,
 }: {
   defaultValues?: Partial<Member>;
+  /** 住所・電話番号（管理者と本人だけに渡る） */
+  privateValues?: MemberPrivate;
   isEdit?: boolean;
   isAdmin?: boolean;
   onClose: () => void;
@@ -458,6 +462,46 @@ function MemberForm({
           className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
         />
         <p className="text-xs text-gray-400 mt-1">コミッション明細に表示されます</p>
+      </div>
+
+      {/* 住所・電話番号（2026-12-20〜）。members とは別の表に入り、管理者と本人だけが見られる */}
+      <div className="rounded-xl border border-gray-200 bg-gray-50 p-3 space-y-3">
+        <input type="hidden" name="privateField" value="1" />
+        <p className="text-xs font-semibold text-gray-600 flex items-center gap-1.5">
+          <Lock size={12} /> 連絡先（管理者と本人だけが見られます）
+        </p>
+        <div>
+          <label className="text-xs text-gray-600 mb-1 block">郵便番号</label>
+          <input
+            name="postalCode"
+            inputMode="numeric"
+            autoComplete="postal-code"
+            defaultValue={privateValues?.postalCode ?? ""}
+            placeholder="123-4567"
+            className="w-full max-w-[10rem] px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+        </div>
+        <div>
+          <label className="text-xs text-gray-600 mb-1 block">住所</label>
+          <input
+            name="address"
+            autoComplete="street-address"
+            defaultValue={privateValues?.address ?? ""}
+            placeholder="大阪府吹田市〇〇町1-2-3 〇〇マンション101"
+            className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+        </div>
+        <div>
+          <label className="text-xs text-gray-600 mb-1 block">電話番号</label>
+          <input
+            name="phone"
+            type="tel"
+            autoComplete="tel"
+            defaultValue={privateValues?.phone ?? ""}
+            placeholder="090-1234-5678"
+            className="w-full max-w-[14rem] px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+        </div>
       </div>
 
       {/* 支払日は人によって違う（杉元さんは15日、ほかは25日）。
@@ -605,7 +649,7 @@ function MemberForm({
 }
 
 // ─── 担当者カード ─────────────────────────────────────
-function MemberCard({ member, isAdmin, currentMemberId }: { member: Member; isAdmin: boolean; currentMemberId?: string }) {
+function MemberCard({ member, isAdmin, currentMemberId, privateValues }: { member: Member; isAdmin: boolean; currentMemberId?: string; privateValues?: MemberPrivate }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const { locked: deleting, run: runDelete } = useSubmitLock();
@@ -631,6 +675,7 @@ function MemberCard({ member, isAdmin, currentMemberId }: { member: Member; isAd
         </div>
         <MemberForm
           defaultValues={member}
+          privateValues={privateValues}
           isEdit
           isAdmin={isAdmin}
           onClose={() => setEditing(false)}
@@ -717,7 +762,7 @@ function MemberCard({ member, isAdmin, currentMemberId }: { member: Member; isAd
 }
 
 // ─── メインコンポーネント ─────────────────────────────
-export function MembersClient({ members, isAdmin, currentMemberId }: { members: Member[]; isAdmin: boolean; currentMemberId?: string }) {
+export function MembersClient({ members, isAdmin, currentMemberId, privateInfo = {} }: { members: Member[]; isAdmin: boolean; currentMemberId?: string; privateInfo?: Record<string, MemberPrivate> }) {
   const [showAdd, setShowAdd] = useState(false);
 
   return (
@@ -771,7 +816,7 @@ export function MembersClient({ members, isAdmin, currentMemberId }: { members: 
         </div>
       ) : (
         <div className="space-y-2">
-          {members.map((m) => <MemberCard key={m.id} member={m} isAdmin={isAdmin} currentMemberId={currentMemberId} />)}
+          {members.map((m) => <MemberCard key={m.id} member={m} isAdmin={isAdmin} currentMemberId={currentMemberId} privateValues={privateInfo[m.id]} />)}
         </div>
       )}
 
