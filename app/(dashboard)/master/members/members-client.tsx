@@ -9,7 +9,7 @@ import {
   Camera, User, Lock, Eye, EyeOff, KeyRound, ShieldCheck, Receipt, Crown, BellRing, CalendarClock, Cake, Languages,
 } from "lucide-react";
 import { Member } from "@/lib/members";
-import type { MemberPrivate } from "@/lib/member-private";
+import { BANK_ACCOUNT_TYPES, type MemberPrivate } from "@/lib/member-private-types";
 import { createMember, updateMemberAction, deleteMemberAction, resetMfaAction } from "./actions";
 import { cn } from "@/lib/cn";
 import { Avatar } from "@/components/ui/avatar";
@@ -468,7 +468,7 @@ function MemberForm({
       <div className="rounded-xl border border-gray-200 bg-gray-50 p-3 space-y-3">
         <input type="hidden" name="privateField" value="1" />
         <p className="text-xs font-semibold text-gray-600 flex items-center gap-1.5">
-          <Lock size={12} /> 連絡先（管理者と本人だけが見られます）
+          <Lock size={12} /> 連絡先・口座（管理者と本人だけが見られます）
         </p>
         <div>
           <label className="text-xs text-gray-600 mb-1 block">郵便番号</label>
@@ -501,6 +501,32 @@ function MemberForm({
             placeholder="090-1234-5678"
             className="w-full max-w-[14rem] px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
+        </div>
+        <p className="text-xs font-semibold text-gray-600 pt-1">振込先の口座</p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className="text-xs text-gray-600 mb-1 block">銀行名</label>
+            <input name="bankName" defaultValue={privateValues?.bankName ?? ""} placeholder="〇〇銀行" className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label className="text-xs text-gray-600 mb-1 block">支店名</label>
+            <input name="bankBranch" defaultValue={privateValues?.bankBranch ?? ""} placeholder="〇〇支店" className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label className="text-xs text-gray-600 mb-1 block">口座の種類</label>
+            <select name="bankAccountType" defaultValue={privateValues?.bankAccountType ?? ""} className="w-full max-w-[10rem] px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="">選んでください</option>
+              {BANK_ACCOUNT_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="text-xs text-gray-600 mb-1 block">口座番号</label>
+            <input name="bankAccountNumber" inputMode="numeric" defaultValue={privateValues?.bankAccountNumber ?? ""} placeholder="1234567" className="w-full max-w-[12rem] px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+        </div>
+        <div>
+          <label className="text-xs text-gray-600 mb-1 block">口座名義（カタカナ）</label>
+          <input name="bankAccountHolder" defaultValue={privateValues?.bankAccountHolder ?? ""} placeholder="ヤマダ タロウ" className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
         </div>
       </div>
 

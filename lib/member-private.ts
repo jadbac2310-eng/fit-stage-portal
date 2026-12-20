@@ -8,20 +8,29 @@ import { createAdminClient } from "./supabase";
  * 読むのは担当者マスタの画面だけ：管理者は全員の分、スタッフは自分の分だけ（page.tsx で絞る）。
  * 表は RLS が有効でポリシーが無いので、ブラウザから直接は読めない（サーバーの管理者用のつながりだけ）。
  * メールアドレスとインボイス登録番号は前から members にある（ログインとコミッション明細に使う）。
+ * 振込先の口座も同じ表に持つ（2026-12-20〜）。
  */
-export interface MemberPrivate {
-  postalCode?: string;
-  address?: string;
-  phone?: string;
-}
+export type { MemberPrivate } from "./member-private-types";
+export { BANK_ACCOUNT_TYPES } from "./member-private-types";
+import { BANK_ACCOUNT_TYPES, type MemberPrivate } from "./member-private-types";
 
-type Row = { member_id: string; postal_code: string | null; address: string | null; phone: string | null };
+type Row = {
+  member_id: string;
+  postal_code: string | null;
+  address: string | null;
+  phone: string | null;
+  bank_name: string | null;
+  bank_branch: string | null;
+  bank_account_type: string | null;
+  bank_account_number: string | null;
+  bank_account_holder: string | null;
+};
 
 export async function getMemberPrivateMap(memberIds: string[]): Promise<Record<string, MemberPrivate>> {
   if (memberIds.length === 0) return {};
   const { data, error } = await createAdminClient()
     .from("member_private")
-    .select("member_id, postal_code, address, phone")
+    .select("member_id, postal_code, address, phone, bank_name, bank_branch, bank_account_type, bank_account_number, bank_account_holder")
     .in("member_id", memberIds);
   // 表がまだ無い環境などでは、空のまま出す（画面は欄が空になるだけ）
   if (error) {
@@ -34,6 +43,11 @@ export async function getMemberPrivateMap(memberIds: string[]): Promise<Record<s
       postalCode: r.postal_code ?? undefined,
       address: r.address ?? undefined,
       phone: r.phone ?? undefined,
+      bankName: r.bank_name ?? undefined,
+      bankBranch: r.bank_branch ?? undefined,
+      bankAccountType: r.bank_account_type ?? undefined,
+      bankAccountNumber: r.bank_account_number ?? undefined,
+      bankAccountHolder: r.bank_account_holder ?? undefined,
     };
   }
   return map;
@@ -51,6 +65,16 @@ export function normalizePhone(raw: string): string {
   return raw.trim().replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/[ー－‐−]/g, "-");
 }
 
+/** 口座番号は全角の数字を半角にして、数字だけにする（7けたが多いが、ゆうちょなどがあるので長さは見ない） */
+export function normalizeAccountNumber(raw: string): string {
+  return raw.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/[^0-9]/g, "");
+}
+
+/** 何か1つでも入っているか */
+export function hasMemberPrivate(p: MemberPrivate): boolean {
+  return Object.values(p).some((v) => !!v);
+}
+
 /** フォームの「privateField」の印があるときだけ読む（欄が無いフォームからは触らない） */
 export function readMemberPrivate(formData: FormData): MemberPrivate | undefined {
   if (formData.get("privateField") === null) return undefined;
@@ -59,6 +83,11 @@ export function readMemberPrivate(formData: FormData): MemberPrivate | undefined
     postalCode: normalizePostalCode(get("postalCode")).slice(0, 10) || undefined,
     address: get("address").slice(0, 300) || undefined,
     phone: normalizePhone(get("phone")).slice(0, 30) || undefined,
+    bankName: get("bankName").slice(0, 60) || undefined,
+    bankBranch: get("bankBranch").slice(0, 60) || undefined,
+    bankAccountType: (BANK_ACCOUNT_TYPES as readonly string[]).includes(get("bankAccountType")) ? get("bankAccountType") : undefined,
+    bankAccountNumber: normalizeAccountNumber(get("bankAccountNumber")).slice(0, 20) || undefined,
+    bankAccountHolder: get("bankAccountHolder").slice(0, 80) || undefined,
   };
 }
 
@@ -70,7 +99,12 @@ export async function saveMemberPrivate(memberId: string, p: MemberPrivate): Pro
       postal_code: p.postalCode ?? null,
       address: p.address ?? null,
       phone: p.phone ?? null,
+      bank_name: p.bankName ?? null,
+      bank_branch: p.bankBranch ?? null,
+      bank_account_type: p.bankAccountType ?? null,
+      bank_account_number: p.bankAccountNumber ?? null,
+      bank_account_holder: p.bankAccountHolder ?? null,
       updated_at: new Date().toISOString(),
     });
-  if (error) throw new Error(`住所・電話番号を保存できませんでした：${error.message}`);
+  if (error) throw new Error(`住所・電話番号・口座を保存できませんでした：${error.message}`);
 }

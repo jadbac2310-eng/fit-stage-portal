@@ -7,7 +7,7 @@ import { addMember, updateMember, deleteMember, getMember, getCurrentIsAdmin, ge
 import { saveMemberAvatar, deleteMemberAvatar } from "@/lib/upload";
 import { createAdminClient } from "@/lib/supabase";
 import { logActivity } from "@/lib/activity-logs";
-import { readMemberPrivate, saveMemberPrivate } from "@/lib/member-private";
+import { hasMemberPrivate, readMemberPrivate, saveMemberPrivate } from "@/lib/member-private";
 import { DEFAULT_COMMISSION_PAY_DAY, normalizePayDay } from "@/lib/commission-pay-date";
 import { AVATAR_TYPES, AVATAR_MAX_SIZE } from "@/lib/upload";
 
@@ -140,7 +140,7 @@ export async function createMember(formData: FormData): Promise<{ error: string 
   const created = await addMember({ name, email, role, note, invoiceNumber, commissionPayDay, avatarUrl, authUserId, isAdmin, isOwner: false, lessonReminder: true, lineNotify: true });
   // 住所・電話番号（2026-12-20〜）。何か入っているときだけ保存する
   const priv = readMemberPrivate(formData);
-  if (priv && (priv.postalCode || priv.address || priv.phone)) await saveMemberPrivate(created.id, priv);
+  if (priv && hasMemberPrivate(priv)) await saveMemberPrivate(created.id, priv);
   await logActivity({ action: "create", entityType: "member", entityId: created.id, summary: `担当者を追加: ${name}` });
   revalidatePath("/master/members");
 }
