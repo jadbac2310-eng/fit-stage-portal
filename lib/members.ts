@@ -45,6 +45,8 @@ export interface Member {
   notifyCustomer: boolean;
   /** 英語のお客さま（英語の入会フォーム・英語の同意ボタン）の LINE の通知を受け取る（2026-12-19〜 サム）。日本語の分は notifyCustomer */
   notifyCustomerEn: boolean;
+  /** ポータルから届く LINE を英語で受け取る（英語の上・日本語の下に並べる。2026-12-20〜 サム・カール・ルーク）。列は line_lang = 'en' */
+  lineEnglish: boolean;
   lineUserId?: string;
   lineLinkCode?: string;
   createdAt: string;
@@ -75,6 +77,7 @@ type DbRow = {
   notify_recruit?: boolean | null;
   notify_customer?: boolean | null;
   notify_customer_en?: boolean | null;
+  line_lang?: string | null;
   line_user_id?: string | null;
   line_link_code?: string | null;
   created_at: string;
@@ -106,6 +109,7 @@ function fromDb(row: DbRow): Member {
     notifyRecruit:  row.notify_recruit === true,
     notifyCustomer: row.notify_customer === true,
     notifyCustomerEn: row.notify_customer_en === true,
+    lineEnglish: row.line_lang === "en",
     lineUserId:   row.line_user_id   ?? undefined,
     lineLinkCode: row.line_link_code ?? undefined,
     createdAt:  row.created_at,
@@ -158,7 +162,7 @@ export async function getMemberByEmail(email: string): Promise<Member | null> {
 }
 
 export async function addMember(
-  data: Omit<Member, "id" | "createdAt" | "notifyRecruit" | "notifyCustomer" | "notifyCustomerEn">
+  data: Omit<Member, "id" | "createdAt" | "notifyRecruit" | "notifyCustomer" | "notifyCustomerEn" | "lineEnglish">
 ): Promise<Member> {
   const client = createAdminClient();
   const base = {
@@ -209,6 +213,7 @@ export async function updateMember(
   if (data.notifyRecruit  !== undefined) patch.notify_recruit  = data.notifyRecruit;
   if (data.notifyCustomer !== undefined) patch.notify_customer = data.notifyCustomer;
   if (data.notifyCustomerEn !== undefined) patch.notify_customer_en = data.notifyCustomerEn;
+  if (data.lineEnglish !== undefined) patch.line_lang = data.lineEnglish ? "en" : null;
 
   const client = createAdminClient();
   let { data: row, error } = await client.from("members").update(patch).eq("id", id).select().single();

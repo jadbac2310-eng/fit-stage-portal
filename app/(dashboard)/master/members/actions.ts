@@ -171,6 +171,7 @@ export async function updateMemberAction(id: string, formData: FormData): Promis
         notifyRecruit: formData.get("notifyRecruit") === "on",
         notifyCustomer: formData.get("notifyCustomer") === "on",
         notifyCustomerEn: formData.get("notifyCustomerEn") === "on",
+        lineEnglish: formData.get("lineEnglish") === "on",
       }
     : undefined;
   // オーナー（歩合の対象外）の切り替えは管理者のみ

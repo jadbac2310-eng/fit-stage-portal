@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { messagesFor } from "./line-english";
 
 // LINE Messaging API クライアント。トークン未設定でも壊れず、送信はスキップする。
 const API = "https://api.line.me/v2/bot/message";
@@ -17,10 +18,12 @@ export async function pushLineMessage(to: string, text: string): Promise<SendRes
     return { ok: false, skipped: true };
   }
   try {
+    // 英語で受け取る人には、英語の下に日本語を並べて送る（lib/line-english.ts）
+    const texts = await messagesFor(to, text);
     const res = await fetch(`${API}/push`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ to, messages: [{ type: "text", text }] }),
+      body: JSON.stringify({ to, messages: texts.map((t) => ({ type: "text", text: t })) }),
     });
     if (!res.ok) {
       const body = await res.text();

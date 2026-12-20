@@ -330,6 +330,10 @@ function TeamNotifyField({ defaultValues }: { defaultValues?: Partial<Member> })
         <input type="checkbox" name="notifyCustomerEn" defaultChecked={defaultValues?.notifyCustomerEn === true} className="w-4 h-4 accent-blue-600" />
         英語のお客さまの LINE の通知を受け取る（英語の入会フォーム・英語の同意）
       </label>
+      <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+        <input type="checkbox" name="lineEnglish" defaultChecked={defaultValues?.lineEnglish === true} className="w-4 h-4 accent-blue-600" />
+        ポータルから届く LINE を英語でも受け取る（英語の下に日本語を並べる）
+      </label>
       <p className="text-xs text-gray-500 leading-relaxed">
         グローバルチームの人は、スケジュールの担当者の絞り込みで「グローバルチーム」を選ぶと、全員の予定がまとめて出ます。
         通知は、管理者に届くものに足して届きます（本人が LINE を連携していないと届きません）。
@@ -755,6 +759,9 @@ function MemberCard({ member, isAdmin, currentMemberId, privateValues }: { membe
           )}
           {isAdmin && member.notifyCustomerEn && (
             <span className="text-xs text-gray-600 bg-gray-100 px-2 py-1 rounded-full font-medium whitespace-nowrap">英語のお客さまの通知</span>
+          )}
+          {isAdmin && member.lineEnglish && (
+            <span className="text-xs text-gray-600 bg-gray-100 px-2 py-1 rounded-full font-medium whitespace-nowrap">LINE は英語つき</span>
           )}
           {isAdmin && member.trainingPay != null && member.trainingFrom && !member.trainingUntil && (
             <span className="text-xs text-gold-600 bg-gold-50 px-2 py-1 rounded-full font-medium whitespace-nowrap">
