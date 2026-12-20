@@ -197,11 +197,15 @@ function SalesTab({ entries, isAdmin, avatarOf }: { entries: SalesEntry[]; isAdm
                         <td className="py-1.5 pr-2">
                           <span className={cn(
                             "px-1.5 py-0.5 rounded-full text-[10px] font-medium",
-                            l.customerType === "corporate"
+                            l.kind === "lead"
+                              ? "bg-gold-50 text-gold-600"
+                              : l.customerType === "corporate"
                               ? "bg-blue-100 text-blue-700"
                               : "bg-gray-100 text-gray-600"
                           )}>
-                            {l.customerType === "corporate" ? tt("法人", "Company") : tt("個人", "Personal")}
+                            {l.kind === "lead"
+                              ? tt("統括", "Team lead")
+                              : l.customerType === "corporate" ? tt("法人", "Company") : tt("個人", "Personal")}
                           </span>
                         </td>
                         <td className="py-1.5 pr-3 text-gray-600">{courseLabel(l.course, lang) || "—"}</td>
@@ -211,7 +215,7 @@ function SalesTab({ entries, isAdmin, avatarOf }: { entries: SalesEntry[]; isAdm
                           {yen(l.commission)}
                           {isAdmin && (
                             <span className="text-gray-400 font-normal ml-1">
-                              ({l.customerType === "corporate" ? "12%" : "10%"})
+                              ({l.kind === "lead" ? "5%" : l.customerType === "corporate" ? "12%" : "10%"})
                             </span>
                           )}
                         </td>

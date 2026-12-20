@@ -283,7 +283,7 @@ function NewRateField({ defaultValues }: { defaultValues?: Partial<Member> }) {
   return (
     <div className="bg-gold-50 rounded-xl p-3 border border-[var(--portal-line)]">
       <input type="hidden" name="newRateField" value="1" />
-      <label className="text-xs font-semibold text-gray-600 block mb-1.5">新しい条件の歩合（これから入る人だけ）</label>
+      <label className="text-xs font-semibold text-gray-600 block mb-1.5">新しい条件の歩合（12月までのレッスンに使う）</label>
       <div className="flex items-center gap-2 text-sm text-gray-600">
         <span>対面</span>
         <input
@@ -300,8 +300,8 @@ function NewRateField({ defaultValues }: { defaultValues?: Partial<Member> }) {
         <span>%・オンライン 70%</span>
       </div>
       <p className="text-xs text-gray-500 mt-1.5 leading-relaxed">
-        2026年12月17日から契約する人に入れます（例 45）。空のままなら今までの条件（対面50%・オンライン80%）です。
-        今いる人には入れないでください（過去の月の歩合も変わります）。研修中の額やお客さまごとの決まりがあれば、そちらが先です。
+        2027年1月1日のレッスンからは、ここが空でも全員 対面45%・オンライン70% です。ここは12月までに新しい条件で入った人のための欄で、
+        入れるとその人の過去の月の歩合も変わります（今いる人には入れない）。研修中の額やお客さまごとの決まりがあれば、そちらが先です。
       </p>
     </div>
   );

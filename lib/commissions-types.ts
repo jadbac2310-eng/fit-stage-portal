@@ -182,6 +182,16 @@ export function isOnlineTrainerRateLesson(l: { deliveryMode?: string | null; cou
   return Number.isFinite(t) && t >= new Date(ONLINE_TRAINER_RATE_FROM).getTime();
 }
 
+/**
+ * グローバルチーム統括（サム）の手当：英語のお客さま（顧客の「英語の料金を使い始める日」が入っている人。日付は見ない）の
+ * 通常レッスン料の 5%。だれが教えても付く（サム本人が教えれば 45%＋5%＝50%）。2027-01-01 のレッスンから。
+ * 2026-12-20 尚樹「ダキンを他のトレーナーがしたらサムに5%、他のトレーナーは45%、英語のトレーナーがしたらサムに5%」。1月からの全員45%・オンライン70%は ALL_NEW_RATE_FROM。
+ * 営業の10%とは別（同じお客さまの担当営業がサムなら両方付く）。体験・FCT経由のお客さまには付かない。
+ */
+export const GLOBAL_LEAD_RATE = 0.05;
+/** 統括の担当者（Ancora Samuel）。人が替わったらここを直す */
+export const GLOBAL_LEAD_MEMBER_ID = "cf37ac25-d239-4173-9a99-d9b4791dd483";
+
 // 営業歩合率
 export const SALES_RATE = {
   individual: 0.10,  // 個人 10%

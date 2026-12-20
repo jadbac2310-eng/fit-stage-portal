@@ -16,6 +16,7 @@ import {
   STORE_PAIR_TRIAL_COURSE_NAME, isStorePairTrialPeriod,
   ONLINE_TRAINER_RATE, ONLINE_TRAINING_PAY, ONLINE_TRAINING_PAY_FROM, NEW_ONLINE_TRAINER_RATE, isOnlineTrainerRateLesson,
   NEW_CUSTOMER_TRAINER_RATE, NEW_CUSTOMER_ONLINE_RATE, isNewTermsCustomer, isAllNewRateDate,
+  GLOBAL_LEAD_RATE, GLOBAL_LEAD_MEMBER_ID,
 } from "./commissions-types";
 import { isPairTrialNote } from "./trial-note";
 
@@ -46,6 +47,8 @@ export interface SalesLessonRow {
   scheduledAt:  string;
   fee:          number;
   commission:   number;
+  /** "lead" ＝グローバルチーム統括の手当（英語のお客さまの5%）。無ければ営業の10%（法人12%） */
+  kind?:        "lead";
 }
 
 export interface BonusRow {
@@ -513,6 +516,25 @@ export function buildSalesEntries(
     });
     entry.lessonTotal += comm;
     entry.total       += comm;
+  }
+
+  // グローバルチーム統括の手当：英語のお客さまの通常レッスン料の5%（2027-01-01 から。だれが教えても付く）
+  const leadId = GLOBAL_LEAD_MEMBER_ID;
+  if (leadId && !isOwnerMember(leadId, ctx) && ctx.members.some((m) => m.id === leadId)) {
+    const englishIds = new Set(ctx.customers.filter((c) => c.englishPriceFrom && !isFctCustomer(c)).map((c) => c.id));
+    for (const l of lessons.filter((l) => isoToMonth(l.scheduledAt) === month)) {
+      if (!englishIds.has(l.customerId) || !isAllNewRateDate(l.scheduledAt)) continue;
+      const fee = resolveLessonFee(l, ctx);
+      const comm = Math.round(fee * GLOBAL_LEAD_RATE);
+      if (comm <= 0) continue;
+      const entry = ensureEntry(leadId, memberName.get(leadId) ?? leadId);
+      entry.lessons.push({
+        lessonId: `lead-${l.id}`, customerName: l.customerName, customerType: customerTypeMap[l.customerId] ?? "individual",
+        course: l.course ?? "", scheduledAt: l.scheduledAt, fee, commission: comm, kind: "lead",
+      });
+      entry.lessonTotal += comm;
+      entry.total       += comm;
+    }
   }
 
   // 成約ボーナス（成約日が選択月のもの）

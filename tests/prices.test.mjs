@@ -39,3 +39,41 @@ test("回数券のボタンに英語の出張（HP の /en/price/ と同じ）",
   const en = M.PASS_MENUS.filter((m) => m.group === "outcall_en");
   assert.deepEqual(en.map((m) => m.prices.map((p) => p.amount)), [[84800, 164800, 320000], [116000, 225600, 435200]]);
 });
+
+// 2026-12-20 尚樹「オンライン70%はもう全員に。全員45%に」→ 2027-01-01 のレッスンから。サムは英語のお客さまの5%
+const SAM = "cf37ac25-d239-4173-9a99-d9b4791dd483";
+const rctx = {
+  customers: [{ id: "ja", customerType: "individual" }, { id: "en", customerType: "individual", englishPriceFrom: "2027-03-01" }, { id: "kei", customerType: "corporate" }],
+  lessonFees: { "都度": 9900 }, sessionPasses: [], customerPlans: [],
+  members: [{ id: "luke", name: "ルーク" }, { id: SAM, name: "サム" }, { id: "sugi", name: "杉元" }],
+  trainerRates: [{ memberId: "sugi", customerId: "kei", rate: 60, fixedAmount: 5400 }],
+};
+const at = (customerId, scheduledAt, deliveryMode = "onsite", trainer = "luke") =>
+  ({ id: `${customerId}-${scheduledAt}`, customerId, customerName: customerId, deliveryMode, course: "都度", scheduledAt, status: "completed", trainerMemberId: trainer, amount: 10000 });
+
+test("12月までのレッスンは今までどおり（対面50%・オンライン80%）", () => {
+  assert.equal(C.resolveLessonTrainerPay("luke", at("ja", "2026-12-31T05:00:00Z"), rctx).amount, 5000);
+  assert.equal(C.resolveLessonTrainerPay("luke", at("ja", "2026-12-31T05:00:00Z", "online"), rctx).amount, 8000);
+});
+
+test("2027-01-01（日本時間）からは全員 対面45%・オンライン70%", () => {
+  assert.equal(C.resolveLessonTrainerPay("luke", at("ja", "2026-12-31T15:00:00Z"), rctx).amount, 4500);
+  assert.equal(C.resolveLessonTrainerPay("luke", at("ja", "2027-01-05T05:00:00Z", "online"), rctx).amount, 7000);
+  assert.equal(C.resolveLessonTrainerRate("luke", at("ja", "2027-01-05T05:00:00Z"), rctx), 0.45);
+});
+
+test("お客さまごとの決まり（固定額・率）はそのまま先", () => {
+  assert.equal(C.resolveLessonTrainerPay("sugi", at("kei", "2027-01-05T05:00:00Z", "onsite", "sugi"), rctx).amount, 5400);
+});
+
+test("サムは英語のお客さまの回に5%（だれが教えても。1月から）", () => {
+  const jan = [at("en", "2027-01-05T05:00:00Z", "onsite", "luke"), at("en", "2027-01-06T05:00:00Z", "onsite", SAM), at("ja", "2027-01-07T05:00:00Z")];
+  const sam = C.buildSalesEntries(jan, [], "2027-01", rctx).find((e) => e.memberId === SAM);
+  assert.equal(sam.total, 1000); // 10,000円の5% ×2回（日本語のお客さまの回は付かない）
+  assert.ok(sam.lessons.every((l) => l.kind === "lead"));
+  // サム本人が教えた回は 45%＋5%＝50%
+  assert.equal(C.resolveLessonTrainerPay(SAM, jan[1], rctx).amount + 500, 5000);
+  // 12月の回には付かない
+  const dec = C.buildSalesEntries([at("en", "2026-12-20T05:00:00Z")], [], "2026-12", rctx);
+  assert.equal(dec.find((e) => e.memberId === SAM), undefined);
+});

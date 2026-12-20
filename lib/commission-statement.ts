@@ -90,7 +90,11 @@ export function buildTrainerStatements(
 
   for (const e of salesEntries) {
     const s = ensure(e.memberId, e.memberName);
-    const lessonLines = e.lessons.map((l) => ({ date: l.scheduledAt.slice(0, 10), customerName: l.customerName, label: l.course || "—", amount: l.commission }));
+    const lessonLines = e.lessons.map((l) => ({
+      date: l.scheduledAt.slice(0, 10), customerName: l.customerName,
+      label: l.kind === "lead" ? `グローバルチーム統括 5%（${l.course || "—"}）` : l.course || "—",
+      amount: l.commission,
+    }));
     const bonusLines  = e.bonuses.map((b) => ({ date: b.scheduledAt.slice(0, 10), customerName: b.customerName, label: "成約ボーナス", amount: b.amount }));
     s.salesLines = [...lessonLines, ...bonusLines].sort((a, b) => a.date.localeCompare(b.date));
     s.salesTotal = e.total;

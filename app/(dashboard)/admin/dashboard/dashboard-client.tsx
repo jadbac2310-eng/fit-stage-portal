@@ -494,7 +494,7 @@ function SalesBreakdown({ entries }: { entries: SalesEntry[] }) {
           {byDate(e.lessons).map((l) => (
             <BreakdownLine key={l.lessonId} compact
               label={`${mdLabel(l.scheduledAt)} ${l.customerName}`}
-              sub={`${l.course || "コース未設定"}・単価 ${yen(l.fee)}`}
+              sub={`${l.kind === "lead" ? "グローバルチーム統括 5%・" : ""}${l.course || "コース未設定"}・単価 ${yen(l.fee)}`}
               amount={l.commission} />
           ))}
         </MemberRow>
