@@ -8,8 +8,15 @@ import { notifyMembersByLine, jstDateLabel, jstTimeStr } from "@/lib/line-notify
 import { isStatusOf, APPLICANT_MANUAL_SOURCES, LEAD_MANUAL_SOURCES, type PipelineKind } from "@/lib/pipeline-types";
 import {
   syncPipeline, setPipelineStatus, setPipelineContacted, setPipelineInterview, setPipelineMemo, setPipelineHidden, syncInterviewEvent,
-  addPipelineApplicant, PipelineNotFound, PipelineDuplicate,
+  addPipelineApplicant, PipelineNotFound, PipelineDuplicate, getPipelineBasics, markPipelineTrial,
 } from "@/lib/pipeline";
+import { sourceLabel } from "@/lib/pipeline-types";
+import { addCustomer } from "@/lib/customers";
+import { addTrialLesson } from "@/lib/trial-lessons";
+import { getStores } from "@/lib/stores";
+import type { DeliveryMode } from "@/lib/lessons-types";
+import { logActivity } from "@/lib/activity-logs";
+import { notifyLessonAdded, notifyOwnerCustomerCreated } from "@/lib/lesson-notify";
 
 /**
  * 応募者・新規のお客さま（/pipeline）の手で直す所。
@@ -142,5 +149,94 @@ export async function addApplicantAction(input: {
       throw e;
     }
     revalidatePath("/recruits"); revalidatePath("/leads");
+  });
+}
+
+/**
+ * 新規のお客さま1行から、顧客と体験レッスンを作る（2026-12-21 尚樹「ボタン足して」）。
+ * 届いたお名前・電話・メールが最初から入る（画面で直せる。LINE の表示名のままにしない）。
+ * 作り方は、同意の記録の「体験レッスンを登録」（master/consents/actions.ts）と同じ（addCustomer → addTrialLesson）。
+ * 直せる人（管理者・サム・野口）だけ。登録したら、その行を「体験予約済み」にする。
+ */
+export async function createTrialFromLeadAction(
+  id: string,
+  input: { fullName: string; phone?: string; email?: string; scheduledAt: string; trainerMemberId?: string; people?: string; location?: string; mode?: string; english?: boolean },
+): Promise<ActionResult> {
+  return runAction(async () => {
+    const me = await getCurrentMember();
+    if (!me) throw new ActionError("ログインし直してください");
+    if (!canEditPipeline(me)) throw new ActionError("見るだけの権限です（登録できるのは、サム・野口・管理者です）");
+
+    const row = await getPipelineBasics(id);
+    if (!row) throw new ActionError("見つかりません。画面を読み込み直してください");
+    if (row.kind !== "lead") throw new ActionError("お客さまの行だけ登録できます");
+    if (row.status === "trial" || row.status === "joined") throw new ActionError("この方は、もう体験予約済みか入会済みです（体験レッスンの画面で確かめてください）");
+
+    const fullName = (input.fullName ?? "").trim().slice(0, 100);
+    if (!fullName) throw new ActionError("お名前を入れてください");
+    const iso = jstLocalToISO((input.scheduledAt ?? "").trim());
+    if (!iso) throw new ActionError("日時を入れてください");
+
+    const email = (input.email ?? "").trim();
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new ActionError("メールアドレスの形が正しくありません");
+    const phone = (input.phone ?? "").trim().slice(0, 40);
+
+    const people = input.people === "2名" ? "2名" : "1名";
+    const modeRaw = (input.mode ?? "onsite").trim();
+    let store: { id: string; name: string; fee: number } | null = null;
+    if (modeRaw.startsWith("store:")) {
+      const sid = modeRaw.slice("store:".length);
+      store = (await getStores()).find((s) => s.id === sid) ?? null;
+      if (!store) throw new ActionError("店舗が見つかりません。画面を読み込み直してください");
+    }
+    const deliveryMode: DeliveryMode = store ? "store" : modeRaw === "online" ? "online" : "onsite";
+    const location = store ? store.name : (input.location ?? "").trim().slice(0, 200);
+
+    // 英語のお客さま：英語の料金を使い始める日＝登録した日（日本時間）。CLAUDE.md「英語で受ける出張は別の料金」
+    const todayJst = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+
+    const customer = await addCustomer({
+      email: email || undefined,
+      fullName,
+      phoneNumber: phone || undefined,
+      status: "trial",
+      customerType: "individual",
+      agreedToTerms: false,
+      ...(input.english ? { englishPriceFrom: todayJst } : {}),
+    });
+
+    const note = [
+      `利用人数: ${people}`,
+      !store && location ? `場所: ${location}` : null,
+      `経路: 新規のお客さま（${sourceLabel(row.source, false)}）`,
+    ].filter(Boolean).join("\n");
+
+    const trial = await addTrialLesson({
+      customerId: customer.id,
+      scheduledAt: iso,
+      trainerMemberId: (input.trainerMemberId ?? "").trim() || undefined,
+      location: location || undefined,
+      deliveryMode,
+      storeId: store?.id ?? null,
+      storeFee: store ? store.fee : null,
+      note,
+    });
+
+    await markPipelineTrial(id, { email: email || undefined, phone: phone || undefined })
+      .catch((e) => console.error("[pipeline] 体験予約済みにできません", e));
+
+    await logActivity({
+      action: "create", entityType: "trial_lesson", entityId: trial.id,
+      summary: `体験レッスンを追加（新規のお客さまから）: ${fullName}`,
+    });
+    await notifyOwnerCustomerCreated({ customerName: fullName, by: me, via: "新規のお客さまの「顧客と体験を登録」" });
+    await notifyLessonAdded(me, "体験レッスン", [{
+      customerName: trial.customerName, scheduledAt: trial.scheduledAt, course: trial.course,
+      trainerName: trial.trainerMemberName, location: trial.location,
+    }]).catch((e) => console.error("[pipeline] 体験の登録の知らせに失敗", e));
+
+    revalidatePath("/leads");
+    revalidatePath("/lessons/trial");
+    revalidatePath("/customers");
   });
 }

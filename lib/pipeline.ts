@@ -617,3 +617,25 @@ export async function addPipelineApplicant(input: {
   if (!data || data.length === 0) throw new PipelineDuplicate();
 }
 
+
+/** 「顧客と体験を登録」で使う、1行の基本（2026-12-21） */
+export async function getPipelineBasics(id: string): Promise<{ kind: PipelineKind; source: string; name: string; email?: string; phone?: string; status: string } | null> {
+  const row = await getRow(id);
+  if (!row) return null;
+  return { kind: row.kind as PipelineKind, source: row.source, name: row.name ?? "", email: row.email ?? undefined, phone: row.phone ?? undefined, status: row.status };
+}
+
+/**
+ * 「顧客と体験を登録」のあと、その行を「体験予約済み」にする（2026-12-21 尚樹「ボタン足して」）。
+ * 自動のまま（status_manual=false）にしておくので、入会すれば自動で先へ進む。体験より前には戻らない（advanceStatus は前にだけ進む）。
+ * メール・電話が空なら、登録に使ったものを入れる（あとで顧客とつながる）。入会・見送りの行は変えない。
+ */
+export async function markPipelineTrial(id: string, fill: { email?: string; phone?: string }): Promise<void> {
+  const row = await getRow(id);
+  if (!row) throw new PipelineNotFound();
+  if (row.status === "joined" || row.status === "declined") return;
+  const patch: Record<string, unknown> = { status: "trial", status_manual: false };
+  if (fill.email && !(row.email ?? "").trim()) patch.email = fill.email;
+  if (fill.phone && !(row.phone ?? "").trim()) patch.phone = fill.phone;
+  await update(id, patch);
+}

@@ -17,6 +17,7 @@ import type { WaChatLine } from "@/lib/whatsapp-logic";
 import {
   addApplicantAction, refreshPipelineAction, setContactedAction, setHiddenAction, setInterviewAction, setMemoAction, setStatusAction,
 } from "./actions";
+import { TrialFromLead, type TrialOptions } from "./trial-from-lead";
 
 /**
  * 応募者・新規のお客さまの画面。
@@ -129,8 +130,10 @@ function useAction() {
 
 export function PipelineView({
   isAdmin, canEdit, entries, kind, showHidden, tableMissing, mailProblem, failed, now, chats = {}, waSetup,
-  staff = [], interviewEvents = {}, currentMemberId,
+  staff = [], interviewEvents = {}, currentMemberId, trialOptions,
 }: {
+  /** 「顧客と体験を登録」で選ぶ担当者と店舗（新規のお客さまだけ。2026-12-21） */
+  trialOptions?: TrialOptions;
   /** 面談の予定に入れる人を選ぶための担当者の一覧（トレーナー応募だけ） */
   staff?: Staff[];
   /** この画面で作った面談の予定の持ち主と参加者（応募者の id ごと） */
@@ -324,7 +327,7 @@ export function PipelineView({
                 {shown.map(({ e, s }) => (
                   <Row
                     key={e.id} e={e} step={s} isAdmin={isAdmin} canEdit={canEdit} lang={lang} t={t} chat={chats[e.id]}
-                    staff={staff} ev={interviewEvents[e.id]} currentMemberId={currentMemberId}
+                    staff={staff} ev={interviewEvents[e.id]} currentMemberId={currentMemberId} trialOptions={trialOptions}
                     open={open === e.id} onToggle={() => setOpen(open === e.id ? null : e.id)}
                   />
                 ))}
@@ -386,9 +389,9 @@ function LastContact({ e, lang, t }: { e: PipelineEntry; lang: Lang; t: T }) {
   );
 }
 
-function Row({ e, step, isAdmin, canEdit, lang, t, open, onToggle, chat, staff, ev, currentMemberId }: {
+function Row({ e, step, isAdmin, canEdit, lang, t, open, onToggle, chat, staff, ev, currentMemberId, trialOptions }: {
   e: PipelineEntry; step: NextStep; isAdmin: boolean; canEdit: boolean; lang: Lang; t: T; open: boolean; onToggle: () => void; chat?: WaChatLine[];
-  staff?: Staff[]; ev?: { ownerId: string; participantIds: string[] }; currentMemberId?: string;
+  staff?: Staff[]; ev?: { ownerId: string; participantIds: string[] }; currentMemberId?: string; trialOptions?: TrialOptions;
 }) {
   const en = lang === "en";
   const applicant = e.kind === "applicant";
@@ -458,7 +461,7 @@ function Row({ e, step, isAdmin, canEdit, lang, t, open, onToggle, chat, staff, 
         <div className="hidden md:block"><LastContact e={e} lang={lang} t={t} /></div>
         <ChevronDown size={16} className={cn("hidden md:block text-gray-400 mt-0.5 transition-transform", open && "rotate-180")} />
       </button>
-      {open && <Editor e={e} isAdmin={isAdmin} canEdit={canEdit} lang={lang} t={t} chat={chat} staff={staff} ev={ev} currentMemberId={currentMemberId} />}
+      {open && <Editor e={e} isAdmin={isAdmin} canEdit={canEdit} lang={lang} t={t} chat={chat} staff={staff} ev={ev} currentMemberId={currentMemberId} trialOptions={trialOptions} />}
     </li>
   );
 }
@@ -532,9 +535,10 @@ function Chat({ lines, lang, t }: { lines: WaChatLine[]; lang: Lang; t: T }) {
 
 type Staff = { id: string; name: string };
 
-function Editor({ e, isAdmin, canEdit, lang, t, chat, staff = [], ev, currentMemberId }: {
+function Editor({ e, isAdmin, canEdit, lang, t, chat, staff = [], ev, currentMemberId, trialOptions }: {
   e: PipelineEntry; isAdmin: boolean; canEdit: boolean; lang: Lang; t: T; chat?: WaChatLine[];
   staff?: Staff[]; ev?: { ownerId: string; participantIds: string[] }; currentMemberId?: string;
+  trialOptions?: TrialOptions;
 }) {
   const en = lang === "en";
   const applicant = e.kind === "applicant";
@@ -567,6 +571,10 @@ function Editor({ e, isAdmin, canEdit, lang, t, chat, staff = [], ev, currentMem
           <p className="mt-1 whitespace-pre-wrap break-words">{e.detail}</p>
         </details>
       ) : <p className="text-xs text-gray-600 whitespace-pre-wrap break-words">{e.detail}</p>)}
+
+      {!applicant && canEdit && trialOptions && !["trial", "joined", "declined"].includes(e.status) && (
+        <TrialFromLead e={e} options={trialOptions} lang={lang} t={t} />
+      )}
 
       {!canEdit && (
         <p className="text-[11px] text-gray-500">{t("見るだけです。状況・連絡・面談の日時・メモを直せるのは、サム・野口・管理者です。", "View only. Sam, Aimi and admins can change status, contact, interview time and memo.")}</p>

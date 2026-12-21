@@ -12,6 +12,7 @@ import { normPhone } from "@/lib/join-match";
 import { headers } from "next/headers";
 import { whatsappWebhookKey } from "@/lib/whatsapp-key";
 import { createAdminClient } from "@/lib/supabase";
+import { getStores } from "@/lib/stores";
 
 /** 管理者に出す「WhatsApp をつなぐ」の中身（受け口の URL と、最後に届いた時刻） */
 async function lastWebhookHit(): Promise<{ at: string; summary: string } | undefined> {
@@ -119,8 +120,17 @@ export async function renderPipeline(
       ])
     : [[], {}];
 
+  // 「顧客と体験を登録」で選ぶ担当者と店舗（新規のお客さまで、直せる人だけ。2026-12-21）
+  const trialOptions = kind === "lead" && canEditPipeline(me)
+    ? await Promise.all([getMembers().catch(() => []), getStores().catch(() => [])]).then(([ms, ss]) => ({
+        trainers: ms.map((m) => ({ id: m.id, name: m.name })),
+        stores: ss.map((st) => ({ id: st.id, name: st.name })),
+      }))
+    : undefined;
+
   return (
     <PipelineView
+      trialOptions={trialOptions}
       isAdmin={isAdmin}
       canEdit={canEditPipeline(me)}
       entries={entries}
