@@ -9,6 +9,15 @@ export const PIPELINE_EDITOR_IDS: readonly string[] = [
   "f8f24131-e149-47bb-99d1-cff42d8f9640", // 野口愛美
 ];
 
+/**
+ * 受付の担当（サム・野口）。2026-12-21 尚樹「サムとあいみは会社のこといろいろしてもらうので、ある程度の編集の権限を与えたい」。
+ * トレーナー応募・新規のお客さまに加えて、顧客の編集（連絡先・状況など。単価・請求・区分は管理者だけ）、
+ * 体験レッスンの編集（金額・料金区分は管理者だけ）、同意の記録を消す、ができる。お金の画面（請求書・入金・歩合）は今までどおり管理者だけ。
+ */
+export function canReception(member: { id: string; isAdmin?: boolean } | null | undefined): boolean {
+  return canEditPipeline(member);
+}
+
 export function canEditPipeline(member: { id: string; isAdmin?: boolean } | null | undefined): boolean {
   if (!member) return false;
   return !!member.isAdmin || PIPELINE_EDITOR_IDS.includes(member.id);

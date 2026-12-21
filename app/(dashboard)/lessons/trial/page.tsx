@@ -1,6 +1,7 @@
 import { getTrialLessons } from "@/lib/trial-lessons";
 import { getCustomers } from "@/lib/customers";
 import { getMembers, getCurrentMember } from "@/lib/members";
+import { canReception } from "@/lib/pipeline-access";
 import { getRentalGyms } from "@/lib/rental-gyms";
 import { getStores } from "@/lib/stores";
 import { getFctStores } from "@/lib/fct-stores";
@@ -58,6 +59,7 @@ export default async function TrialLessonsPage({
       avenirStores={avenirStores}
       venueFees={venueFees}
       isAdmin={currentMember?.isAdmin ?? false}
+      canEdit={canReception(currentMember)}
       currentMemberId={currentMember?.id}
       initialSearch={q ?? ""}
       openReportId={report}

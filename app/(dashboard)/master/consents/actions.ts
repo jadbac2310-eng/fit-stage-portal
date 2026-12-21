@@ -6,7 +6,7 @@ import { addCustomer } from "@/lib/customers";
 import { addTrialLesson } from "@/lib/trial-lessons";
 import { getStores } from "@/lib/stores";
 import type { DeliveryMode } from "@/lib/lessons-types";
-import { requireAdmin, getCurrentMember } from "@/lib/members";
+import { requireReception, getCurrentMember } from "@/lib/members";
 import { logActivity } from "@/lib/activity-logs";
 import { notifyLessonAdded, notifyOwnerCustomerCreated } from "@/lib/lesson-notify";
 import { runAction, ActionError, type ActionResult } from "@/lib/run-action";
@@ -143,7 +143,7 @@ export async function createTrialFromConsentAction(
  */
 export async function deleteConsentRecordAction(recordId: string): Promise<ActionResult> {
   return runAction(async () => {
-    await requireAdmin();
+    await requireReception(); // 管理者と受付の担当（サム・野口）
     const record = await getConsentRecord(recordId);
     if (!record) throw new ActionError("同意の記録が見つかりません（もう消されているかもしれません）");
     await deleteConsentRecord(recordId);

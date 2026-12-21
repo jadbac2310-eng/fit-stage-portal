@@ -159,7 +159,10 @@ function CustomerForm({
   onClose,
   action,
   submitLabel,
+  limited = false,
 }: {
+  /** 受付の担当（サム・野口）が開くとき。単価・顧客区分・請求設定を出さない（サーバーでも今の値のまま） */
+  limited?: boolean;
   defaultValues?: Partial<Customer>;
   isEdit?: boolean;
   members: MemberOpt[];
@@ -388,6 +391,7 @@ function CustomerForm({
         </div>
       )}
 
+      {!limited && (<>
       {/* 都度単価。FCTのお客さまも「お客さまが払う単価」を入れる（売上はそこから自動計算） */}
       <div>
         <label className={labelClass}>
@@ -646,6 +650,8 @@ function CustomerForm({
       </div>
       )}
 
+      </>)}
+
       {/* メモ */}
       <div>
         <label className={labelClass}>
@@ -684,7 +690,7 @@ function CustomerForm({
 }
 
 // ─── 顧客行（テーブル） ───────────────────────────────
-function CustomerRow({ customer, isAdmin, members, fctRates, allCustomers }: { customer: Customer; isAdmin: boolean; members: MemberOpt[]; fctRates: number[]; allCustomers: Customer[] }) {
+function CustomerRow({ customer, isAdmin, canEdit = isAdmin, members, fctRates, allCustomers }: { customer: Customer; isAdmin: boolean; canEdit?: boolean; members: MemberOpt[]; fctRates: number[]; allCustomers: Customer[] }) {
   const router = useRouter();
   const lang = useLang();
   const tt = makeT(lang);
@@ -709,7 +715,7 @@ function CustomerRow({ customer, isAdmin, members, fctRates, allCustomers }: { c
             <p className="text-sm font-bold text-gray-900">{tt("顧客を編集", "Edit client")}</p>
             <button onClick={() => setMode("view")} className="text-gray-400 hover:text-gray-600"><X size={16} /></button>
           </div>
-          <CustomerForm defaultValues={customer} isEdit members={members} fctRates={fctRates} allCustomers={allCustomers} onClose={() => setMode("view")} action={boundUpdate} submitLabel={tt("保存する", "Save")} />
+          <CustomerForm defaultValues={customer} isEdit members={members} fctRates={fctRates} allCustomers={allCustomers} onClose={() => setMode("view")} action={boundUpdate} submitLabel={tt("保存する", "Save")} limited={!isAdmin} />
         </div>
       </td>
     </tr>
@@ -737,7 +743,7 @@ function CustomerRow({ customer, isAdmin, members, fctRates, allCustomers }: { c
         <p className="text-xs text-gray-600">{customer.phoneNumber}</p>
       </td>
       <td className="px-4 py-3">
-        {isAdmin
+        {canEdit
           ? <StatusSelect customerId={customer.id} status={customer.status} />
           : <StatusBadge status={customer.status} />}
       </td>
@@ -745,16 +751,18 @@ function CustomerRow({ customer, isAdmin, members, fctRates, allCustomers }: { c
         <p className="text-xs text-gray-600">{customer.desiredStartDate}</p>
       </td>
       <td className="px-4 py-3">
-        {isAdmin && (
+        {canEdit && (
           <div className="flex items-center gap-1.5 justify-end">
             <button onClick={() => setMode("edit")}
               className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition">
               <Pencil size={13} />
             </button>
-            <button onClick={handleDelete} disabled={deleting}
-              className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition disabled:opacity-50">
-              {deleting ? <Spinner size={13} /> : <Trash2 size={13} />}
-            </button>
+            {isAdmin && (
+              <button onClick={handleDelete} disabled={deleting}
+                className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition disabled:opacity-50">
+                {deleting ? <Spinner size={13} /> : <Trash2 size={13} />}
+              </button>
+            )}
           </div>
         )}
       </td>
@@ -763,7 +771,7 @@ function CustomerRow({ customer, isAdmin, members, fctRates, allCustomers }: { c
 }
 
 // ─── 顧客カード（モバイル） ───────────────────────────
-function CustomerCard({ customer, isAdmin, members, fctRates, allCustomers }: { customer: Customer; isAdmin: boolean; members: MemberOpt[]; fctRates: number[]; allCustomers: Customer[] }) {
+function CustomerCard({ customer, isAdmin, canEdit = isAdmin, members, fctRates, allCustomers }: { customer: Customer; isAdmin: boolean; canEdit?: boolean; members: MemberOpt[]; fctRates: number[]; allCustomers: Customer[] }) {
   const router = useRouter();
   const lang = useLang();
   const tt = makeT(lang);
@@ -786,7 +794,7 @@ function CustomerCard({ customer, isAdmin, members, fctRates, allCustomers }: { 
         <p className="text-sm font-bold text-gray-900">{tt("顧客を編集", "Edit client")}</p>
         <button onClick={() => setMode("view")} className="text-gray-400 hover:text-gray-600"><X size={16} /></button>
       </div>
-      <CustomerForm defaultValues={customer} isEdit members={members} fctRates={fctRates} allCustomers={allCustomers} onClose={() => setMode("view")} action={boundUpdate} submitLabel={tt("保存する", "Save")} />
+      <CustomerForm defaultValues={customer} isEdit members={members} fctRates={fctRates} allCustomers={allCustomers} onClose={() => setMode("view")} action={boundUpdate} submitLabel={tt("保存する", "Save")} limited={!isAdmin} />
     </div>
   );
 
@@ -815,23 +823,25 @@ function CustomerCard({ customer, isAdmin, members, fctRates, allCustomers }: { 
           <p className="text-[11px] text-gray-400 mt-0.5">{tt("登録", "Added")} {regDate(customer.createdAt) || "—"}</p>
         </div>
         <div className="flex flex-col items-end gap-1">
-          {isAdmin
+          {canEdit
             ? <StatusSelect customerId={customer.id} status={customer.status} />
             : <StatusBadge status={customer.status} />}
         </div>
       </div>
 
-      {isAdmin && (
+      {canEdit && (
         <div className="flex items-center justify-end mt-3 pt-3 border-t border-gray-100">
           <div className="flex gap-2">
             <button onClick={() => setMode("edit")}
               className="flex items-center gap-1 text-xs text-gray-600 hover:text-blue-600 font-medium bg-gray-50 hover:bg-blue-50 border border-gray-200 hover:border-blue-300 px-2.5 py-1.5 rounded-lg transition">
               <Pencil size={11} /> {tt("編集", "Edit")}
             </button>
-            <button onClick={handleDelete} disabled={deleting}
-              className="flex items-center gap-1 text-xs text-red-500 hover:text-red-600 disabled:text-red-400 font-medium bg-red-50 hover:bg-red-100 border border-red-300 px-2.5 py-1.5 rounded-lg transition">
-              {deleting ? <><Spinner size={11} /> {tt("削除中...", "Deleting...")}</> : <><Trash2 size={11} /> {tt("削除", "Delete")}</>}
-            </button>
+            {isAdmin && (
+              <button onClick={handleDelete} disabled={deleting}
+                className="flex items-center gap-1 text-xs text-red-500 hover:text-red-600 disabled:text-red-400 font-medium bg-red-50 hover:bg-red-100 border border-red-300 px-2.5 py-1.5 rounded-lg transition">
+                {deleting ? <><Spinner size={11} /> {tt("削除中...", "Deleting...")}</> : <><Trash2 size={11} /> {tt("削除", "Delete")}</>}
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -840,7 +850,7 @@ function CustomerCard({ customer, isAdmin, members, fctRates, allCustomers }: { 
 }
 
 // ─── メインコンポーネント ─────────────────────────────
-export function CustomersClient({ customers, isAdmin, members, fctRates = [FCT_DEFAULT_RATE] }: { customers: Customer[]; isAdmin: boolean; members: MemberOpt[]; fctRates?: number[] }) {
+export function CustomersClient({ customers, isAdmin, canEdit = isAdmin, members, fctRates = [FCT_DEFAULT_RATE] }: { customers: Customer[]; isAdmin: boolean; canEdit?: boolean; members: MemberOpt[]; fctRates?: number[] }) {
   const tt = makeT(useLang());
   const [showAdd, setShowAdd] = useState(false);
   const [search, setSearch] = useState("");
@@ -886,7 +896,7 @@ export function CustomersClient({ customers, isAdmin, members, fctRates = [FCT_D
           </>
         }
         right={
-          isAdmin && (
+          canEdit && (
             <button
               onClick={() => setShowAdd(true)}
               className="hidden md:flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold px-4 py-2.5 rounded-xl text-sm transition"
@@ -963,6 +973,7 @@ export function CustomersClient({ customers, isAdmin, members, fctRates = [FCT_D
             onClose={() => setShowAdd(false)}
             action={createCustomerAction}
             submitLabel={tt("追加する", "Add")}
+            limited={!isAdmin}
           />
         </div>
       )}
@@ -973,7 +984,7 @@ export function CustomersClient({ customers, isAdmin, members, fctRates = [FCT_D
           <p className="text-4xl mb-3">👤</p>
           <p className="text-sm font-semibold text-gray-600">{tt("顧客が登録されていません", "No clients yet")}</p>
           <p className="text-xs text-gray-400 mt-1">{tt("最初の顧客を追加しましょう", "Add your first client")}</p>
-          {isAdmin && (
+          {canEdit && (
             <button
               onClick={() => setShowAdd(true)}
               className="mt-5 inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition"
@@ -1002,7 +1013,7 @@ export function CustomersClient({ customers, isAdmin, members, fctRates = [FCT_D
               </thead>
               <tbody>
                 {filtered.map((c) => (
-                  <CustomerRow key={c.id} customer={c} isAdmin={isAdmin} members={members} fctRates={fctRates} allCustomers={customers} />
+                  <CustomerRow key={c.id} customer={c} isAdmin={isAdmin} canEdit={canEdit} members={members} fctRates={fctRates} allCustomers={customers} />
                 ))}
               </tbody>
             </table>
@@ -1011,14 +1022,14 @@ export function CustomersClient({ customers, isAdmin, members, fctRates = [FCT_D
           {/* モバイル：カード */}
           <div className="md:hidden space-y-2">
             {filtered.map((c) => (
-              <CustomerCard key={c.id} customer={c} isAdmin={isAdmin} members={members} fctRates={fctRates} allCustomers={customers} />
+              <CustomerCard key={c.id} customer={c} isAdmin={isAdmin} canEdit={canEdit} members={members} fctRates={fctRates} allCustomers={customers} />
             ))}
           </div>
         </>
       )}
 
       {/* FAB（モバイル） */}
-      {isAdmin && (
+      {canEdit && (
         <button
           onClick={() => setShowAdd(true)}
           className="md:hidden fixed bottom-6 right-4 w-14 h-14 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white rounded-full shadow-lg shadow-blue-200 flex items-center justify-center transition z-30"
@@ -1037,6 +1048,7 @@ export function CustomersClient({ customers, isAdmin, members, fctRates = [FCT_D
             onClose={() => setShowAdd(false)}
             action={createCustomerAction}
             submitLabel={tt("追加する", "Add")}
+            limited={!isAdmin}
           />
         </BottomSheet>
       )}

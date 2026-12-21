@@ -7,7 +7,7 @@ import { addTrialLesson, updateTrialLesson, deleteTrialLesson, getTrialLesson, s
 import type { TrialLessonStatus } from "@/lib/trial-lessons-types";
 import { updateCustomer, getCustomer, addCustomer } from "@/lib/customers";
 import { isFctCustomer } from "@/lib/customers-types";
-import { requireAdmin, getCurrentMember } from "@/lib/members";
+import { requireAdmin, requireReception, getCurrentMember } from "@/lib/members";
 import { logActivity, getTrialConfirmMailSent, TRIAL_CONFIRM_MAIL_ENTITY } from "@/lib/activity-logs";
 import { trialConfirmUrl } from "@/lib/trial-confirm-token";
 import { confirmMailHtml } from "@/lib/trial-confirm-mail";
@@ -147,14 +147,22 @@ export async function createTrialLessonAction(formData: FormData): Promise<Actio
 
 export async function updateTrialLessonAction(id: string, formData: FormData): Promise<ActionResult> {
   return runAction(async () => {
-    await requireAdmin();
+    // 管理者と受付の担当（サム・野口）。受付の担当は金額・料金区分を変えられない（今の値のまま）
+    const me = await requireReception();
     const customerId      = (formData.get("customerId")      as string)?.trim();
     const salesMemberId   = (formData.get("salesMemberId")   as string)?.trim();
     const trainerMemberId = (formData.get("trainerMemberId") as string)?.trim() || null;
     const scheduledAt     = (formData.get("scheduledAt")     as string)?.trim();
     const location        = (formData.get("location")        as string)?.trim() || null;
     const note            = (formData.get("note")            as string)?.trim() || null;
-    const { rentalGymId, rentalGymFee, storeId, storeFee, fctStoreId, fctStoreFee, avenirStoreId, avenirStoreFee, course, amount, deliveryMode } = readPlaceAndCourse(formData);
+    const place = readPlaceAndCourse(formData);
+    if (!me.isAdmin) {
+      const existing = await getTrialLesson(id);
+      if (!existing) throw new ActionError("体験レッスンが見つかりません");
+      place.amount = existing.amount ?? null;
+      place.course = existing.course ?? null;
+    }
+    const { rentalGymId, rentalGymFee, storeId, storeFee, fctStoreId, fctStoreFee, avenirStoreId, avenirStoreFee, course, amount, deliveryMode } = place;
 
     if (!customerId || !salesMemberId || !scheduledAt) return;
     const pairCustomerId = readPairCustomerId(formData, customerId);

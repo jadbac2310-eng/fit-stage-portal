@@ -307,6 +307,15 @@ export async function getCurrentIsAdmin(): Promise<boolean> {
 }
 
 /** 管理者でなければ例外を投げる。変更系サーバーアクションのガードに使用 */
+/** 管理者か受付の担当（サム・野口。lib/pipeline-access.ts）。誰が操作したかを返す */
+export async function requireReception(): Promise<{ id: string; isAdmin: boolean }> {
+  const me = await getCurrentMember();
+  if (!me) throw new ActionError("ログインし直してください");
+  const { canReception } = await import("@/lib/pipeline-access");
+  if (!canReception(me)) throw new ActionError("見るだけの権限です（直せるのは、サム・野口・管理者です）");
+  return { id: me.id, isAdmin: !!me.isAdmin };
+}
+
 export async function requireAdmin(): Promise<void> {
   if (!(await getCurrentIsAdmin())) throw new ActionError("権限がありません（管理者のみ実行できます）");
 }

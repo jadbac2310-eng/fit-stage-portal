@@ -808,12 +808,12 @@ function ContractResultForm({
 }
 
 // ─── テーブル行 ───────────────────────────────────────
-function LessonRow({ lesson, customers, members, rentalGyms, stores, fctStores, avenirStores, venueFees, isAdmin, currentMemberId, openReportId, mailFrom = null, mailSent, confirmState }: {
+function LessonRow({ lesson, customers, members, rentalGyms, stores, fctStores, avenirStores, venueFees, isAdmin, canEdit = isAdmin, currentMemberId, openReportId, mailFrom = null, mailSent, confirmState }: {
   lesson: TrialLesson; customers: Customer[]; members: Member[];
   rentalGyms: RentalGym[]; stores: Store[]; fctStores: FctStore[];
   avenirStores: AvenirStore[];
   venueFees: CustomerVenueFee[];
-  isAdmin: boolean; currentMemberId?: string; openReportId?: string;
+  isAdmin: boolean; canEdit?: boolean; currentMemberId?: string; openReportId?: string;
   mailFrom?: string | null; mailSent?: { at: string; by?: string }; confirmState?: TrialConfirmInfo;
 }) {
   const lang = useLang();
@@ -929,12 +929,14 @@ function LessonRow({ lesson, customers, members, rentalGyms, stores, fctStores, 
               {tt("契約結果", "Result")}
             </button>
           )}
+          {canEdit && (
+            <button onClick={() => setMode("edit")}
+              className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition">
+              <Pencil size={13} />
+            </button>
+          )}
           {isAdmin && (
             <>
-              <button onClick={() => setMode("edit")}
-                className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition">
-                <Pencil size={13} />
-              </button>
               <button onClick={() => {
                 if (deleting) return;
                 if (!confirm(tt(`${lesson.customerName} の体験レッスンを削除しますか？`, `Delete the trial lesson for ${lesson.customerName}?`))) return;
@@ -956,12 +958,12 @@ function LessonRow({ lesson, customers, members, rentalGyms, stores, fctStores, 
 }
 
 // ─── モバイルカード ───────────────────────────────────
-function LessonCard({ lesson, customers, members, rentalGyms, stores, fctStores, avenirStores, venueFees, isAdmin, currentMemberId, openReportId, mailFrom = null, mailSent, confirmState }: {
+function LessonCard({ lesson, customers, members, rentalGyms, stores, fctStores, avenirStores, venueFees, isAdmin, canEdit = isAdmin, currentMemberId, openReportId, mailFrom = null, mailSent, confirmState }: {
   lesson: TrialLesson; customers: Customer[]; members: Member[];
   rentalGyms: RentalGym[]; stores: Store[]; fctStores: FctStore[];
   avenirStores: AvenirStore[];
   venueFees: CustomerVenueFee[];
-  isAdmin: boolean; currentMemberId?: string; openReportId?: string;
+  isAdmin: boolean; canEdit?: boolean; currentMemberId?: string; openReportId?: string;
   mailFrom?: string | null; mailSent?: { at: string; by?: string }; confirmState?: TrialConfirmInfo;
 }) {
   const lang = useLang();
@@ -1060,12 +1062,14 @@ function LessonCard({ lesson, customers, members, rentalGyms, stores, fctStores,
             {tt("契約結果", "Result")}
           </button>
         )}
+        {canEdit && (
+          <button onClick={() => setMode("edit")}
+            className="flex items-center gap-1 text-xs text-gray-600 hover:text-blue-600 font-medium bg-gray-50 hover:bg-blue-50 border border-gray-200 hover:border-blue-300 px-2.5 py-1.5 rounded-lg transition">
+            <Pencil size={11} /> {tt("編集", "Edit")}
+          </button>
+        )}
         {isAdmin && (
           <>
-            <button onClick={() => setMode("edit")}
-              className="flex items-center gap-1 text-xs text-gray-600 hover:text-blue-600 font-medium bg-gray-50 hover:bg-blue-50 border border-gray-200 hover:border-blue-300 px-2.5 py-1.5 rounded-lg transition">
-              <Pencil size={11} /> {tt("編集", "Edit")}
-            </button>
             <button onClick={() => {
               if (deleting) return;
               if (!confirm(tt(`${lesson.customerName} の体験レッスンを削除しますか？`, `Delete the trial lesson for ${lesson.customerName}?`))) return;
@@ -1086,12 +1090,12 @@ function LessonCard({ lesson, customers, members, rentalGyms, stores, fctStores,
 }
 
 // ─── メインコンポーネント ─────────────────────────────
-export function TrialLessonsClient({ lessons, customers, members, rentalGyms = [], stores = [], fctStores = [], avenirStores = [], venueFees = [], isAdmin, currentMemberId, initialSearch = "", openReportId, mailFrom = null, mailSent = {}, confirmInfo = {}, pendingConsents = 0 }: {
+export function TrialLessonsClient({ lessons, customers, members, rentalGyms = [], stores = [], fctStores = [], avenirStores = [], venueFees = [], isAdmin, canEdit = isAdmin, currentMemberId, initialSearch = "", openReportId, mailFrom = null, mailSent = {}, confirmInfo = {}, pendingConsents = 0 }: {
   lessons: TrialLesson[]; customers: Customer[]; members: Member[];
   rentalGyms?: RentalGym[]; stores?: Store[]; fctStores?: FctStore[];
   avenirStores?: AvenirStore[];
   venueFees?: CustomerVenueFee[];
-  isAdmin: boolean; currentMemberId?: string;
+  isAdmin: boolean; canEdit?: boolean; currentMemberId?: string;
   initialSearch?: string; openReportId?: string;
   mailFrom?: string | null; mailSent?: Record<string, { at: string; by?: string }>; confirmInfo?: Record<string, TrialConfirmInfo>;
   /** 同意は届いたのに体験がまだ登録されていない件数 */
@@ -1186,7 +1190,7 @@ export function TrialLessonsClient({ lessons, customers, members, rentalGyms = [
               </thead>
               <tbody>
                 {filtered.map((l) => (
-                  <LessonRow key={l.id} lesson={l} customers={customers} members={members} rentalGyms={rentalGyms} stores={stores} fctStores={fctStores} avenirStores={avenirStores} venueFees={venueFees} isAdmin={isAdmin} currentMemberId={currentMemberId} openReportId={openReportId} mailFrom={mailFrom} mailSent={mailSent[l.id]} confirmState={confirmInfo[l.id]} />
+                  <LessonRow key={l.id} lesson={l} customers={customers} members={members} rentalGyms={rentalGyms} stores={stores} fctStores={fctStores} avenirStores={avenirStores} venueFees={venueFees} isAdmin={isAdmin} canEdit={canEdit} currentMemberId={currentMemberId} openReportId={openReportId} mailFrom={mailFrom} mailSent={mailSent[l.id]} confirmState={confirmInfo[l.id]} />
                 ))}
               </tbody>
             </table>
@@ -1194,7 +1198,7 @@ export function TrialLessonsClient({ lessons, customers, members, rentalGyms = [
 
           <div className="md:hidden space-y-2">
             {filtered.map((l) => (
-              <LessonCard key={l.id} lesson={l} customers={customers} members={members} rentalGyms={rentalGyms} stores={stores} fctStores={fctStores} avenirStores={avenirStores} venueFees={venueFees} isAdmin={isAdmin} currentMemberId={currentMemberId} openReportId={openReportId} mailFrom={mailFrom} mailSent={mailSent[l.id]} confirmState={confirmInfo[l.id]} />
+              <LessonCard key={l.id} lesson={l} customers={customers} members={members} rentalGyms={rentalGyms} stores={stores} fctStores={fctStores} avenirStores={avenirStores} venueFees={venueFees} isAdmin={isAdmin} canEdit={canEdit} currentMemberId={currentMemberId} openReportId={openReportId} mailFrom={mailFrom} mailSent={mailSent[l.id]} confirmState={confirmInfo[l.id]} />
             ))}
           </div>
         </>

@@ -2,8 +2,8 @@
 import { localizeError } from "@/lib/run-action";
 
 import { revalidatePath } from "next/cache";
-import { addCustomer, updateCustomer, deleteCustomer } from "@/lib/customers";
-import { requireAdmin } from "@/lib/members";
+import { addCustomer, updateCustomer, deleteCustomer, getCustomer } from "@/lib/customers";
+import { requireAdmin, requireReception } from "@/lib/members";
 import { logActivity } from "@/lib/activity-logs";
 import { normalizeTiers } from "@/lib/session-tiers-types";
 import { STATUS_LABEL, FCT_SALES_VALUE, toPaymentDueMonth, type CustomerStatus, type CustomerType, type SalesChannel } from "@/lib/customers-types";
@@ -84,7 +84,8 @@ function readEnglishPriceFrom(formData: FormData): string | null {
 
 export async function createCustomerAction(formData: FormData): Promise<CustomerActionResult> {
   try {
-    await requireAdmin();
+    // 管理者と受付の担当（サム・野口）。受付の担当は単価・請求・顧客区分を入れられない（入れても無視して、あとで管理者が決める）
+    const me = await requireReception();
     const fullName         = (formData.get("fullName")         as string)?.trim();
     const email            = (formData.get("email")            as string)?.trim() || undefined;
     const dateOfBirth      = (formData.get("dateOfBirth")      as string)?.trim() || undefined;
@@ -101,12 +102,13 @@ export async function createCustomerAction(formData: FormData): Promise<Customer
     if (!fullName) return { ok: false, error: await localizeError("氏名を入力してください") };
 
     const created = await addCustomer({
-      fullName, email, dateOfBirth, address, phoneNumber, desiredStartDate, singleSessionPrice, englishPriceFrom,
+      fullName, email, dateOfBirth, address, phoneNumber, desiredStartDate,
+      singleSessionPrice: me.isAdmin ? singleSessionPrice : undefined, englishPriceFrom,
       salesMemberId: salesMemberId ?? undefined, salesChannel,
-      agreedToTerms: false, status: "trial", customerType, note,
+      agreedToTerms: false, status: "trial", customerType: me.isAdmin ? customerType : "individual", note,
       lessonMinutes: readLessonMinutes(formData) ?? undefined,
       // 新規登録の画面にも請求設定があるので、ここで保存しないと黙って消える
-      ...readBilling(formData),
+      ...(me.isAdmin ? readBilling(formData) : {}),
     });
     await logActivity({ action: "create", entityType: "customer", entityId: created.id, summary: `顧客を追加: ${fullName}` });
     return { ok: true };
@@ -117,7 +119,8 @@ export async function createCustomerAction(formData: FormData): Promise<Customer
 
 export async function updateCustomerAction(id: string, formData: FormData): Promise<CustomerActionResult> {
   try {
-    await requireAdmin();
+    // 管理者と受付の担当（サム・野口）。受付の担当が直しても、単価・請求・顧客区分は今の値のまま
+    const me = await requireReception();
     const fullName         = (formData.get("fullName")         as string)?.trim();
     const email            = (formData.get("email")            as string)?.trim() || null;
     const dateOfBirth      = (formData.get("dateOfBirth")      as string)?.trim() || null;
@@ -131,12 +134,26 @@ export async function updateCustomerAction(id: string, formData: FormData): Prom
     const { salesMemberId, salesChannel } = readSales(formData);
     if (!fullName) return { ok: false, error: await localizeError("氏名を入力してください") };
 
+    const money = me.isAdmin
+      ? { customerType, singleSessionPrice, ...readBilling(formData) }
+      : await (async () => {
+          const c = await getCustomer(id);
+          if (!c) throw new Error("顧客が見つかりません");
+          return {
+            customerType: c.customerType, singleSessionPrice: c.singleSessionPrice ?? null,
+            billingName: c.billingName ?? null, billingToCustomerId: c.billingToCustomerId ?? null,
+            sessionTiers: c.sessionTiers ?? null, billingCutoffDay: c.billingCutoffDay ?? null,
+            invoiceSendDay: c.invoiceSendDay ?? null, paymentDueMonth: c.paymentDueMonth,
+            paymentDueDay: c.paymentDueDay ?? null, invoiceTaxExcluded: !!c.invoiceTaxExcluded,
+            billingContactName: c.billingContactName ?? null,
+          };
+        })();
     await updateCustomer(id, {
-      fullName, email, dateOfBirth, address, phoneNumber, desiredStartDate, customerType, note,
-      singleSessionPrice, salesMemberId, salesChannel,
+      fullName, email, dateOfBirth, address, phoneNumber, desiredStartDate, note,
+      salesMemberId, salesChannel,
       englishPriceFrom: readEnglishPriceFrom(formData),
       lessonMinutes: readLessonMinutes(formData),
-      ...readBilling(formData),
+      ...money,
     });
     await logActivity({ action: "update", entityType: "customer", entityId: id, summary: `顧客を編集: ${fullName}` });
     revalidatePath("/invoices");
@@ -147,7 +164,7 @@ export async function updateCustomerAction(id: string, formData: FormData): Prom
 }
 
 export async function updateCustomerStatusAction(id: string, status: CustomerStatus) {
-  await requireAdmin();
+  await requireReception();
   await updateCustomer(id, { status });
   await logActivity({ action: "update", entityType: "customer", entityId: id, summary: `顧客ステータスを変更: ${STATUS_LABEL[status]}` });
   revalidatePath("/master/customers");
