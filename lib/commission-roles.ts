@@ -242,7 +242,8 @@ export function buildRoleAggregates(
       if (c) (active[c] ??= new Set()).add(m);
     }
     if (r.trainerMemberId) add(ownCounts, `${r.trainerMemberId}|${m}`);
-    if (r.kind === "lesson" && m >= NEW_RULES_FROM_MONTH) {
+    // 調整本数：体験と、料金をいただいた当日キャンセルの回も数える（2026-12-21 尚樹。契約書の別紙1と同じ）
+    if (m >= NEW_RULES_FROM_MONTH) {
       const coord = coordinatorFor(r.customerId, m, { coordinators });
       if (coord && coord !== r.trainerMemberId) add(coordCounts, `${coord}|${m}`);
     }

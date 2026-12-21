@@ -160,14 +160,18 @@ test("達成：月40本以上が3か月続いたら翌月から 出張10%・店�
   assert.equal(pay(sales([apr({})], ctx({ roles: r2 }), "2027-04"), "sam"), 495);
 });
 
-test("調整本数は、調整担当として付いているお客様の、ほかのトレーナーの回", () => {
+test("調整本数は、調整担当として付いているお客様の、ほかのトレーナーの回（体験も数える）", () => {
   const coords = [{ customerId: "a", memberId: "sam", startMonth: "2027-01" }];
   const agg = R.buildRoleAggregates([
     { customerId: "a", trainerMemberId: "luke", scheduledAt: "2027-01-05T03:00:00Z", kind: "lesson" },
     { customerId: "a", trainerMemberId: "sam", scheduledAt: "2027-01-06T03:00:00Z", kind: "lesson" },
     { customerId: "a", trainerMemberId: "luke", scheduledAt: "2027-01-07T03:00:00Z", kind: "trial" },
+    { customerId: "a", trainerMemberId: "sam", scheduledAt: "2027-01-08T03:00:00Z", kind: "trial" },
+    { customerId: "a", trainerMemberId: "luke", scheduledAt: "2026-12-20T03:00:00Z", kind: "trial" },
   ], coords);
-  assert.equal(agg.coordCounts["sam|2027-01"], 1);
+  // luke のレッスン1 ＋ luke の体験1。sam 本人が担当の回と、2026年12月までの回は数えない
+  assert.equal(agg.coordCounts["sam|2027-01"], 2);
+  assert.equal(agg.coordCounts["sam|2026-12"], undefined);
 });
 
 test("獲得者：レッスンが無い月が3か月続いたら、その次の月から外れる", () => {
