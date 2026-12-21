@@ -171,6 +171,8 @@ export function PipelineView({
       const r = nextStepRank(a.s) - nextStepRank(b.s);
       if (r) return r;
       if (a.s.at && b.s.at) return Date.parse(a.s.at) - Date.parse(b.s.at);
+      // こちらの番の人は、最後に届いたのが新しい順（2026-12-21 尚樹「新しい返せてないもん順に上から返したい」）
+      if (a.s.ours) return (b.e.lastInAt ?? b.e.firstAt ?? "").localeCompare(a.e.lastInAt ?? a.e.firstAt ?? "");
       return (b.e.firstAt ?? "").localeCompare(a.e.firstAt ?? "");
     });
   const stageOrder = (tab === "applicant" ? APPLICANT_STATUSES : LEAD_STATUSES) as readonly string[];

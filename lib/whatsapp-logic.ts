@@ -149,6 +149,13 @@ export interface WaLeadFacts {
   firstInMs?: number;
 }
 
+/**
+ * WhatsApp Business の自動の返事（あいさつ・不在の返事）とみなす間隔（2026-12-21 尚樹「一番最初の自動返信のところは無視してほしい」）。
+ * お客さまから届いてこの秒数以内にこちらから出たものは、人が返したものとして数えない（返信済みにしない）。
+ * 自動の返事は1〜3秒で出る（12/21 のテストで1秒）。人がこの速さで返すことはまれ。
+ */
+export const WA_AUTO_REPLY_MS = 60_000;
+
 /** 番号ごとにまとめる（古い順の行を渡す）。お客さまから1通も届いていない番号は入れない */
 export function groupWaLeads(rows: Pick<WaRow, "wa_id" | "direction" | "profile_name" | "text" | "sent_at">[]): WaLeadFacts[] {
   const by = new Map<string, WaLeadFacts>();
@@ -165,6 +172,8 @@ export function groupWaLeads(rows: Pick<WaRow, "wa_id" | "direction" | "profile_
       g.lastInMs = Math.max(g.lastInMs ?? 0, at);
       if (r.text && g.allText.length < 4000) g.allText += r.text + "\n";
     } else {
+      // 届いてすぐ（WA_AUTO_REPLY_MS 以内）に出たものは自動の返事なので、返信として数えない
+      if (g.lastInMs !== undefined && at >= g.lastInMs && at - g.lastInMs <= WA_AUTO_REPLY_MS) continue;
       g.lastOutMs = Math.max(g.lastOutMs ?? 0, at);
       g.outTimes.push(at);
     }

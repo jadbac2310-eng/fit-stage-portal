@@ -103,3 +103,19 @@ test("YCloud の形（届いた・アプリから送った・グループは読�
   assert.deepEqual(W.parseYcloudWebhook({ type: "whatsapp.group.inbound_message.received", whatsappInboundMessage: { wamid: "g", from: CUST } }), []);
   assert.deepEqual(W.parseYcloudWebhook({ type: "whatsapp.smb.history", phase: 1, progress: 50 }), []);
 });
+
+test("届いてすぐの自動の返事は、返信として数えない", () => {
+  const g = W.groupWaLeads([
+    { wa_id: CUST, direction: "in", profile_name: "Alex", text: "Hi", sent_at: "2026-12-21T03:45:20Z" },
+    { wa_id: CUST, direction: "out", profile_name: null, text: "Thanks for contacting us!", sent_at: "2026-12-21T03:45:21Z" },
+  ]);
+  assert.equal(g.length, 1);
+  assert.equal(g[0].lastOutMs, undefined);
+  assert.deepEqual(g[0].outTimes, []);
+  const h = W.groupWaLeads([
+    { wa_id: CUST, direction: "in", profile_name: "Alex", text: "Hi", sent_at: "2026-12-21T03:45:20Z" },
+    { wa_id: CUST, direction: "out", profile_name: null, text: "Thanks for contacting us!", sent_at: "2026-12-21T03:45:21Z" },
+    { wa_id: CUST, direction: "out", profile_name: null, text: "Sam here", sent_at: "2026-12-21T04:10:00Z" },
+  ]);
+  assert.deepEqual(h[0].outTimes, [Date.parse("2026-12-21T04:10:00Z")]);
+});
