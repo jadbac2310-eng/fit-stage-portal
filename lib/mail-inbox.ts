@@ -1,7 +1,7 @@
 import { ImapFlow, type FetchMessageObject, type MessageStructureObject } from "imapflow";
 import { simpleParser, type AddressObject, type ParsedMail } from "mailparser";
 import {
-  baseSubject, classifyMessage, classifyThread, htmlToPlainText, maskAddress, snippetOf, tidyBody,
+  baseSubject, classifyMessage, classifyThread, htmlToPlainText, isForwarderFeedbackId, maskAddress, snippetOf, tidyBody,
   type MailAutoHeaders, type MailClass,
 } from "./mail-inbox-classify";
 import type { MailInboxFailure, MailMessageView, MailThreadView } from "./mail-inbox-types";
@@ -225,7 +225,8 @@ function autoHeadersOf(parsed: ParsedMail): MailAutoHeaders {
     listId: keys.has("list-id"),
     precedence: headerValue(parsed, "precedence"),
     autoSubmitted: headerValue(parsed, "auto-submitted"),
-    feedbackId: keys.has("feedback-id"),
+    // 転送サービス（ImprovMX）が付ける Feedback-ID は数えない。元のメールの Feedback-ID（一斉配信の印）だけを見る
+    feedbackId: parsed.headerLines.some((h) => h.key === "feedback-id" && !isForwarderFeedbackId(h.line.slice(h.line.indexOf(":") + 1))),
     autoReply: keys.has("x-autoreply") || keys.has("x-autorespond"),
   };
 }

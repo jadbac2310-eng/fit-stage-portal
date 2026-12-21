@@ -101,6 +101,17 @@ export function hasAutoHeaders(h: MailAutoHeaders | undefined): boolean {
   return false;
 }
 
+/**
+ * 転送サービスが転送のときに付ける Feedback-ID か（2026-12-21）。
+ * info@fitstage.jp は ImprovMX で Gmail に転送していて、ImprovMX は人のメールにも
+ * 「Feedback-ID: forward-…:cust-fitstage.jp:orig-gmail.com:improvmx」を付ける。
+ * これを一斉配信の印と見ていたため、英語の応募者（アンディさん）のメールが「自動のお知らせ」になり、スタッフに見えなかった。
+ */
+export function isForwarderFeedbackId(value: string): boolean {
+  const v = (value ?? "").replace(/\s+/g, "").toLowerCase();
+  return v.startsWith("forward-") || v.endsWith(":improvmx");
+}
+
 /** 自動のお知らせ（各サービスの通知・請求・セキュリティの知らせ・メルマガ・自動返信） */
 export function isAutoMail(facts: Pick<MailFacts, "fromAddress" | "headers">): boolean {
   return isAutoSender(facts.fromAddress) || hasAutoHeaders(facts.headers);

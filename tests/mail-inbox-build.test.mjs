@@ -250,3 +250,30 @@ test("設定が無ければ、Gmail につながずに「設定がありませ�
     if (keep.p !== undefined) process.env.STORE_GMAIL_APP_PASSWORD = keep.p;
   }
 });
+
+// 2026-12-21：info@ を転送している ImprovMX が人のメールにも Feedback-ID を付ける。
+// それを一斉配信の印と見て、英語の応募者の返信がスタッフに見えなかった。
+test("転送サービス（ImprovMX）の Feedback-ID だけなら、人のメールのまま", async () => {
+  const mails = [
+    await raw({ from: "FIT STAGE <info@fitstage.jp>", to: "andy.sample@example.com", subject: "Online Interview Invitation – Trainer Position in Tokyo (FIT STAGE)",
+      text: "Thank you for applying for the trainer position in Tokyo. I'd like to invite you to an online interview." },
+      { threadId: "900", labels: ["\\Sent"] }),
+    await raw({ from: "andy.sample@example.com", to: "FIT STAGE <info@fitstage.jp>", subject: "Re: Online Interview Invitation – Trainer Position in Tokyo (FIT STAGE)",
+      text: "Hi Samuel,\n\n3:00pm on Wednesday works for me. Thank you. I will look out for the link on the day.\n\nBest,\nAndy",
+      headers: { "Feedback-ID": "forward-822883:cust-fitstage.jp:orig-example.com:improvmx", "X-Forwarding-Service": "ImprovMX v3.0.0" } },
+      { threadId: "900" }),
+    // 一斉配信の Feedback-ID（転送の印ではないもの）は、今までどおり自動のお知らせ
+    await raw({ from: "Sample News <hello@sample-news.example>", to: "info@fitstage.jp", subject: "Weekly news",
+      text: "This week in fitness: ten tips for a better morning routine and more stories.",
+      headers: { "Feedback-ID": "campaign-42:sample-news:newsletter" } },
+      { threadId: "901" }),
+  ];
+  const threads = await buildThreads(mails, OWN);
+  const andy = threads.find((t) => t.id === "t:900");
+  assert.equal(andy.messages.find((m) => m.kind !== "outgoing").kind, "human");
+  assert.equal(andy.flags.staffVisible, true);
+  const staff = threadsFor(threads, false);
+  assert.ok(staff.some((t) => t.id === "t:900"), "スタッフにアンディさんのスレッドが見える");
+  assert.ok(!staff.some((t) => t.id === "t:901"), "一斉配信はスタッフに見せない");
+  assert.equal(threads.find((t) => t.id === "t:901").messages[0].kind, "auto");
+});

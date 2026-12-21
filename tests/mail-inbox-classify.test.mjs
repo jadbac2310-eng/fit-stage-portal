@@ -8,7 +8,7 @@ import { createJiti } from "jiti";
 const jiti = createJiti(import.meta.url);
 const {
   classifyMessage, classifyThread, hpFormKind, isAutoMail, isAutoSender, isMostlyEnglish, looksLikeApplication,
-  stripQuotedText, htmlToPlainText, tidyBody, baseSubject, maskAddress, snippetOf,
+  stripQuotedText, htmlToPlainText, tidyBody, baseSubject, maskAddress, snippetOf, isForwarderFeedbackId,
 } = await jiti.import("../lib/mail-inbox-classify.ts");
 
 /** 作り物のメール */
@@ -311,4 +311,11 @@ test("件名の Re: を落とす・アドレスを伏せる・最初の1〜2行"
   assert.equal(maskAddress("sample.account@gmail.com"), "sa•••@gmail.com");
   assert.equal(maskAddress("x"), "•••");
   assert.equal(snippetOf("Hello there.\n\n> quoted line\nSecond line."), "Hello there. Second line.");
+});
+
+test("転送サービスの Feedback-ID の見分け", () => {
+  assert.equal(isForwarderFeedbackId("forward-822883:cust-fitstage.jp:orig-gmail.com:improvmx"), true);
+  assert.equal(isForwarderFeedbackId(" forward-1:cust-x:orig-y:improvmx "), true);
+  assert.equal(isForwarderFeedbackId("campaign-42:sample-news:newsletter"), false);
+  assert.equal(isForwarderFeedbackId(""), false);
 });
