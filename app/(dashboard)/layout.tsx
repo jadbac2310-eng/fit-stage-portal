@@ -24,6 +24,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       userName={currentMember?.name}
       avatarUrl={currentMember?.avatarUrl}
       isAdmin={currentMember?.isAdmin ?? false}
+      isOwner={currentMember?.isOwner ?? false}
       todayLabel={todayLabel}
     >
       {children}

@@ -11,12 +11,14 @@ export function DrawerLayout({
   userName,
   avatarUrl,
   isAdmin = false,
+  isOwner = false,
   todayLabel,
   children,
 }: {
   userName?: string;
   avatarUrl?: string;
   isAdmin?:  boolean;
+  isOwner?:  boolean;
   todayLabel?: string;
   children: React.ReactNode;
 }) {
@@ -35,7 +37,7 @@ export function DrawerLayout({
       </Suspense>
 
       {/* デスクトップ: 常時表示サイドバー */}
-      <Sidebar userName={userName} avatarUrl={avatarUrl} isAdmin={isAdmin} />
+      <Sidebar userName={userName} avatarUrl={avatarUrl} isAdmin={isAdmin} isOwner={isOwner} />
 
       {/* モバイル: ドロワー背景 */}
       <div
@@ -57,6 +59,7 @@ export function DrawerLayout({
           userName={userName}
           avatarUrl={avatarUrl}
           isAdmin={isAdmin}
+          isOwner={isOwner}
           mobile
           onClose={() => setOpen(false)}
         />

@@ -40,6 +40,8 @@ export type NavNode = {
   href:       string;
   icon?:      LucideIcon;
   adminOnly?: boolean;
+  /** 代表（オーナー）だけに出す（2026-12-21 契約管理） */
+  ownerOnly?: boolean;
   /** 外部サイト（別タブで開く。目次の選択中・パンくずには使わない） */
   external?:  boolean;
   /** 何がある画面か（ひとこと）。目次のマウスを乗せたときと「ポータルの地図」（/guide）に出す */
@@ -102,6 +104,8 @@ export const NAV_GROUPS: NavGroup[] = [
     // トレーナーに応募してきた人（2026-12-17）。管理者にもスタッフにも出す
     { label: "トレーナー応募", en: "Trainer applicants", href: "/recruits", icon: UserCheck, desc: "トレーナーの応募者。連絡したか・面談の日程・採用まで、どこまで進んだか", descEn: "Trainer applicants: contacted or not, interview date, and how far each has got" },
     { label: "トレーナー・スタッフ", en: "Trainers & staff", href: "/master/members", icon: Contact, desc: "いまいるトレーナー・スタッフの一覧（足す・直すのは管理者）", descEn: "Current trainers and staff (admins add and edit)" },
+    // 業務委託契約の状態・在留期間など（2026-12-21）。代表だけ
+    { label: "契約管理", en: "Contracts", href: "/master/contracts", icon: FileSignature, ownerOnly: true, desc: "トレーナーごとの業務委託契約の状態・足りない情報・在留期間の満了日" },
   ] },
   { title: "お金", en: "Money", items: [
     { label: "歩合", en: "Commission",           href: "/commissions",     icon: PiggyBank, desc: "トレーナーごとの歩合（報酬）と明細", descEn: "Trainer commission and statements" },
@@ -127,9 +131,9 @@ export const NAV_GROUPS: NavGroup[] = [
 ];
 
 /** 見せてよい項目だけにしたまとまり（空になったまとまりは出さない） */
-export function visibleNavGroups(isAdmin: boolean): NavGroup[] {
+export function visibleNavGroups(isAdmin: boolean, isOwner = false): NavGroup[] {
   return NAV_GROUPS
-    .map((g) => ({ ...g, items: g.items.filter((n) => !n.hidden && (!n.adminOnly || isAdmin)) }))
+    .map((g) => ({ ...g, items: g.items.filter((n) => !n.hidden && (!n.adminOnly || isAdmin) && (!n.ownerOnly || isOwner)) }))
     .filter((g) => g.items.length > 0);
 }
 

@@ -13,12 +13,14 @@ export function Sidebar({
   userName,
   avatarUrl,
   isAdmin = false,
+  isOwner = false,
   mobile = false,
   onClose,
 }: {
   userName?: string;
   avatarUrl?: string;
   isAdmin?:  boolean;
+  isOwner?:  boolean;
   mobile?:   boolean;
   onClose?:  () => void;
 }) {
@@ -58,7 +60,7 @@ export function Sidebar({
 
       <nav className="flex-1 overflow-y-auto">
         {/* 目的ごとのまとまりに見出しを付ける（2026-11-12） */}
-        {visibleNavGroups(isAdmin).map((group) => (
+        {visibleNavGroups(isAdmin, isOwner).map((group) => (
           <div key={group.title}>
             <p className={cn(
               "px-4 font-bold tracking-wider text-gold-500 bg-black/15 border-b border-white/10",

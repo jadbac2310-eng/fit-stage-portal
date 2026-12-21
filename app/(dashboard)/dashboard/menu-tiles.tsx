@@ -9,10 +9,10 @@ import { cn } from "@/lib/cn";
  * 行き先は目次（NAV_TREE）から作るので、目次に足せばここにも出る。
  * いちばんよく使うスケジュールだけ金色にしてある。
  */
-export function MenuTiles({ isAdmin, lang = "ja" }: { isAdmin: boolean; lang?: Lang }) {
+export function MenuTiles({ isAdmin, isOwner = false, lang = "ja" }: { isAdmin: boolean; isOwner?: boolean; lang?: Lang }) {
   const t = makeT(lang);
   // 目次と同じまとまり（2026-11-12）。ダッシュボード自身は出さない
-  const groups = visibleNavGroups(isAdmin)
+  const groups = visibleNavGroups(isAdmin, isOwner)
     .map((g) => ({ ...g, items: g.items.filter((n) => n.href !== "/dashboard") }))
     .filter((g) => g.items.length > 0);
   return (
