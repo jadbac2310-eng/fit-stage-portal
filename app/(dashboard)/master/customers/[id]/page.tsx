@@ -10,7 +10,9 @@ import { LESSON_STATUS_LABEL } from "@/lib/lessons-types";
 import { getConsentRecords } from "@/lib/consent-records";
 import { getMembershipApplications } from "@/lib/membership-applications";
 import { getAllSessionPasses } from "@/lib/session-passes";
-import { getCurrentIsAdmin, getMembers } from "@/lib/members";
+import { getCurrentIsAdmin, getCurrentMember, getMembers } from "@/lib/members";
+import { getCustomerRoles, currentJstMonth } from "@/lib/commission-roles-data";
+import { RolesEditor } from "./roles-editor";
 import { buildIntakeEntries } from "@/lib/intake";
 import { getLang } from "@/lib/i18n-server";
 import { makeT, courseLabel, LESSON_STATUS_EN } from "@/lib/i18n";
@@ -31,7 +33,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
   const customer = await getCustomer(id);
   if (!customer) notFound();
 
-  const [trialsAll, consents, applications, lessons, passes, members, isAdmin, lang] = await Promise.all([
+  const [trialsAll, consents, applications, lessons, passes, members, isAdmin, lang, me, roles] = await Promise.all([
     getTrialLessons(),
     getConsentRecords(),
     getMembershipApplications().catch(() => []),
@@ -40,6 +42,8 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
     getMembers(),
     getCurrentIsAdmin(),
     getLang(),
+    getCurrentMember(),
+    getCustomerRoles(id),
   ]);
   const t = makeT(lang);
   const trials = trialsAll.filter((x) => x.customerId === id || x.pairCustomerId === id);
@@ -122,6 +126,22 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
               </li>
             ))}
           </ul>
+        </SectionBox>
+      )}
+
+      {isAdmin && (
+        <SectionBox title={t("報酬の役割（2027年1月から）", "Pay roles (from January 2027)")} padded>
+          {roles.ready ? (
+            <RolesEditor
+              customerId={id}
+              members={members.map((m) => ({ id: m.id, name: m.name }))}
+              acquirerMemberId={roles.acquirerMemberId}
+              coordinators={roles.coordinators}
+              canEdit={me?.isOwner === true}
+              defaultMonth={currentJstMonth() < "2027-01" ? "2027-01" : currentJstMonth()}
+              en={lang === "en"}
+            />
+          ) : <p className="text-sm text-gray-400">{t("表がまだありません（SQL の反映待ち）。", "Not ready yet (database update pending).")}</p>}
         </SectionBox>
       )}
 

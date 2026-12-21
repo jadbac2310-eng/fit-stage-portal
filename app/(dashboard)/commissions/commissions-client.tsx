@@ -1,5 +1,6 @@
 "use client";
 
+import type { RoleContext } from "@/lib/commission-roles";
 import { useState, useMemo } from "react";
 import Link from "next/link";
 import { ChevronDown, ChevronUp, TrendingUp, Users, Award, Percent, ChevronRight, ListChecks, FileText, Clock, AlertTriangle, Wallet } from "lucide-react";
@@ -197,7 +198,7 @@ function SalesTab({ entries, isAdmin, avatarOf }: { entries: SalesEntry[]; isAdm
                         <td className="py-1.5 pr-2">
                           <span className={cn(
                             "px-1.5 py-0.5 rounded-full text-[10px] font-medium",
-                            l.kind === "lead"
+                            l.kind === "lead" || l.kind === "acquirer" || l.kind === "coordinator"
                               ? "bg-gold-50 text-gold-600"
                               : l.customerType === "corporate"
                               ? "bg-blue-100 text-blue-700"
@@ -205,6 +206,10 @@ function SalesTab({ entries, isAdmin, avatarOf }: { entries: SalesEntry[]; isAdm
                           )}>
                             {l.kind === "lead"
                               ? tt("統括", "Team lead")
+                              : l.kind === "acquirer"
+                              ? tt("獲得者", "Acquirer")
+                              : l.kind === "coordinator"
+                              ? tt("調整担当", "Coordinator")
                               : l.customerType === "corporate" ? tt("法人", "Company") : tt("個人", "Personal")}
                           </span>
                         </td>
@@ -215,7 +220,7 @@ function SalesTab({ entries, isAdmin, avatarOf }: { entries: SalesEntry[]; isAdm
                           {yen(l.commission)}
                           {isAdmin && (
                             <span className="text-gray-400 font-normal ml-1">
-                              ({l.kind === "lead" ? "5%" : l.customerType === "corporate" ? "12%" : "10%"})
+                              ({l.rate != null ? `${l.rate}%` : l.kind === "lead" ? "5%" : l.customerType === "corporate" ? "12%" : "10%"}{l.base != null && ` × ${yen(l.base)}`})
                             </span>
                           )}
                         </td>
@@ -452,6 +457,7 @@ export function CommissionsClient({
   trainerRates,
   fctStores,
   adjustments,
+  roles,
   isAdmin,
   currentMemberId,
 }: {
@@ -470,6 +476,8 @@ export function CommissionsClient({
   fctStores?:   { id: string; rate?: number }[];
   /** 前払いの差し引き・立替の精算。ページ側で見てよい人のぶんに絞り込み済み */
   adjustments?: CommissionAdjustment[];
+  /** 2027年1月からの報酬（獲得者・調整担当・割合）。ページ側で見てよい分に絞り込み済み */
+  roles?:       RoleContext;
   isAdmin:      boolean;
   currentMemberId?: string;
 }) {
@@ -489,8 +497,8 @@ export function CommissionsClient({
   const tieredPrices = useMemo(() => tieredLessonPricesAll({ customers, lessons }), [customers, lessons]);
 
   const ctx = useMemo((): CommissionContext => (
-    { customers, sessionPasses, customerPlans, members, trainerRates, lessonFees, sessionPassPriceMap, fctStores: fctRates, tieredPrices }
-  ), [customers, sessionPasses, customerPlans, members, trainerRates, lessonFees, sessionPassPriceMap, fctRates, tieredPrices]);
+    { customers, sessionPasses, customerPlans, members, trainerRates, lessonFees, sessionPassPriceMap, fctStores: fctRates, tieredPrices, roles }
+  ), [customers, sessionPasses, customerPlans, members, trainerRates, lessonFees, sessionPassPriceMap, fctRates, tieredPrices, roles]);
 
   // 選択月のトレーナー集計（管理者は全員、それ以外は自分の分のみ）
   const trainerEntries = useMemo((): TrainerEntry[] => {

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getRoleContext } from "@/lib/commission-roles-data";
 import { ChevronLeft } from "lucide-react";
 import { notFound } from "next/navigation";
 import { getCustomers } from "@/lib/customers";
@@ -190,6 +191,8 @@ export default async function CommissionStatementPrintPage({
   if (!trainer) notFound();
 
   const ctx: CommissionContext = {
+    // 2027年1月からの報酬（獲得者・調整担当・割合）
+    roles: await getRoleContext(),
     customers, sessionPasses, customerPlans,
     members: toCommissionMembers(members),
     trainerRates: allRates.map((r) => ({ memberId: r.memberId, customerId: r.customerId, rate: r.rate, fixedAmount: r.fixedAmount })),

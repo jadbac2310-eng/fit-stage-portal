@@ -1,4 +1,5 @@
 import { getCustomers } from "./customers";
+import { getRoleContext } from "./commission-roles-data";
 import { tieredLessonPricesAll } from "./session-tiers";
 import { getLessons } from "./lessons";
 import { getTrialLessons } from "./trial-lessons";
@@ -50,6 +51,8 @@ export async function loadTrainerStatementsForMonths(months: string[]) {
   ]);
 
   const ctx: CommissionContext = {
+    // 2027年1月からの報酬（獲得者・調整担当・割合）
+    roles: await getRoleContext(),
     customers, sessionPasses, customerPlans,
     members: toCommissionMembers(members),
     trainerRates: allRates.map((r) => ({ memberId: r.memberId, customerId: r.customerId, rate: r.rate, fixedAmount: r.fixedAmount })),

@@ -1,4 +1,5 @@
 import { getCustomers } from "@/lib/customers";
+import { getRoleContext } from "@/lib/commission-roles-data";
 import { getLessons } from "@/lib/lessons";
 import { getTrialLessons } from "@/lib/trial-lessons";
 import { getCurrentIsAdmin, getMembers } from "@/lib/members";
@@ -33,8 +34,7 @@ export default async function AdminDashboardPage() {
 
   const [
     customers, lessons, trialLessons, sessionPasses, customerPlans, members, plansMaster, sessionPassPrices, allRates, rentalGyms, fctStores, avenirStores, storesMaster,
-    hourlyTasks, expenses, payments, sideJobs,
-  ] = await Promise.all([
+    hourlyTasks, expenses, payments, sideJobs, roles] = await Promise.all([
     getCustomers(),
     getLessons(),
     getTrialLessons(),
@@ -52,6 +52,7 @@ export default async function AdminDashboardPage() {
     getExpenses(),
     getPayments(),
     getSideJobs(),
+    getRoleContext(),
   ]);
 
   const completedLessons = lessons.filter((l) => isBillableLessonStatus(l.status));
@@ -60,6 +61,7 @@ export default async function AdminDashboardPage() {
 
   return (
     <RevenueDashboardClient
+      roles={roles}
       customers={customers}
       lessons={completedLessons}
       trialLessons={contractedTrials}

@@ -1,4 +1,5 @@
 import { renderToBuffer } from "@react-pdf/renderer";
+import { getRoleContext } from "@/lib/commission-roles-data";
 import type { NextRequest } from "next/server";
 import { getCustomers } from "@/lib/customers";
 import { getLessons } from "@/lib/lessons";
@@ -56,6 +57,8 @@ export async function GET(req: NextRequest) {
   if (!trainer) return new Response("担当者が見つかりません", { status: 404 });
 
   const ctx: CommissionContext = {
+    // 2027年1月からの報酬（獲得者・調整担当・割合）
+    roles: await getRoleContext(),
     customers, sessionPasses, customerPlans,
     members: toCommissionMembers(members),
     trainerRates: allRates.map((r) => ({ memberId: r.memberId, customerId: r.customerId, rate: r.rate, fixedAmount: r.fixedAmount })),

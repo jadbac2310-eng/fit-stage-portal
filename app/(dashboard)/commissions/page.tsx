@@ -9,6 +9,7 @@ import { getMemberCustomerRates } from "@/lib/commission-rates";
 import { getHourlyTasks } from "@/lib/hourly-tasks";
 import { getFctStores } from "@/lib/fct-stores";
 import { getCommissionAdjustments } from "@/lib/commission-adjustments";
+import { getRoleContext, roleContextForViewer } from "@/lib/commission-roles-data";
 import { isBillableLessonStatus } from "@/lib/lessons-types";
 import { recentReadStart } from "@/lib/recent-months";
 import { CommissionsClient } from "./commissions-client";
@@ -33,7 +34,7 @@ export default async function CommissionsPage() {
 
   // 選べるのは直近12か月だけ。古いぶんはそもそも読まない
   const since = recentReadStart();
-  const [customers, lessons, trialLessons, sessionPasses, customerPlans, members, plansMaster, sessionPassPrices, allRates, allHourlyTasks, fctStores, allAdjustments] = await Promise.all([
+  const [customers, lessons, trialLessons, sessionPasses, customerPlans, members, plansMaster, sessionPassPrices, allRates, allHourlyTasks, fctStores, allAdjustments, roles] = await Promise.all([
     getCustomers(),
     getLessons(since),
     getTrialLessons(since),
@@ -46,6 +47,7 @@ export default async function CommissionsPage() {
     getHourlyTasks(since),
     getFctStores(),
     getCommissionAdjustments(),
+    getRoleContext(),
   ]);
 
   const completedLessons = lessons.filter((l) => isBillableLessonStatus(l.status));
@@ -82,6 +84,7 @@ export default async function CommissionsPage() {
       trainerRates={trainerRates}
       fctStores={fctStores.map((f) => ({ id: f.id, rate: f.rate }))}
       adjustments={adjustments}
+      roles={roleContextForViewer(roles, member.id, member.isAdmin)}
       isAdmin={member.isAdmin}
       currentMemberId={member.id}
     />

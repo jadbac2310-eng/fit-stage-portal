@@ -19,6 +19,10 @@ import {
   GLOBAL_LEAD_RATE, GLOBAL_LEAD_MEMBER_ID,
 } from "./commissions-types";
 import { isPairTrialNote } from "./trial-note";
+import {
+  type RoleContext, type Place, DEFAULT_ROLE_SETTINGS, isNewRulesDate, computeBase, venueFeeOf, lessonMinutes, pct,
+  rolePaysForLesson, jstMonth,
+} from "./commission-roles";
 
 // ─── 表示行・集計の型 ────────────────────────────────────
 export interface TrainerLessonRow {
@@ -30,6 +34,8 @@ export interface TrainerLessonRow {
   commission:   number;
   /** 歩合率ではなく「1レッスンにつき○円」の固定払いで計算した行 */
   fixedPay?:    boolean;
+  /** 2027年1月からの回で、場所代が基準を超えて差し引いたときの計算のもと（円） */
+  base?:        number;
 }
 
 export interface TrainerEntry {
@@ -47,8 +53,17 @@ export interface SalesLessonRow {
   scheduledAt:  string;
   fee:          number;
   commission:   number;
-  /** "lead" ＝グローバルチーム統括の手当（英語のお客さまの5%）。無ければ営業の10%（法人12%） */
-  kind?:        "lead";
+  /**
+   * "lead" ＝グローバルチーム統括の手当（英語のお客さまの5%。12月までの決まり。実際には付かない）。
+   * "acquirer" ＝獲得者、"coordinator" ＝調整担当（2027年1月からの回）。無ければ営業の10%（法人12%。12月までの回）。
+   */
+  kind?:        "lead" | "acquirer" | "coordinator";
+  /** 獲得者・調整担当の割合（%） */
+  rate?:        number;
+  /** 調整担当で「達成後」の割合のとき */
+  boosted?:     boolean;
+  /** 場所代が基準を超えて差し引いたときの計算のもと（円） */
+  base?:        number;
 }
 
 export interface BonusRow {
@@ -123,6 +138,11 @@ export interface CommissionContext {
    * 渡されないときは既定の45%で計算する。
    */
   fctStores?: { id: string; rate: number }[];
+  /**
+   * 2027年1月からの報酬の計算に要るもの（獲得者・調整担当・割合などの数字）。lib/commission-roles-data.ts で作る。
+   * 無いとき（表をまだ作っていない・渡していない）は、割合は既定の数字で、獲得者・調整担当の分は付かない。
+   */
+  roles?: RoleContext;
 }
 
 /** 歩合の計算に使う担当者の情報 */
@@ -186,9 +206,29 @@ export function isOwnerMember(memberId: string, ctx: Pick<CommissionContext, "me
   return ctx.members.find((m) => m.id === memberId)?.isOwner === true;
 }
 
+/** 日本時間の月（"YYYY-MM"）。サーバー（UTC）でも画面（日本時間）でも同じ月になるように日本時間で数える */
 export function isoToMonth(iso: string): string {
-  const d = new Date(iso);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  return jstMonth(iso);
+}
+
+/** 割り算の端数。2027年1月からの回は切り捨て（2026-12-21 尚樹）、それより前は今までどおり四捨五入 */
+function divFee(total: number, count: number, at?: string | null): number {
+  return isNewRulesDate(at) ? Math.floor(total / count) : Math.round(total / count);
+}
+
+/** 1回の場所の区分（オンライン／出張／店舗。レンタルジムは店舗に入れる） */
+export function placeOf(l: { deliveryMode?: string | null; course?: string | null; scheduledAt?: string | null }): Place {
+  if (isOnlineTrainerRateLesson(l)) return "online";
+  return l.deliveryMode === "onsite" ? "onsite" : "store";
+}
+
+/** 2027年1月からの回の計算のもと（料金 − 場所代が基準を超えた分）。オンラインは料金そのまま */
+export function newRulesBase(
+  l: { deliveryMode?: string | null; course?: string | null; scheduledAt: string; endAt?: string | null; rentalGymFee?: number | null; storeFee?: number | null; avenirStoreFee?: number | null },
+  unitPrice: number, ctx: Pick<CommissionContext, "roles">,
+): number {
+  if (placeOf(l) === "online") return unitPrice;
+  return computeBase(unitPrice, venueFeeOf(l), lessonMinutes(l), ctx.roles?.settings ?? DEFAULT_ROLE_SETTINGS);
 }
 
 /** 1レッスンの単価（売上計上額）を算出する */
@@ -210,10 +250,10 @@ export function resolveLessonFee(lesson: Lesson, ctx: CommissionContext): number
   if (lesson.sessionPassId) {
     const pass = ctx.sessionPasses.find((p) => p.id === lesson.sessionPassId);
     if (pass) {
-      if (pass.price != null && pass.totalCount > 0) return Math.round(pass.price / pass.totalCount);
+      if (pass.price != null && pass.totalCount > 0) return divFee(pass.price, pass.totalCount, lesson.scheduledAt);
       // price 未設定の場合は人数×回数でマスタから標準単価を算出
       const masterTotal = ctx.sessionPassPriceMap?.[pass.personCount]?.[pass.totalCount];
-      if (masterTotal != null && pass.totalCount > 0) return Math.round(masterTotal / pass.totalCount);
+      if (masterTotal != null && pass.totalCount > 0) return divFee(masterTotal, pass.totalCount, lesson.scheduledAt);
       // それもなければ固定単価表
       return getLessonFee("回数券");
     }
@@ -229,7 +269,7 @@ export function resolveLessonFee(lesson: Lesson, ctx: CommissionContext): number
              p.startedAt <= date && (!p.endedAt || p.endedAt >= date)
     );
     const sessions = planSessions(course);
-    if (plan?.price != null && sessions > 0) return Math.round(plan.price / sessions);
+    if (plan?.price != null && sessions > 0) return divFee(plan.price, sessions, lesson.scheduledAt);
   }
 
   // 単発(都度・オンライン等): レッスン個別金額 → 段階単価 → 顧客の都度単価
@@ -267,9 +307,9 @@ function isNewCustomer(customerId: string | null | undefined, ctx: Pick<Commissi
 }
 
 /** オンラインの歩合率。新しい条件の人・新しいお客さまは 70%、ほかは 80% */
-function onlineRateFor(memberId: string, ctx: Pick<CommissionContext, "members" | "customers">, customerId?: string | null, at?: string | null): number {
+function onlineRateFor(memberId: string, ctx: Pick<CommissionContext, "members" | "customers" | "roles">, customerId?: string | null, at?: string | null): number {
   if (memberNewRate(memberId, ctx) != null) return NEW_ONLINE_TRAINER_RATE;
-  if (isAllNewRateDate(at)) return NEW_CUSTOMER_ONLINE_RATE;
+  if (isAllNewRateDate(at)) return (ctx.roles?.settings.onlineTrainerRate ?? NEW_CUSTOMER_ONLINE_RATE * 100) / 100;
   return isNewCustomer(customerId, ctx) ? NEW_CUSTOMER_ONLINE_RATE : ONLINE_TRAINER_RATE;
 }
 
@@ -287,8 +327,8 @@ export function resolveTrainerRate(memberId: string, customerId: string, ctx: Co
   if (r != null) return r.rate / 100;
   const own = memberNewRate(memberId, ctx);
   if (own != null) return own / 100;
-  // 2027-01-01 以降のレッスンは、だれでも 45%
-  if (isAllNewRateDate(at)) return NEW_CUSTOMER_TRAINER_RATE;
+  // 2027-01-01 以降のレッスンは、だれでも 45%（割合は commission_settings で変えられる）
+  if (isAllNewRateDate(at)) return (ctx.roles?.settings.trainerRate ?? NEW_CUSTOMER_TRAINER_RATE * 100) / 100;
   return isNewCustomer(customerId, ctx) ? NEW_CUSTOMER_TRAINER_RATE : TRAINER_RATE;
 }
 
@@ -309,7 +349,9 @@ export function resolveTrainerPay(
   if (training != null) return { amount: training, fixed: true };
   const r = ctx.trainerRates?.find((x) => x.memberId === memberId && x.customerId === customerId);
   if (r?.fixedAmount != null) return { amount: Math.round(r.fixedAmount), fixed: true };
-  return { amount: Math.round(fee * resolveTrainerRate(memberId, customerId, ctx, scheduledAt)), fixed: false };
+  const rate = resolveTrainerRate(memberId, customerId, ctx, scheduledAt);
+  // 2027年1月からの回は切り捨て（fee には場所代を引いた計算のもとを渡す）
+  return { amount: isNewRulesDate(scheduledAt) ? pct(fee, rate * 100) : Math.round(fee * rate), fixed: false };
 }
 
 /**
@@ -334,9 +376,14 @@ export function resolveLessonTrainerPay(
     }
     const r = ctx.trainerRates?.find((x) => x.memberId === memberId && x.customerId === lesson.customerId);
     if (r?.fixedAmount != null) return { amount: Math.round(r.fixedAmount), fixed: true };
-    return { amount: Math.round(resolveLessonFee(lesson, ctx) * onlineRateFor(memberId, ctx, lesson.customerId, lesson.scheduledAt)), fixed: false };
+    const fee = resolveLessonFee(lesson, ctx);
+    const rate = onlineRateFor(memberId, ctx, lesson.customerId, lesson.scheduledAt);
+    return { amount: isNewRulesDate(lesson.scheduledAt) ? pct(fee, rate * 100) : Math.round(fee * rate), fixed: false };
   }
-  return resolveTrainerPay(memberId, lesson.customerId, resolveLessonFee(lesson, ctx), ctx, lesson.scheduledAt);
+  // 2027年1月からの回は、料金から場所代が基準を超えた分を引いてから割合をかける
+  const fee = resolveLessonFee(lesson, ctx);
+  const payFee = isNewRulesDate(lesson.scheduledAt) ? newRulesBase(lesson, fee, ctx) : fee;
+  return resolveTrainerPay(memberId, lesson.customerId, payFee, ctx, lesson.scheduledAt);
 }
 
 /** 体験レッスン1件あたりの標準単価（プランマスタの「体験レッスン」行を優先、無ければ固定単価表） */
@@ -413,6 +460,7 @@ export function buildTrainerEntries(
     // 歩合はレッスン料金そのものを対象とする(レンタルジム代は控除しない／利益計算側で差し引く)
     const fee  = resolveLessonFee(l, ctx);
     const pay  = resolveLessonTrainerPay(tid, l, ctx);
+    const base = isNewRulesDate(l.scheduledAt) ? newRulesBase(l, fee, ctx) : fee;
 
     if (!map.has(tid)) {
       map.set(tid, { memberId: tid, memberName: l.trainerMemberName ?? tid, lessons: [], total: 0 });
@@ -421,7 +469,7 @@ export function buildTrainerEntries(
     entry.lessons.push({
       lessonId: l.id, customerName: l.customerName,
       course: l.course ?? "", scheduledAt: l.scheduledAt,
-      fee, commission: pay.amount, fixedPay: pay.fixed,
+      fee, commission: pay.amount, fixedPay: pay.fixed, ...(base !== fee && { base }),
     });
     entry.total += pay.amount;
   }
@@ -429,7 +477,9 @@ export function buildTrainerEntries(
   for (const tl of filteredTrials) {
     const tid  = tl.trainerMemberId!;
     const fee  = resolveTrialFee(tl, ctx);
-    const pay  = resolveTrainerPay(tid, tl.customerId, fee, ctx, tl.scheduledAt);
+    // 2027年1月からの体験も、場所代が基準を超えた分を引く（体験は60分として基準 2,000円）
+    const base = isNewRulesDate(tl.scheduledAt) ? newRulesBase({ ...tl, endAt: null }, fee, ctx) : fee;
+    const pay  = resolveTrainerPay(tid, tl.customerId, base, ctx, tl.scheduledAt);
 
     if (!map.has(tid)) {
       map.set(tid, { memberId: tid, memberName: tl.trainerMemberName ?? tid, lessons: [], total: 0 });
@@ -438,7 +488,7 @@ export function buildTrainerEntries(
     entry.lessons.push({
       lessonId: `trial-${tl.id}`, customerName: tl.customerName,
       course: trialCourseLabel(tl.course), scheduledAt: tl.scheduledAt,
-      fee, commission: pay.amount, fixedPay: pay.fixed,
+      fee, commission: pay.amount, fixedPay: pay.fixed, ...(base !== fee && { base }),
     });
     entry.total += pay.amount;
   }
@@ -498,8 +548,9 @@ export function buildSalesEntries(
     return map.get(memberId)!;
   };
 
-  // レッスン歩合
+  // レッスン歩合（12月までの回。2027年1月からの回は、下の獲得者・調整担当に置きかえ。2026-12-21 尚樹）
   for (const l of lessons.filter((l) => isoToMonth(l.scheduledAt) === month)) {
+    if (isNewRulesDate(l.scheduledAt)) continue;
     const sales = salesByCustomer[l.customerId];
     if (!sales) continue;
     if (isOwnerMember(sales.memberId, ctx)) continue; // オーナーには歩合を払わない
@@ -524,6 +575,8 @@ export function buildSalesEntries(
     const englishIds = new Set(ctx.customers.filter((c) => c.englishPriceFrom && !isFctCustomer(c)).map((c) => c.id));
     for (const l of lessons.filter((l) => isoToMonth(l.scheduledAt) === month)) {
       if (!englishIds.has(l.customerId) || !isAllNewRateDate(l.scheduledAt)) continue;
+      // 2027年1月からは獲得者・調整担当に置きかえたので、この手当は付けない（2026-12-21 尚樹「止めて置き換える」）
+      if (isNewRulesDate(l.scheduledAt)) continue;
       const fee = resolveLessonFee(l, ctx);
       const comm = Math.round(fee * GLOBAL_LEAD_RATE);
       if (comm <= 0) continue;
@@ -534,6 +587,25 @@ export function buildSalesEntries(
       });
       entry.lessonTotal += comm;
       entry.total       += comm;
+    }
+  }
+
+  // 獲得者・調整担当（2027年1月からの回。当日キャンセルで料金をいただいた回も同じく付く）
+  if (ctx.roles) {
+    for (const l of lessons.filter((l) => isoToMonth(l.scheduledAt) === month && isNewRulesDate(l.scheduledAt))) {
+      const fee = resolveLessonFee(l, ctx);
+      const base = newRulesBase(l, fee, ctx);
+      for (const r of rolePaysForLesson({ customerId: l.customerId, scheduledAt: l.scheduledAt, place: placeOf(l), base }, ctx.roles)) {
+        if (r.amount <= 0 || isOwnerMember(r.memberId, ctx)) continue;
+        const entry = ensureEntry(r.memberId, memberName.get(r.memberId) ?? r.memberId);
+        entry.lessons.push({
+          lessonId: `${r.kind}-${l.id}`, customerName: l.customerName, customerType: customerTypeMap[l.customerId] ?? "individual",
+          course: l.course ?? "", scheduledAt: l.scheduledAt, fee, commission: r.amount,
+          kind: r.kind, rate: r.rate, ...(r.boosted && { boosted: true }), ...(base !== fee && { base }),
+        });
+        entry.lessonTotal += r.amount;
+        entry.total       += r.amount;
+      }
     }
   }
 

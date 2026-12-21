@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getRoleContext } from "@/lib/commission-roles-data";
 import { cn } from "@/lib/cn";
 import { Dumbbell, TrendingUp } from "lucide-react";
 import { getCurrentMember, getMembers, ensureMemberLinkCode } from "@/lib/members";
@@ -95,6 +96,8 @@ export default async function DashboardPage({
     getConsentRecords(),
   ]);
   const ctx: CommissionContext = {
+    // 2027年1月からの報酬（獲得者・調整担当・割合）
+    roles: await getRoleContext(),
     customers, sessionPasses, customerPlans,
     members: toCommissionMembers(members),
     // 歩合率は他人ぶんを渡さない（本人または管理者のみ）

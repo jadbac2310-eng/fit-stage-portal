@@ -66,14 +66,9 @@ test("お客さまごとの決まり（固定額・率）はそのまま先", ()
   assert.equal(C.resolveLessonTrainerPay("sugi", at("kei", "2027-01-05T05:00:00Z", "onsite", "sugi"), rctx).amount, 5400);
 });
 
-test("サムは英語のお客さまの回に5%（だれが教えても。1月から）", () => {
-  const jan = [at("en", "2027-01-05T05:00:00Z", "onsite", "luke"), at("en", "2027-01-06T05:00:00Z", "onsite", SAM), at("ja", "2027-01-07T05:00:00Z")];
-  const sam = C.buildSalesEntries(jan, [], "2027-01", rctx).find((e) => e.memberId === SAM);
-  assert.equal(sam.total, 1000); // 10,000円の5% ×2回（日本語のお客さまの回は付かない）
-  assert.ok(sam.lessons.every((l) => l.kind === "lead"));
-  // サム本人が教えた回は 45%＋5%＝50%
-  assert.equal(C.resolveLessonTrainerPay(SAM, jan[1], rctx).amount + 500, 5000);
-  // 12月の回には付かない
-  const dec = C.buildSalesEntries([at("en", "2026-12-20T05:00:00Z")], [], "2026-12", rctx);
-  assert.equal(dec.find((e) => e.memberId === SAM), undefined);
+test("1月からはサムの5%・営業の10%は付けない（獲得者・調整担当に置きかえ。2026-12-21 尚樹）", () => {
+  const jan = [at("en", "2027-01-05T05:00:00Z", "onsite", "luke"), at("en", "2027-01-06T05:00:00Z", "onsite", SAM)];
+  assert.equal(C.buildSalesEntries(jan, [], "2027-01", rctx).find((e) => e.memberId === SAM), undefined);
+  // サム本人が教えた回は 45%
+  assert.equal(C.resolveLessonTrainerPay(SAM, jan[1], rctx).amount, 4500);
 });

@@ -1,0 +1,208 @@
+// 2027年1月からの報酬（担当トレーナー・獲得者・調整担当・場所代の差し引き）のテスト。2026-12-21 尚樹「進めて」。
+// 走らせ方： npm test（ネット・DB につながない）
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createJiti } from "jiti";
+
+const jiti = createJiti(import.meta.url);
+const C = await jiti.import("../lib/commissions.ts");
+const R = await jiti.import("../lib/commission-roles.ts");
+
+const OWNER = "owner";
+const members = [
+  { id: OWNER, name: "坂根", isOwner: true }, { id: "luke", name: "ルーク" }, { id: "sam", name: "サム" },
+  { id: "aimi", name: "野口" }, { id: "kei", name: "研修中", trainingPay: 3000, trainingFrom: "2026-11-27" },
+];
+const customers = [
+  { id: "a", customerType: "individual" }, { id: "b", customerType: "corporate" },
+  { id: "fct", customerType: "individual", salesChannel: "fct", singleSessionPrice: 9900 },
+];
+// 1月の1回（日本時間の昼）
+const L = (o) => ({
+  id: o.id ?? `${o.customerId ?? "a"}-${o.scheduledAt ?? "2027-01-10T03:00:00Z"}-${Math.random()}`,
+  customerId: "a", customerName: "A", deliveryMode: "onsite", course: "都度", status: "completed",
+  scheduledAt: "2027-01-10T03:00:00Z", trainerMemberId: "luke", amount: 9900, ...o,
+});
+const roles = (o = {}) => ({ ...R.emptyRoleContext(), ...o });
+const ctx = (o = {}) => ({ customers, sessionPasses: [], customerPlans: [], lessonFees: { "都度": 9900 }, members, ...o });
+
+const sales = (lessons, c, month = "2027-01") => C.buildSalesEntries(lessons, [], month, c);
+const pay = (entries, id, kind) => (entries.find((e) => e.memberId === id)?.lessons ?? []).filter((l) => !kind || l.kind === kind).reduce((s, l) => s + l.commission, 0);
+
+test("担当トレーナーは料金の45%（1円未満切り捨て）", () => {
+  assert.equal(C.resolveLessonTrainerPay("luke", L({ amount: 9999 }), ctx()).amount, 4499);
+});
+
+test("場所代が基準（2,000円）を超えた分だけ料金から引く", () => {
+  // 店舗の利用料 3,000円 → 1,000円を引いて 8,900円の45%
+  assert.equal(C.resolveLessonTrainerPay("luke", L({ deliveryMode: "store", storeFee: 3000 }), ctx()).amount, 4005);
+  // 2,000円までは引かない
+  assert.equal(C.resolveLessonTrainerPay("luke", L({ rentalGymFee: 2000 }), ctx()).amount, 4455);
+  // レンタルジム代＋アヴニールも足して数える（1,500＋1,000＝2,500 → 500円引く）
+  assert.equal(C.resolveLessonTrainerPay("luke", L({ rentalGymFee: 1500, avenirStoreFee: 1000 }), ctx()).amount, 4230);
+});
+
+test("90分のレッスンは基準が 3,000円", () => {
+  const l = L({ amount: 13500, rentalGymFee: 3500, endAt: "2027-01-10T04:30:00Z" });
+  assert.equal(C.resolveLessonTrainerPay("luke", l, ctx()).amount, R.pct(13000, 45));
+});
+
+test("12月までの回は今までどおり（場所代は引かない・四捨五入）", () => {
+  const dec = L({ scheduledAt: "2026-12-20T03:00:00Z", storeFee: 5000 });
+  assert.equal(C.resolveLessonTrainerPay("luke", dec, ctx()).amount, 4950);
+});
+
+test("回数券の1回の料金は切り捨て（1月から）", () => {
+  const c = ctx({ sessionPasses: [{ id: "p", price: 104100, totalCount: 11, personCount: 1 }] });
+  assert.equal(C.resolveLessonFee(L({ sessionPassId: "p", course: "回数券" }), c), 9463);
+  assert.equal(C.resolveLessonFee(L({ sessionPassId: "p", course: "回数券", scheduledAt: "2026-12-20T03:00:00Z" }), c), 9464);
+});
+
+test("獲得者は出張10%・店舗5%、調整担当は5%", () => {
+  const c = ctx({ roles: roles({
+    acquirerByCustomer: { a: "aimi" },
+    coordinators: [{ customerId: "a", memberId: "sam", startMonth: "2027-01" }],
+  }) });
+  const e = sales([L({}), L({ deliveryMode: "store" })], c);
+  assert.equal(pay(e, "aimi", "acquirer"), 990 + 495);
+  assert.equal(pay(e, "sam", "coordinator"), 495 + 495);
+});
+
+test("法人も個人と同じ割合。営業の10%・12%は1月から付かない", () => {
+  const c = ctx({ customers: customers.map((x) => x.id === "b" ? { ...x, salesMemberId: "aimi" } : x), roles: roles({ acquirerByCustomer: { b: "aimi" } }) });
+  const e = sales([L({ customerId: "b" })], c);
+  assert.equal(pay(e, "aimi"), 990);
+  assert.ok(e.find((x) => x.memberId === "aimi").lessons.every((l) => l.kind === "acquirer"));
+});
+
+test("代表（オーナー）が獲得者・調整担当でも払わない", () => {
+  const c = ctx({ roles: roles({ acquirerByCustomer: { a: OWNER }, coordinators: [{ customerId: "a", memberId: OWNER, startMonth: "2027-01" }] }) });
+  assert.equal(sales([L({})], c).length, 0);
+});
+
+test("当日キャンセルで料金をいただいた回は、3人とも払う", () => {
+  const l = L({ status: "cancelled_same_day" });
+  const c = ctx({ roles: roles({ acquirerByCustomer: { a: "aimi" }, coordinators: [{ customerId: "a", memberId: "sam", startMonth: "2027-01" }] }) });
+  assert.equal(C.buildTrainerEntries([l], [], "2027-01", c)[0].total, 4455);
+  const e = sales([l], c);
+  assert.equal(pay(e, "aimi"), 990);
+  assert.equal(pay(e, "sam"), 495);
+});
+
+test("オンラインは担当トレーナー70%（場所代は引かない）。獲得者・調整担当は付けない", () => {
+  const l = L({ deliveryMode: "online", amount: 5500, rentalGymFee: 5000 });
+  assert.equal(C.resolveLessonTrainerPay("luke", l, ctx()).amount, 3850);
+  const c = ctx({ roles: roles({ acquirerByCustomer: { a: "aimi" } }) });
+  assert.equal(sales([l], c).length, 0);
+});
+
+test("研修中は1回3,000円。獲得者・調整担当の分は付ける", () => {
+  const l = L({ trainerMemberId: "kei" });
+  const c = ctx({ roles: roles({ acquirerByCustomer: { a: "aimi" } }) });
+  assert.equal(C.resolveLessonTrainerPay("kei", l, c).amount, 3000);
+  assert.equal(pay(sales([l], c), "aimi"), 990);
+});
+
+test("FCT のお客様は FCT から入る額をもとに計算する", () => {
+  const c = ctx({ fctStores: [{ id: "f1", rate: 45 }] });
+  const l = L({ customerId: "fct", amount: undefined, fctStoreId: "f1" });
+  const fee = C.resolveLessonFee(l, c);
+  assert.ok(fee < 9900);
+  assert.equal(C.resolveLessonTrainerPay("luke", l, c).amount, R.pct(fee, 45));
+});
+
+test("お客様ごとの個別設定（率・固定額）が先", () => {
+  const c = ctx({ trainerRates: [{ memberId: "luke", customerId: "a", rate: 60 }, { memberId: "sam", customerId: "a", rate: 0, fixedAmount: 5400 }] });
+  assert.equal(C.resolveLessonTrainerPay("luke", L({}), c).amount, 5940);
+  assert.equal(C.resolveLessonTrainerPay("sam", L({ trainerMemberId: "sam" }), c).amount, 5400);
+});
+
+test("調整担当は、その月から最新の人（空なら、その月からいない）", () => {
+  const h = { coordinators: [
+    { customerId: "a", memberId: "sam", startMonth: "2027-01" },
+    { customerId: "a", memberId: "aimi", startMonth: "2027-03" },
+    { customerId: "a", memberId: null, startMonth: "2027-05" },
+  ] };
+  assert.equal(R.coordinatorFor("a", "2027-02", h), "sam");
+  assert.equal(R.coordinatorFor("a", "2027-04", h), "aimi");
+  assert.equal(R.coordinatorFor("a", "2027-05", h), null);
+  assert.equal(R.coordinatorFor("a", "2026-12", h), null);
+});
+
+test("サムの条件：本人が担当した回が月4回未満なら、調整担当の分は払わない（体験も数える）", () => {
+  const base = { acquirerByCustomer: {}, coordinators: [{ customerId: "a", memberId: "sam", startMonth: "2027-01" }], coordMinByMember: { sam: 4 } };
+  const own3 = roles({ ...base, ownCounts: { "sam|2027-01": 3 } });
+  const own4 = roles({ ...base, ownCounts: { "sam|2027-01": 4 } });
+  assert.equal(pay(sales([L({})], ctx({ roles: own3 })), "sam"), 0);
+  assert.equal(pay(sales([L({})], ctx({ roles: own4 })), "sam"), 495);
+  const agg = R.buildRoleAggregates([
+    { customerId: "x", trainerMemberId: "sam", scheduledAt: "2027-01-05T03:00:00Z", kind: "lesson" },
+    { customerId: "y", trainerMemberId: "sam", scheduledAt: "2027-01-06T03:00:00Z", kind: "trial" },
+  ], []);
+  assert.equal(agg.ownCounts["sam|2027-01"], 2);
+});
+
+test("達成：月40本以上が3か月続いたら翌月から 出張10%・店舗8%（獲得者がいないお客様だけ）。40本未満が3か月で戻る", () => {
+  const s = R.DEFAULT_ROLE_SETTINGS;
+  const counts = { "2027-01": 40, "2027-02": 45, "2027-03": 41, "2027-04": 10, "2027-05": 50, "2027-06": 1, "2027-07": 2, "2027-08": 3 };
+  const st = R.boostStates(counts, "2027-09", s);
+  assert.deepEqual(
+    ["2027-01", "2027-02", "2027-03", "2027-04", "2027-05", "2027-06", "2027-07", "2027-08", "2027-09"].map((m) => st[m]),
+    [false, false, false, true, true, true, true, true, false],
+  );
+  const coordCounts = { "sam|2027-01": 40, "sam|2027-02": 40, "sam|2027-03": 40 };
+  const r = roles({ coordinators: [{ customerId: "a", memberId: "sam", startMonth: "2027-01" }], coordCounts });
+  const apr = (o) => L({ scheduledAt: "2027-04-10T03:00:00Z", ...o });
+  assert.equal(pay(sales([apr({})], ctx({ roles: r }), "2027-04"), "sam"), 990);
+  assert.equal(pay(sales([apr({ deliveryMode: "store" })], ctx({ roles: r }), "2027-04"), "sam"), R.pct(9900, 8));
+  // 獲得者がいるお客様は 5% のまま
+  const r2 = { ...r, acquirerByCustomer: { a: "aimi" } };
+  assert.equal(pay(sales([apr({})], ctx({ roles: r2 }), "2027-04"), "sam"), 495);
+});
+
+test("調整本数は、調整担当として付いているお客様の、ほかのトレーナーの回", () => {
+  const coords = [{ customerId: "a", memberId: "sam", startMonth: "2027-01" }];
+  const agg = R.buildRoleAggregates([
+    { customerId: "a", trainerMemberId: "luke", scheduledAt: "2027-01-05T03:00:00Z", kind: "lesson" },
+    { customerId: "a", trainerMemberId: "sam", scheduledAt: "2027-01-06T03:00:00Z", kind: "lesson" },
+    { customerId: "a", trainerMemberId: "luke", scheduledAt: "2027-01-07T03:00:00Z", kind: "trial" },
+  ], coords);
+  assert.equal(agg.coordCounts["sam|2027-01"], 1);
+});
+
+test("獲得者：レッスンが無い月が3か月続いたら、その次の月から外れる", () => {
+  const months = new Set(["2027-01"]);
+  assert.equal(R.acquirerActive(months, "2027-04", 3), true);  // 2・3月が空（2か月）
+  assert.equal(R.acquirerActive(months, "2027-05", 3), false); // 2・3・4月が空
+  assert.equal(R.acquirerActive(new Set(["2027-01", "2027-04"]), "2027-06", 3), true);
+  // 初めての回の月より前は数えない
+  assert.equal(R.acquirerActive(new Set(), "2027-01", 3), true);
+});
+
+test("月は日本時間で数える（1月1日の朝は1月）", () => {
+  assert.equal(C.isoToMonth("2026-12-31T16:00:00Z"), "2027-01");
+  assert.equal(C.isoToMonth("2026-12-31T14:59:00Z"), "2026-12");
+});
+
+test("設定の表の数字で割合を変えられる", () => {
+  const s = R.settingsFromRows([{ key: "trainer_rate", value: "50" }, { key: "unknown", value: 1 }]);
+  assert.equal(s.trainerRate, 50);
+  assert.equal(s.acquirerOnsiteRate, 10);
+  assert.equal(C.resolveLessonTrainerPay("luke", L({}), ctx({ roles: R.emptyRoleContext(s) })).amount, 4950);
+});
+
+test("管理者でない人に渡す形：ほかの人の獲得者・調整担当は other に、数は本人の分だけ", async () => {
+  const D = await jiti.import("../lib/commission-roles-data.ts");
+  const r = roles({
+    acquirerByCustomer: { a: "aimi", b: "sam" },
+    coordinators: [{ customerId: "a", memberId: "aimi", startMonth: "2027-01" }, { customerId: "b", memberId: null, startMonth: "2027-02" }],
+    ownCounts: { "sam|2027-01": 2, "aimi|2027-01": 9 }, coordCounts: { "aimi|2027-01": 5 }, coordMinByMember: { sam: 4, aimi: 1 },
+  });
+  const v = D.roleContextForViewer(r, "sam", false);
+  assert.deepEqual(v.acquirerByCustomer, { a: "other", b: "sam" });
+  assert.deepEqual(v.coordinators.map((c) => c.memberId), ["other", null]);
+  assert.deepEqual(v.ownCounts, { "sam|2027-01": 2 });
+  assert.deepEqual(v.coordCounts, {});
+  assert.deepEqual(v.coordMinByMember, { sam: 4 });
+  assert.equal(D.roleContextForViewer(r, "sam", true), r);
+});

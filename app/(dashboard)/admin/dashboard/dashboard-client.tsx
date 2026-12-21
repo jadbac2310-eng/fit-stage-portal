@@ -1,5 +1,6 @@
 "use client";
 
+import type { RoleContext } from "@/lib/commission-roles";
 import { useMemo, useState } from "react";
 import {
   ResponsiveContainer, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Legend, Line, ComposedChart,
@@ -494,7 +495,7 @@ function SalesBreakdown({ entries }: { entries: SalesEntry[] }) {
           {byDate(e.lessons).map((l) => (
             <BreakdownLine key={l.lessonId} compact
               label={`${mdLabel(l.scheduledAt)} ${l.customerName}`}
-              sub={`${l.kind === "lead" ? "グローバルチーム統括 5%・" : ""}${l.course || "コース未設定"}・単価 ${yen(l.fee)}`}
+              sub={`${l.kind === "lead" ? "グローバルチーム統括 5%・" : l.kind === "acquirer" ? `獲得者 ${l.rate}%・` : l.kind === "coordinator" ? `調整担当 ${l.rate}%・` : ""}${l.course || "コース未設定"}・単価 ${yen(l.fee)}${l.base != null ? `（場所代を引いて ${yen(l.base)}）` : ""}`}
               amount={l.commission} />
           ))}
         </MemberRow>
@@ -590,7 +591,7 @@ function BreakdownModal({ kind, monthLabel, figures, prevFigures, compareLabel, 
 }
 
 export function RevenueDashboardClient({
-  customers, lessons, trialLessons, completedTrialLessons, sessionPasses, customerPlans, lessonFees, sessionPassPriceMap, members, trainerRates, hourlyTasks, expenses, payments, sideJobs, rentalGyms, fctStores, avenirStores, stores,
+  customers, lessons, trialLessons, completedTrialLessons, sessionPasses, customerPlans, lessonFees, sessionPassPriceMap, members, trainerRates, hourlyTasks, expenses, payments, sideJobs, rentalGyms, fctStores, avenirStores, stores, roles,
 }: {
   customers:     Customer[];
   lessons:       Lesson[];
@@ -610,6 +611,8 @@ export function RevenueDashboardClient({
   fctStores?:    { id: string; name: string; rate?: number }[];
   avenirStores?: { id: string; name: string }[];
   stores?:       { id: string; name: string }[];
+  /** 2027年1月からの報酬（獲得者・調整担当・割合） */
+  roles?:        RoleContext;
 }) {
   const monthOptions = useMemo(() => getMonthOptions(), []);
   const [month, setMonth] = useState(currentMonth);
@@ -630,8 +633,8 @@ export function RevenueDashboardClient({
   const tieredPrices = useMemo(() => tieredLessonPricesAll({ customers, lessons }), [customers, lessons]);
 
   const ctx = useMemo((): CommissionContext => (
-    { customers, sessionPasses, customerPlans, members, trainerRates, lessonFees, sessionPassPriceMap, fctStores: fctRates, tieredPrices }
-  ), [customers, sessionPasses, customerPlans, members, trainerRates, lessonFees, sessionPassPriceMap, fctRates, tieredPrices]);
+    { customers, sessionPasses, customerPlans, members, trainerRates, lessonFees, sessionPassPriceMap, fctStores: fctRates, tieredPrices, roles }
+  ), [customers, sessionPasses, customerPlans, members, trainerRates, lessonFees, sessionPassPriceMap, fctRates, tieredPrices, roles]);
 
   // 直近12か月（古い→新しい）
   const series = useMemo(() => {
