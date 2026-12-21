@@ -359,12 +359,25 @@ export async function buildThreads(raws: RawMail[], own: string[]): Promise<Inbo
  * その人に見せてよいスレッドだけにする。**ブラウザに送る前に、必ずここを通す。**
  * 管理者は全部。スタッフは staffVisible のスレッドだけ（英語の人のメール・トレーナーの応募）。
  */
-export function threadsFor(threads: InboxThread[], isAdmin: boolean): MailThreadView[] {
+/**
+ * だれに何を見せるか。true＝管理者（全部）／"reception"＝受付の担当（サム・野口。lib/pipeline-access.ts）／false＝スタッフ。
+ * 受付の担当（2026-12-21 尚樹、あいみ「info 宛のメール見られへんかも」）：人のメール（日本語も）・HPのフォームの通知・応募を見る。
+ * 自動のお知らせ（請求・セキュリティ・サービスの通知など）が1通でも入っているスレッドは出さない。
+ */
+export function threadsFor(threads: InboxThread[], isAdmin: boolean | "reception"): MailThreadView[] {
   // サーバーの中だけで使う印（staffHidden・recipients）は、画面に送る形から外す
   const view = (t: InboxThread): MailThreadView => ({
     id: t.id, subject: t.subject, lastAt: t.lastAt, who: t.who, snippet: t.snippet, flags: t.flags, messages: t.messages,
   });
-  if (isAdmin) return threads.map(view);
+  if (isAdmin === true) return threads.map(view);
+  if (isAdmin === "reception") {
+    return threads
+      .filter((t) =>
+        t.messages.some((m) => m.kind !== "outgoing")
+        && t.messages.every((m) => m.kind !== "auto"),
+      )
+      .map((t) => ({ ...view(t), messages: t.messages.filter((m) => !t.staffHidden.includes(m.id)) }));
+  }
   return threads
     .filter((t) =>
       t.flags.staffVisible
