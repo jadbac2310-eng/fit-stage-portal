@@ -277,3 +277,21 @@ test("転送サービス（ImprovMX）の Feedback-ID だけなら、人のメ�
   assert.ok(!staff.some((t) => t.id === "t:901"), "一斉配信はスタッフに見せない");
   assert.equal(threads.find((t) => t.id === "t:901").messages[0].kind, "auto");
 });
+
+test("受付の担当（サム・野口）は、自動のお知らせが入っていないスレッドを全部見る（日本語の人のメールも）", async () => {
+  const threads = await buildThreads(await sampleBox(), OWN);
+  const rec = threadsFor(threads, "reception");
+  const admin = threadsFor(threads, true);
+  const staff = threadsFor(threads, false);
+  // 自動のお知らせを含むスレッドは出ない
+  const autoIds = threads.filter((t) => t.messages.some((m) => m.kind === "auto")).map((t) => t.id);
+  assert.ok(autoIds.length > 0);
+  for (const id of autoIds) assert.equal(rec.some((t) => t.id === id), false);
+  // スタッフに見えるものは、受付の担当にも見える
+  for (const s of staff) assert.ok(rec.some((t) => t.id === s.id), s.id);
+  // 管理者より多くはならない・サーバーの印は外れている
+  assert.ok(rec.length <= admin.length);
+  assert.ok(rec.length > staff.length);
+  assert.equal(JSON.stringify(rec).includes("staffHidden"), false);
+  assert.equal(JSON.stringify(rec).includes('"recipients"'), false);
+});

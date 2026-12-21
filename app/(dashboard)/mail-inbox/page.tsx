@@ -1,4 +1,5 @@
 import { getCurrentIsAdmin, getCurrentMember } from "@/lib/members";
+import { canReception } from "@/lib/pipeline-access";
 import { getLang } from "@/lib/i18n-server";
 import { makeT } from "@/lib/i18n";
 import { loadMailInbox, threadsFor } from "@/lib/mail-inbox";
@@ -44,7 +45,8 @@ export default async function MailInboxPage({
   return (
     <MailInboxView
       isAdmin={isAdmin}
-      threads={threadsFor(load.threads, isAdmin)}
+      reception={!isAdmin && canReception(me)}
+      threads={threadsFor(load.threads, isAdmin ? true : canReception(me) ? "reception" : false)}
       fetchedAt={new Date(load.fetchedAt).toISOString()}
       capped={load.capped}
       inboxOnly={load.mailbox === "inbox"}

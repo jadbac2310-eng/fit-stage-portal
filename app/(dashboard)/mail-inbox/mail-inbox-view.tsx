@@ -124,9 +124,11 @@ function Message({ m, lang, t }: { m: MailMessageView; lang: Lang; t: T }) {
 }
 
 export function MailInboxView({
-  isAdmin, threads, fetchedAt, failure, capped = false, inboxOnly = false, account,
+  isAdmin, reception = false, threads, fetchedAt, failure, capped = false, inboxOnly = false, account,
 }: {
   isAdmin: boolean;
+  /** 受付の担当（サム・野口）。日本語の人のメール・HPのフォームの通知も見える */
+  reception?: boolean;
   /** その人に見せてよいスレッドだけ（サーバーで絞ったもの） */
   threads: MailThreadView[];
   fetchedAt: string | null;
@@ -145,7 +147,14 @@ export function MailInboxView({
   const [tab, setTab] = useState<MailInboxTab>("all");
   const [open, setOpen] = useState<string | null>(null);
 
-  const tabs: { key: MailInboxTab; label: string; short: string }[] = isAdmin
+  const tabs: { key: MailInboxTab; label: string; short: string }[] = reception
+    ? [
+      { key: "all", label: t("すべて", "All"), short: t("すべて", "All") },
+      { key: "people", label: t("人からのメール", "From people"), short: t("人から", "People") },
+      { key: "english", label: t("英語", "English"), short: t("英語", "English") },
+      { key: "recruit", label: t("トレーナーの応募", "Trainer applications"), short: t("応募", "Applications") },
+    ]
+    : isAdmin
     ? [
       { key: "all", label: t("すべて", "All"), short: t("すべて", "All") },
       { key: "people", label: t("人からのメール", "From people"), short: t("人から", "People") },
@@ -185,10 +194,15 @@ export function MailInboxView({
       />
 
       <p className="border border-[var(--portal-line)] bg-gold-50 px-3 py-2 text-xs text-gray-800 leading-relaxed">
-        {isAdmin
+        {reception
           ? t(
-            "スタッフ（管理者でない人）に見えるのは、英語のメールとトレーナーの応募だけです（「スタッフにも表示」の印のスレッド）。この画面からは返信・削除できません。返信は今までどおり Gmail から。ここで開いても、Gmail の未読は既読になりません。",
-            "Staff (non-admins) only see English emails and trainer applications (threads marked \"Staff can see\"). You can't reply or delete here; reply from Gmail as usual. Opening a thread here does not mark it as read in Gmail.",
+            "お客さまのメール（日本語・英語）・HPのフォームの通知・トレーナーの応募が出ます。自動のお知らせ（請求・セキュリティなど）は出ません。返信は Gmail から（この画面からは送れません）。ここで開いても、Gmail の未読は既読になりません。",
+            "Shows customer emails (Japanese and English), HP form notifications and trainer applications. Automated notices (billing, security, etc.) are not shown. Reply from Gmail — you can't send from this screen. Opening a thread here does not mark it as read in Gmail.",
+          )
+          : isAdmin
+          ? t(
+            "スタッフ（管理者でない人）に見えるのは、英語のメールとトレーナーの応募だけです（「スタッフにも表示」の印のスレッド）。受付の担当（サム・野口）は、自動のお知らせ以外が全部見えます。この画面からは返信・削除できません。返信は今までどおり Gmail から。ここで開いても、Gmail の未読は既読になりません。",
+            "Staff (non-admins) only see English emails and trainer applications (threads marked \"Staff can see\"). Sam and Noguchi (front desk) see everything except automated notices. You can't reply or delete here; reply from Gmail as usual. Opening a thread here does not mark it as read in Gmail.",
           )
           : t(
             "ここに出るのは、英語のメールとトレーナーの応募だけです。返信は代表に相談してください（この画面からは送れません）。",
