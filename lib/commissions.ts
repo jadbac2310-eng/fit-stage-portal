@@ -590,6 +590,25 @@ export function buildSalesEntries(
     }
   }
 
+  // 調整担当の5%を12月から付ける人（EARLY_COORDINATOR_FROM。2026-12-22 尚樹）。
+  // その人がこのお客さまの営業担当で、12月の営業歩合（10%）が付く回には付けない（二重に払わないため）。
+  if (ctx.roles) {
+    for (const l of lessons.filter((l) => isoToMonth(l.scheduledAt) === month && !isNewRulesDate(l.scheduledAt))) {
+      const fee = resolveLessonFee(l, ctx);
+      for (const r of rolePaysForLesson({ customerId: l.customerId, scheduledAt: l.scheduledAt, place: placeOf(l), base: fee }, ctx.roles)) {
+        if (r.amount <= 0 || isOwnerMember(r.memberId, ctx)) continue;
+        if (salesByCustomer[l.customerId]?.memberId === r.memberId) continue;
+        const entry = ensureEntry(r.memberId, memberName.get(r.memberId) ?? r.memberId);
+        entry.lessons.push({
+          lessonId: `${r.kind}-${l.id}`, customerName: l.customerName, customerType: customerTypeMap[l.customerId] ?? "individual",
+          course: l.course ?? "", scheduledAt: l.scheduledAt, fee, commission: r.amount, kind: r.kind, rate: r.rate,
+        });
+        entry.lessonTotal += r.amount;
+        entry.total       += r.amount;
+      }
+    }
+  }
+
   // 獲得者・調整担当（2027年1月からの回。当日キャンセルで料金をいただいた回も同じく付く）
   if (ctx.roles) {
     for (const l of lessons.filter((l) => isoToMonth(l.scheduledAt) === month && isNewRulesDate(l.scheduledAt))) {

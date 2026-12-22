@@ -210,3 +210,17 @@ test("管理者でない人に渡す形：ほかの人の獲得者・調整担�
   assert.deepEqual(v.coordMinByMember, { sam: 4 });
   assert.equal(D.roleContextForViewer(r, "sam", true), r);
 });
+
+test("12月の調整担当：EARLY_COORDINATOR_FROM の人だけ5%（2026-12-22）", async () => {
+  const { rolePaysForLesson, DEFAULT_ROLE_SETTINGS } = await jiti.import("../lib/commission-roles.ts");
+  const aimi = "f8f24131-e149-47bb-99d1-cff42d8f9640";
+  const ctx = (memberId) => ({
+    settings: DEFAULT_ROLE_SETTINGS, acquirerByCustomer: {}, coordMinByMember: {}, activeMonthsByCustomer: {}, coordCounts: {}, ownCounts: {},
+    coordinators: [{ customerId: "c1", memberId, startMonth: "2026-12" }],
+  });
+  const dec = { customerId: "c1", scheduledAt: "2026-12-10T10:00:00Z", place: "onsite", base: 9900 };
+  assert.deepEqual(rolePaysForLesson(dec, ctx(aimi)).map((r) => [r.memberId, r.kind, r.rate, r.amount]), [[aimi, "coordinator", 5, 495]]);
+  assert.deepEqual(rolePaysForLesson(dec, ctx("someone-else")), []);
+  assert.deepEqual(rolePaysForLesson({ ...dec, place: "online" }, ctx(aimi)), []);
+  assert.deepEqual(rolePaysForLesson({ ...dec, scheduledAt: "2026-11-10T10:00:00Z" }, ctx(aimi)), []);
+});

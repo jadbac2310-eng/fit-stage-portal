@@ -12,6 +12,14 @@
 /** 新しい計算を使い始める月（日本時間） */
 export const NEW_RULES_FROM_MONTH = "2027-01";
 
+/**
+ * 調整担当の5%だけ、1月より前から付ける人（2026-12-22 尚樹「アイミの受付のフィーつけたってな。もう今月から」）。
+ * 12月は調整担当の通常の割合（5%）だけ。達成後の割合・獲得者は 2027-01 から。もとはレッスン料そのまま（場所代は引かない＝12月の計算と同じ）。
+ */
+export const EARLY_COORDINATOR_FROM: Record<string, string> = {
+  "f8f24131-e149-47bb-99d1-cff42d8f9640": "2026-12", // 野口愛美
+};
+
 /** 割合などの数字（commission_settings。表が無いときはこの値） */
 export interface RoleSettings {
   trainerRate: number;          // 担当トレーナー（%）
@@ -273,8 +281,15 @@ export function rolePaysForLesson(
   ctx: RoleContext,
 ): RolePay[] {
   const month = jstMonth(l.scheduledAt);
-  if (!month || month < NEW_RULES_FROM_MONTH) return [];
+  if (!month) return [];
   const s = ctx.settings;
+  if (month < NEW_RULES_FROM_MONTH) {
+    // 1月より前は、EARLY_COORDINATOR_FROM の人の調整担当（通常の割合）だけ
+    const early = coordinatorFor(l.customerId, month, ctx);
+    const from = early ? EARLY_COORDINATOR_FROM[early] : undefined;
+    if (!early || !from || month < from || l.place === "online" || s.coordRate <= 0) return [];
+    return [{ memberId: early, kind: "coordinator", rate: s.coordRate, amount: pct(l.base, s.coordRate) }];
+  }
   const out: RolePay[] = [];
 
   const acqId = ctx.acquirerByCustomer[l.customerId];

@@ -67,7 +67,7 @@ export function RolesEditor({
           )}
         {canEdit && (
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <input type="month" className={select} value={coordMonth} min="2027-01" onChange={(e) => setCoordMonth(e.target.value)} />
+            <input type="month" className={select} value={coordMonth} min="2026-12" onChange={(e) => setCoordMonth(e.target.value)} />
             <span className="text-gray-500">{t("から", "from")}</span>
             <select className={select} value={coordMember} onChange={(e) => setCoordMember(e.target.value)}>
               <option value="">{t("なし", "None")}</option>
