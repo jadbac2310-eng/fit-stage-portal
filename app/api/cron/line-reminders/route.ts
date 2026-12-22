@@ -7,8 +7,6 @@ import { scheduleLink } from "@/lib/line-login";
 import { checkMailAgentHeartbeat } from "@/lib/ai-mail";
 
 import { runSurveys } from "@/lib/surveys";
-import { jstParts } from "@/lib/daily-reminders";
-import { collectTomorrowByMember, formatDigest, digestRef, digestHour, tomorrowDigestEnabled, DIGEST_KIND } from "@/lib/tomorrow-digest";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
@@ -28,11 +26,9 @@ export async function GET(req: NextRequest) {
   // お客さまアンケート（2026-12-18〜。lib/surveys.ts）。体験の当日の夜・毎月1日に作って、メールのあるお客様へ送る。
   // スタッフへの LINE を止めていても動く（止めるときは CUSTOMER_SURVEY=off）。何度呼ばれても二重にならない
   await runSurveys().catch((e) => console.error("[line-reminders] アンケートで失敗", e));
-  // 「明日の予定です」を夜19時台に1人1通（2026-12-22。lib/tomorrow-digest.ts）。オーナーは18時の店舗の知らせと一緒に送るので除く
-  const digest = await sendTomorrowDigest().catch((e) => { console.error("[line-reminders] 明日の予定で失敗", e); return -1; });
   // 既定は有効。無料枠(月200通)が苦しいときは LINE_NOTIFY_REMINDER=off で全員ぶん止められる。
   // 担当者ごとに止めたいときは、担当者マスタの「レッスンのリマインドを受け取る」を外す（下のループで見る）。
-  if (!staffNotifyEnabled("reminder")) return NextResponse.json({ ok: true, sent: 0, disabled: true, digest });
+  if (!staffNotifyEnabled("reminder")) return NextResponse.json({ ok: true, sent: 0, disabled: true });
 
   const now = Date.now();
   const windowMs = REMINDER_MIN * 60 * 1000;
@@ -43,7 +39,7 @@ export async function GET(req: NextRequest) {
     const delta = new Date(it.startAt).getTime() - now;
     return delta > 0 && delta <= windowMs;
   });
-  if (items.length === 0) return NextResponse.json({ ok: true, sent: 0, digest });
+  if (items.length === 0) return NextResponse.json({ ok: true, sent: 0 });
 
   const members = await getMembers();
   const memberById = new Map(members.map((m) => [m.id, m]));
@@ -62,26 +58,5 @@ export async function GET(req: NextRequest) {
       if (r.ok) { await markSent("reminder", it.ref, mid); count++; }
     }
   }
-  return NextResponse.json({ ok: true, sent: count, digest });
-}
-
-/** 19時台（TOMORROW_DIGEST_HOUR）以降の最初の呼び出しで、明日の予定を各自に送る。送った人数を返す */
-async function sendTomorrowDigest(): Promise<number> {
-  if (!tomorrowDigestEnabled()) return 0;
-  const now = new Date();
-  if (jstParts(now).hour < digestHour()) return 0;
-  const { date, byMember } = await collectTomorrowByMember(now);
-  if (byMember.size === 0) return 0;
-  const ref = digestRef(date);
-  const sent = await fetchSentKeys(DIGEST_KIND, [ref]);
-  const members = await getMembers();
-  let count = 0;
-  for (const m of members) {
-    const items = byMember.get(m.id);
-    if (!items || items.length === 0 || m.isOwner) continue;
-    if (!canNotifyByLine(m) || !m.lessonReminder || sent.has(`${ref}__${m.id}`)) continue;
-    const r = await pushLineMessage(m.lineUserId!, formatDigest(date, items) + scheduleLink(m));
-    if (r.ok) { await markSent(DIGEST_KIND, ref, m.id); count++; }
-  }
-  return count;
+  return NextResponse.json({ ok: true, sent: count });
 }

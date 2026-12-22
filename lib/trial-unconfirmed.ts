@@ -49,7 +49,8 @@ export function buildUnconfirmedMessage(dateLabel: string, rows: UnconfirmedRow[
   return lines.join("\n");
 }
 
-export async function notifyUnconfirmedTrials(now: Date = new Date()): Promise<{ sent: number; trials: number }> {
+/** 明日の体験で「予約を確認しました」がまだの人（受付のまとめ LINE〈lib/tomorrow-digest.ts〉でも使う） */
+export async function collectUnconfirmedRows(now: Date = new Date()): Promise<UnconfirmedRow[]> {
   const today = jstDateStr(now);
   const tomorrow = jstDateStr(now.getTime() + 24 * 3600 * 1000);
   const [trials, mailSent, confirmations] = await Promise.all([
@@ -57,10 +58,10 @@ export async function notifyUnconfirmedTrials(now: Date = new Date()): Promise<{
   ]);
   const targets = trials.filter((t) =>
     t.status === "scheduled" && jstDateStr(t.scheduledAt) === tomorrow && !isTrialConfirmed(confirmations[t.id], t.scheduledAt));
-  if (targets.length === 0) return { sent: 0, trials: 0 };
+  if (targets.length === 0) return [];
 
-  const [members, stores, customers] = await Promise.all([
-    getMembers(), getStores().catch(() => []),
+  const [stores, customers] = await Promise.all([
+    getStores().catch(() => []),
     Promise.all(targets.map((t) => getCustomer(t.customerId).catch(() => null))),
   ]);
   const rows: UnconfirmedRow[] = targets.map((t, k) => {
@@ -73,8 +74,17 @@ export async function notifyUnconfirmedTrials(now: Date = new Date()): Promise<{
       storeName: store?.name ?? (t.location?.trim() || undefined),
     };
   });
+  return rows;
+}
 
-  // 宛先ごとに、見せる体験を決める（代表は全員分、トレーナーは自分の分）
+export async function notifyUnconfirmedTrials(now: Date = new Date()): Promise<{ sent: number; trials: number }> {
+  const tomorrow = jstDateStr(now.getTime() + 24 * 3600 * 1000);
+  const rows = await collectUnconfirmedRows(now);
+  if (rows.length === 0) return { sent: 0, trials: 0 };
+  const members = await getMembers();
+
+  // 宛先ごとに、見せる体験を決める（代表は全員分、トレーナーは自分の分）。
+  // 受付（担当者マスタの「日本語のお客さまの通知」の人＝あいみさん）には、前日のまとめ LINE の中で送るのでここでは送らない（2026-12-22）
   const byMember = new Map<string, { member: Member; rows: UnconfirmedRow[] }>();
   const add = (m: Member | undefined, r: UnconfirmedRow) => {
     if (!m || !canNotifyByLine(m)) return;
