@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Receipt, X, ExternalLink } from "lucide-react";
+import { Receipt, X, ExternalLink, Share } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
 import { useLang } from "@/components/i18n/lang-provider";
 import { makeT } from "@/lib/i18n";
@@ -30,6 +30,7 @@ export function ReceiptButton({ kind, id, month, label, date, variant = "text" }
   const [purpose, setPurpose] = useState("");
   const [method, setMethod] = useState<string>("");
   const [issued, setIssued] = useState(jstToday());
+  const [sharing, setSharing] = useState(false);
 
   async function start() {
     setOpen(true); setError(""); setLoading(true);
@@ -49,6 +50,32 @@ export function ReceiptButton({ kind, id, month, label, date, variant = "text" }
   const amountNum = Number(amount.replace(/[,\s円¥]/g, ""));
   const amountOk = Number.isInteger(amountNum) && amountNum > 0;
   const url = d ? `/receipts/pdf?${new URLSearchParams({ kind, id, ...(month ? { month } : {}), ...(label ? { label } : {}), ...(date ? { d: date } : {}), to, suffix, amount: String(amountNum), purpose, method, issued })}` : "#";
+
+  /** iPhone のホーム画面のアプリでは、開いたPDFに共有ボタンが出ない。ファイルにして共有シートを出す（出せない端末はダウンロード）。 */
+  async function shareOrSave() {
+    if (!d || !amountOk || !issued) return;
+    setSharing(true); setError("");
+    try {
+      const res = await fetch(url, { credentials: "same-origin" });
+      if (!res.ok) { setError(tt("PDFを作れませんでした。画面を読み込み直してください", "Couldn't make the PDF. Please reload the page.")); return; }
+      const blob = await res.blob();
+      const name = `領収書_${issued}_${(to || d.customerName).replace(/[\\/:*?"<>|\s]/g, "")}.pdf`;
+      const file = new File([blob], name, { type: "application/pdf" });
+      const nav = navigator as Navigator & { canShare?: (data: ShareData) => boolean };
+      if (nav.share && nav.canShare?.({ files: [file] })) {
+        try { await nav.share({ files: [file], title: name }); } catch { /* 閉じただけ */ }
+        return;
+      }
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    } catch {
+      setError(tt("保存できませんでした。時間をおいて試してください", "Couldn't save. Please try again."));
+    } finally {
+      setSharing(false);
+    }
+  }
 
   return (
     <>
@@ -116,11 +143,16 @@ export function ReceiptButton({ kind, id, month, label, date, variant = "text" }
                     <input type="date" value={issued} onChange={(e) => setIssued(e.target.value)} className="mt-1 w-full border border-gray-300 rounded-lg px-2 py-2" />
                   </label>
                 </div>
+                <button type="button" onClick={shareOrSave} disabled={!amountOk || !issued || sharing}
+                  className={cn("flex items-center justify-center gap-1.5 w-full rounded-xl py-2.5 font-semibold text-white",
+                    amountOk && issued && !sharing ? "bg-gray-900 hover:bg-gray-700" : "bg-gray-300")}>
+                  {sharing ? <Spinner size={14} /> : <Share size={14} />}{tt("保存・送る（LINE・メールなど）", "Save / send (LINE, email…)")}
+                </button>
                 <a href={amountOk && issued ? url : undefined} target="_blank" rel="noopener"
                   aria-disabled={!amountOk || !issued}
-                  className={cn("flex items-center justify-center gap-1.5 w-full rounded-xl py-2.5 font-semibold text-white",
-                    amountOk && issued ? "bg-gray-900 hover:bg-gray-700" : "bg-gray-300 pointer-events-none")}>
-                  <ExternalLink size={14} />{tt("PDFを開く", "Open PDF")}
+                  className={cn("flex items-center justify-center gap-1.5 w-full rounded-xl py-2 text-sm font-semibold border",
+                    amountOk && issued ? "text-gray-700 border-gray-300 hover:bg-gray-50" : "text-gray-300 border-gray-200 pointer-events-none")}>
+                  <ExternalLink size={13} />{tt("PDFを見る", "View PDF")}
                 </a>
                 <p className="text-xs text-gray-400">{tt("同じ入金・同じ請求書は、何度作っても同じ番号になります。", "The same payment or invoice always gets the same number.")}</p>
               </div>

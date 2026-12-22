@@ -1071,3 +1071,5 @@ HPのフォームの内容は、メール（Formspree）とは別にポータル
 - 作ると活動の記録に「領収書を作成：…」が残る。PDF は保存しない（その場で作る）。
 - ファイル：`lib/receipts.ts`（初期値）・`lib/receipts-types.ts`（番号・入力の確かめ・支払い方法の書きかえ）・`lib/receipt-pdf.tsx`・`lib/receipt-access.ts`・`app/(dashboard)/receipts/`（`actions.ts`・`pdf/route.ts`）・`components/receipt/receipt-button.tsx`・`lib/payments.ts` の `getPaymentById`・`tests/receipts.test.mjs`。
 - **入金の記録が無いものは、領収書を作れない**（先に入金管理で「入金済み」にする）。
+
+- **「保存・送る」ボタン（同日 尚樹「保存できひん」）**：iPhone でポータルをホーム画面のアプリとして開くと、開いたPDFに共有ボタンが出ない。画面の一番上のボタンを「保存・送る（LINE・メールなど）」にし、PDFをファイルにして共有シート（`navigator.share`）を出す。出せない端末はダウンロード。「PDFを見る」は下に残した。
