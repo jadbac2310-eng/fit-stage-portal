@@ -3,9 +3,10 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarPlus, Check } from "lucide-react";
+import { CalendarPlus, Check, Link2 } from "lucide-react";
 import type { ConsentRecord } from "@/lib/consent-records-types";
-import { createTrialFromConsentAction } from "./actions";
+import { createTrialFromConsentAction, linkConsentToTrialAction } from "./actions";
+import type { LinkableTrial } from "./consents-client";
 import { useLang } from "@/components/i18n/lang-provider";
 import { makeT } from "@/lib/i18n";
 import { DateTimeSelect } from "@/components/ui/time-select";
@@ -17,11 +18,15 @@ import { DateTimeSelect } from "@/components/ui/time-select";
  * 顧客とつながっていない記録（＝同意ボタンで届いた分）にだけ「体験レッスンを登録」が出る。
  * つながっている記録には、体験レッスンの画面へのリンクを出す。
  */
-export function TrialFromConsent({ record, trainers, stores = [] }: { record: ConsentRecord; trainers: { id: string; name: string }[]; stores?: { id: string; name: string }[] }) {
+export function TrialFromConsent({ record, trainers, stores = [], trials = [] }: { record: ConsentRecord; trainers: { id: string; name: string }[]; stores?: { id: string; name: string }[]; trials?: LinkableTrial[] }) {
   const router = useRouter();
   const lang = useLang();
   const tt = makeT(lang);
   const [open, setOpen] = useState(false);
+  // 「登録ずみの体験につなぐ」の欄（2026-12-22）
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [linkTarget, setLinkTarget] = useState(""); // "<体験のid>|main" か "<体験のid>|pair"
+  const [rename, setRename] = useState(true);
   const [when, setWhen] = useState("");
   const [trainerId, setTrainerId] = useState("");
   const [people, setPeople] = useState("1名");
@@ -45,21 +50,91 @@ export function TrialFromConsent({ record, trainers, stores = [] }: { record: Co
   if (record.customerId || done) {
     return (
       <p className="mt-3 flex items-center gap-2 flex-wrap text-xs text-emerald-700">
-        <span className="inline-flex items-center gap-1"><Check size={13} /> {tt("顧客・体験に登録済み", "Client and trial added")}</span>
+        <span className="inline-flex items-center gap-1"><Check size={13} /> {tt("顧客・体験とつながっています", "Linked to the client and trial")}</span>
         <Link href={trialHref} className={linkClass}>{tt("体験レッスンを見る", "View trial")}</Link>
       </p>
     );
   }
 
+  // つなぐ先の候補：体験ごとに、まだ同意とつながっていない人（2名の体験なら1人ずつ）
+  const targets = trials.flatMap((t) => {
+    const out: { value: string; label: string; currentName: string }[] = [];
+    const when = jstLabel(t.scheduledAt);
+    const tail = [t.trainerName, t.location].filter(Boolean).join("／");
+    if (!t.mainLinked) out.push({ value: `${t.id}|main`, label: `${when} ${t.customerName}${t.pairName ? tt("（2名）", " (pair)") : ""}${tail ? `／${tail}` : ""}`, currentName: t.customerName });
+    if (t.pairName && !t.pairLinked) out.push({ value: `${t.id}|pair`, label: `${when} ${t.pairName}${tt("（2人目）", " (2nd person)")}${tail ? `／${tail}` : ""}`, currentName: t.pairName });
+    return out;
+  });
+  const chosen = targets.find((x) => x.value === linkTarget);
+
+  if (linkOpen) {
+    const field = "w-full px-3 py-2 text-sm bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-blue-300";
+    return (
+      <form
+        className="mt-3 rounded-xl border border-gray-200 bg-gray-50/70 p-3 space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (pending) return;
+          if (!chosen) { setError(tt("つなぐ体験を選んでください", "Please choose a trial")); return; }
+          setError("");
+          const [trialId, who] = chosen.value.split("|");
+          start(async () => {
+            const r = await linkConsentToTrialAction(record.id, { trialId, who: who === "pair" ? "pair" : "main", rename: rename && chosen.currentName !== name });
+            if (!r.ok) { setError(r.error); return; }
+            setDone(true);
+            router.refresh();
+          });
+        }}
+      >
+        <p className="text-xs text-gray-600 leading-relaxed">
+          {tt("LINE などで先に登録した体験に、この同意をつなぎます。新しい顧客は作りません。電話・メール・生年月日は、顧客の欄が空のときだけ入ります。",
+              "Links this consent to a trial you already added (e.g. from LINE). No new client is created. Phone, email and date of birth are filled in only where the client's fields are empty.")}
+        </p>
+        <div>
+          <label className="block text-[11px] font-semibold text-gray-500 mb-1" htmlFor={`link-${record.id}`}>{tt("つなぐ体験（3日前〜30日先・同意がまだの人）", "Trial to link (3 days ago to 30 days ahead, no consent yet)")}</label>
+          <select id={`link-${record.id}`} value={linkTarget} onChange={(e) => setLinkTarget(e.target.value)} className={field}>
+            <option value="">{tt("選んでください", "Choose")}</option>
+            {targets.map((x) => <option key={x.value} value={x.value}>{x.label}</option>)}
+          </select>
+          {targets.length === 0 && <p className="mt-1 text-[11px] text-gray-500">{tt("候補がありません。先に体験レッスンの画面で体験を登録してください。", "No trials to link. Add the trial on the trial page first.")}</p>}
+        </div>
+        {chosen && chosen.currentName !== name && (
+          <label className="flex items-start gap-2 text-xs text-gray-700">
+            <input type="checkbox" checked={rename} onChange={(e) => setRename(e.target.checked)} className="mt-0.5" />
+            <span>{lang === "en" ? `Change the client's name to "${name}" (now: ${chosen.currentName})` : `顧客の名前を「${name}」に直す（いま：${chosen.currentName}）`}</span>
+          </label>
+        )}
+        {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
+        <div className="flex items-center gap-2">
+          <button type="submit" disabled={pending} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-gray-900 text-white hover:opacity-85 transition disabled:opacity-50">
+            {pending ? tt("つないでいます...", "Linking...") : tt("この体験につなぐ", "Link to this trial")}
+          </button>
+          <button type="button" disabled={pending} onClick={() => { setLinkOpen(false); setError(""); }} className="px-3 py-2 rounded-xl text-xs font-medium text-gray-600 hover:text-gray-900">
+            {tt("やめる", "Cancel")}
+          </button>
+        </div>
+      </form>
+    );
+  }
+
   if (!open) {
     return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="mt-3 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-gray-900 text-white hover:opacity-85 transition"
-      >
-        <CalendarPlus size={13} /> {tt("体験レッスンを登録", "Add trial")}
-      </button>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-gray-900 text-white hover:opacity-85 transition"
+        >
+          <CalendarPlus size={13} /> {tt("体験レッスンを登録（新しいお客さま）", "Add trial (new client)")}
+        </button>
+        <button
+          type="button"
+          onClick={() => setLinkOpen(true)}
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border border-gray-300 bg-white text-gray-800 hover:bg-gray-50 transition"
+        >
+          <Link2 size={13} /> {tt("登録ずみの体験につなぐ", "Link to an existing trial")}
+        </button>
+      </div>
     );
   }
 
@@ -141,4 +216,12 @@ export function TrialFromConsent({ record, trainers, stores = [] }: { record: Co
       </p>
     </form>
   );
+}
+
+/** 日本時間で「12/22(火) 21:00」 */
+function jstLabel(iso: string): string {
+  const d = new Date(new Date(iso).getTime() + 9 * 3600 * 1000);
+  const w = "日月火水木金土"[d.getUTCDay()];
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getUTCMonth() + 1}/${d.getUTCDate()}(${w}) ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
 }

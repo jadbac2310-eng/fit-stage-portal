@@ -121,6 +121,9 @@ const EXACT: Record<string, string> = {
   // 状態
   "この記録は、フォームから届いたものです（顧客・体験は送信のときにできています）": "This record came from a form (the client and trial were created when it was sent).",
   "この記録は、もう顧客とつながっています（体験レッスンの画面で確かめてください）": "This record is already linked to a client (check the trial lessons page).",
+  "この記録は、もう顧客とつながっています": "This record is already linked to a client.",
+  "体験が見つかりません。画面を読み込み直してください": "Trial not found. Please reload the page.",
+  "体験の顧客が見つかりません": "The client for this trial was not found.",
   "顧客を登録できませんでした。時間をおいて試すか、管理者に連絡してください": "Couldn't register the client. Please try again later or contact an admin.",
   "月が分かりませんでした": "Couldn't read the month.",
   "その月は見られません": "That month isn't available.",

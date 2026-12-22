@@ -2,8 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { getConsentRecord, linkConsentRecordToCustomer, deleteConsentRecord } from "@/lib/consent-records";
-import { addCustomer } from "@/lib/customers";
-import { addTrialLesson } from "@/lib/trial-lessons";
+import { addCustomer, getCustomer, updateCustomer } from "@/lib/customers";
+import { addTrialLesson, getTrialLesson, updateTrialLesson } from "@/lib/trial-lessons";
 import { getStores } from "@/lib/stores";
 import type { DeliveryMode } from "@/lib/lessons-types";
 import { requireReception, getCurrentMember } from "@/lib/members";
@@ -134,6 +134,65 @@ export async function createTrialFromConsentAction(
 
     revalidatePath("/master/consents");
     revalidatePath("/lessons/trial");
+  });
+}
+
+/**
+ * 同意ボタンで届いた記録を、もう登録してある体験（とその顧客）につなぐ（2026-12-22 尚樹「この場合うまく紐づかん」）。
+ * LINE で受けて、先に表示名（例「naru」）で顧客と体験を作ったあとに、本名で同意が届いたときに使う。
+ * 新しい顧客は作らない。つなぐのは、体験の顧客（2名の体験なら、選んだほう）。
+ * - 同意の記録 → その顧客につなぐ（同意が届いていない体験の知らせからも外れる）
+ * - 顧客の電話・メール・生年月日が空なら、届いた内容を入れる（入っている値は書きかえない）
+ * - 「名前を直す」を選んだときだけ、顧客の名前を届いたお名前にする
+ * - 体験の備考の最後に「確認事項: 同意済み（同意ボタン・日時・お名前）」を足す
+ */
+export async function linkConsentToTrialAction(
+  recordId: string,
+  input: { trialId: string; who?: "main" | "pair"; rename?: boolean },
+): Promise<ActionResult> {
+  return runAction(async () => {
+    const me = await getCurrentMember();
+    if (!me) throw new ActionError("ログインし直してください");
+
+    const record = await getConsentRecord(recordId);
+    if (!record) throw new ActionError("同意の記録が見つかりません");
+    if (!record.form.includes("同意ボタン")) throw new ActionError("この記録は、フォームから届いたものです（顧客・体験は送信のときにできています）");
+    if (record.customerId) throw new ActionError("この記録は、もう顧客とつながっています");
+
+    const trial = await getTrialLesson((input.trialId ?? "").trim());
+    if (!trial) throw new ActionError("体験が見つかりません。画面を読み込み直してください");
+    const customerId = input.who === "pair" && trial.pairCustomerId ? trial.pairCustomerId : trial.customerId;
+    const customer = await getCustomer(customerId);
+    if (!customer) throw new ActionError("体験の顧客が見つかりません");
+
+    const m = record.fullName.match(/^(.*?)（ご記入：(.+)）$/);
+    const fullName = (m ? m[1] : record.fullName).trim();
+    const signer = m ? m[2].trim() : "";
+
+    const patch: Parameters<typeof updateCustomer>[1] = {};
+    if (input.rename && fullName && fullName !== customer.fullName) patch.fullName = fullName;
+    if (!customer.phoneNumber && record.phoneNumber) patch.phoneNumber = record.phoneNumber;
+    if (!customer.email && record.email) patch.email = record.email;
+    if (!customer.dateOfBirth && record.dateOfBirth) patch.dateOfBirth = record.dateOfBirth;
+    if (Object.keys(patch).length > 0) await updateCustomer(customerId, patch);
+
+    await linkConsentRecordToCustomer(recordId, customerId);
+
+    const line = `確認事項: 同意済み（同意ボタン・${jstShort(record.agreedAt)}・${fullName}${signer ? `／ご記入：${signer}` : ""}）`;
+    const note = (trial.note ?? "").trim();
+    if (!note.includes(line)) {
+      await updateTrialLesson(trial.id, { note: note ? `${note}\n${line}` : line })
+        .catch((e) => console.error("[consents] 体験の備考に同意を書けません", e));
+    }
+
+    await logActivity({
+      action: "update", entityType: "trial_lesson", entityId: trial.id,
+      summary: `同意の記録を体験につないだ: ${customer.fullName}${patch.fullName ? ` → ${patch.fullName}` : ""}`,
+    });
+
+    revalidatePath("/master/consents");
+    revalidatePath("/lessons/trial");
+    revalidatePath("/customers");
   });
 }
 

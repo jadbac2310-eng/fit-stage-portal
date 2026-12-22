@@ -41,7 +41,19 @@ const FORM_EN: Record<string, string> = {
   "入会": "Join",
 };
 
-export function ConsentsClient({ ready, records, trainers, isAdmin, stores = [] }: { ready: boolean; records: ConsentRecord[]; trainers: { id: string; name: string }[]; isAdmin: boolean; stores?: { id: string; name: string }[] }) {
+/** 同意の記録につなげる体験の候補（page.tsx で作る） */
+export interface LinkableTrial {
+  id: string;
+  scheduledAt: string;
+  customerName: string;
+  mainLinked: boolean;
+  pairName?: string;
+  pairLinked?: boolean;
+  trainerName: string;
+  location: string;
+}
+
+export function ConsentsClient({ ready, records, trainers, isAdmin, stores = [], trials = [] }: { ready: boolean; records: ConsentRecord[]; trainers: { id: string; name: string }[]; isAdmin: boolean; stores?: { id: string; name: string }[]; trials?: LinkableTrial[] }) {
   const lang = useLang();
   const tt = makeT(lang);
   const [q, setQ] = useState("");
@@ -166,7 +178,7 @@ export function ConsentsClient({ ready, records, trainers, isAdmin, stores = [] 
                       {r.healthDetail}
                     </p>
                   )}
-                  <TrialFromConsent record={r} trainers={trainers} stores={stores} />
+                  <TrialFromConsent record={r} trainers={trainers} stores={stores} trials={trials} />
                   {isAdmin && <DeleteConsent record={r} />}
                 </div>
               ))}
