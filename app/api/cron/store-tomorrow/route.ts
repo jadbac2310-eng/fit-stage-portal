@@ -29,7 +29,8 @@ export const dynamic = "force-dynamic";
  *
  * 2026-12-22〜（lib/tomorrow-digest.ts。TOMORROW_DIGEST=off で前の形に戻る）：
  * ・代表には、店舗レッスンの知らせの代わりに「明日の全員分のレッスン・体験（庄内・曽根 → レンタルジム → ほか）＋自分の予定」を1通。
- * ・受付（「日本語のお客さまの LINE の通知」の人＝あいみさん）には、自分の予定＋予約の確認がまだの体験＋同意がまだの体験を1通。
+ * ・受付（「日本語／英語のお客さまの LINE の通知」の人＝あいみさん・サム）には、自分の予定＋予約の確認がまだの体験＋同意がまだの体験を1通
+ *   （確認・同意は、あいみさんには日本語のお客さま、サムには英語のお客さまの分）。
  */
 const SEND_HOUR = Number(process.env.STORE_TOMORROW_HOUR ?? "18");
 const STORE_KEYS = (process.env.STORE_TOMORROW_STORES ?? "庄内,曽根").split(",").map((s) => s.trim()).filter(Boolean);
@@ -128,7 +129,8 @@ async function sendDigests(now: Date): Promise<Record<string, unknown>> {
   const [members, sent] = await Promise.all([getMembers(), fetchSentKeys(DIGEST_KIND, [ref])]);
   const ids = (process.env.STORE_TOMORROW_NOTIFY_MEMBER_IDS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
   const owners = ids.length > 0 ? members.filter((m) => ids.includes(m.id)) : members.filter((m) => m.isOwner);
-  const reception = members.filter((m) => m.notifyCustomer && !owners.some((o) => o.id === m.id));
+  // 受付：日本語のお客さまの通知の人（あいみさん）と、英語のお客さまの通知の人（サム）。2026-12-22 尚樹「サムにも」
+  const reception = members.filter((m) => (m.notifyCustomer || m.notifyCustomerEn) && !owners.some((o) => o.id === m.id));
 
   let owner = 0, desk = 0;
   for (const m of owners) {
@@ -140,7 +142,7 @@ async function sendDigests(now: Date): Promise<Record<string, unknown>> {
   }
   for (const m of reception) {
     if (!canNotifyByLine(m) || sent.has(`${ref}__${m.id}`)) continue;
-    const text = await buildReceptionDigest(now, m.id);
+    const text = await buildReceptionDigest(now, m.id, { ja: m.notifyCustomer, en: m.notifyCustomerEn });
     if (!text) continue;
     const res = await pushLineMessage(m.lineUserId!, text + scheduleLink(m));
     if (res.ok) { await markSent(DIGEST_KIND, ref, m.id); desk++; }

@@ -50,3 +50,12 @@ test("同意の記録が無い体験だけを出す（お客さまの id か、i
   ]);
   assert.deepEqual(out.map((t) => t.customerId), ["c3"]);
 });
+
+test("確認・同意の行は、あいみさんには日本語・サムには英語のお客さまの分だけ", async () => {
+  const { forLangs } = await jiti.import("../lib/tomorrow-digest.ts");
+  const rows = [{ c: "ja1" }, { c: "en1" }];
+  const eng = new Set(["en1"]);
+  assert.deepEqual(forLangs(rows, (r) => r.c, eng, { ja: true, en: false }).map((r) => r.c), ["ja1"]);
+  assert.deepEqual(forLangs(rows, (r) => r.c, eng, { ja: false, en: true }).map((r) => r.c), ["en1"]);
+  assert.deepEqual(forLangs(rows, (r) => r.c, eng, { ja: true, en: true }).map((r) => r.c), ["ja1", "en1"]);
+});
