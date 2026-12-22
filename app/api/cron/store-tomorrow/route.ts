@@ -8,6 +8,7 @@ import { fetchSentKeys, markSent, canNotifyByLine, jstDateStr, jstDateLabel, jst
 import { scheduleLink } from "@/lib/line-login";
 import { jstParts } from "@/lib/daily-reminders";
 import { notifyUnconfirmedTrials, trialUnconfirmedEnabled } from "@/lib/trial-unconfirmed";
+import { collectTomorrowByMember, formatDigest, digestRef, tomorrowDigestEnabled, DIGEST_KIND } from "@/lib/tomorrow-digest";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,6 +26,9 @@ export const dynamic = "force-dynamic";
  *
  * 同じ時刻に、明日の体験で「予約を確認しました」が押されていない人も知らせる（lib/trial-unconfirmed.ts。
  * LINE_NOTIFY_TRIAL_UNCONFIRMED=off で止める。店舗レッスンの知らせを止めても、こちらは動く）。
+ *
+ * 2026-12-22〜：オーナーには、自分の「明日の予定です」（lib/tomorrow-digest.ts）も同じ1通にまとめる
+ * （尚樹「俺は18時にまとめて」）。店舗レッスンが無い日でも、自分の予定があれば送る。
  */
 const SEND_HOUR = Number(process.env.STORE_TOMORROW_HOUR ?? "18");
 const STORE_KEYS = (process.env.STORE_TOMORROW_STORES ?? "庄内,曽根").split(",").map((s) => s.trim()).filter(Boolean);
@@ -58,9 +62,8 @@ export async function GET(req: NextRequest) {
 }
 
 async function storeTomorrow(now: Date): Promise<Record<string, unknown>> {
-  if ((process.env.LINE_NOTIFY_STORE_TOMORROW ?? "").trim().toLowerCase() === "off") {
-    return { sent: 0, disabled: true };
-  }
+  // 店舗レッスンの知らせを止めても、オーナーの「明日の予定です」は送る（2026-12-22）
+  const storeOff = (process.env.LINE_NOTIFY_STORE_TOMORROW ?? "").trim().toLowerCase() === "off";
 
   const today = jstDateStr(now);
   const tomorrow = jstDateStr(now.getTime() + 24 * 3600 * 1000);
@@ -68,9 +71,8 @@ async function storeTomorrow(now: Date): Promise<Record<string, unknown>> {
     getMembers(), getStores(), getLessons(today), getTrialLessons(today),
   ]);
 
-  const targetStores = stores.filter((s) => STORE_KEYS.some((k) => s.name.includes(k)));
+  const targetStores = storeOff ? [] : stores.filter((s) => STORE_KEYS.some((k) => s.name.includes(k)));
   const storeName = new Map(targetStores.map((s) => [s.id, s.name]));
-  if (storeName.size === 0) return { sent: 0, note: "対象の店舗がマスタにありません" };
 
   type Row = { storeId: string; at: string; who: string; trainer: string };
   const rows: Row[] = [];
@@ -82,17 +84,15 @@ async function storeTomorrow(now: Date): Promise<Record<string, unknown>> {
     if (!t.storeId || !storeName.has(t.storeId) || t.status === "cancelled" || jstDateStr(t.scheduledAt) !== tomorrow) continue;
     rows.push({ storeId: t.storeId, at: t.scheduledAt, who: `${t.customerName}（体験）`, trainer: t.trainerMemberName ?? "担当未設定" });
   }
-  if (rows.length === 0) return { sent: 0, none: true };
-
-  // 店舗ごと・時刻順にまとめる
-  const lines: string[] = [`🏠 明日 ${jstDateLabel(`${tomorrow}T00:00:00+09:00`)} の店舗レッスン`];
+  // 店舗ごと・時刻順にまとめる（明日その2店舗にレッスンが無ければ空）
+  const lines: string[] = rows.length > 0 ? [`🏠 明日 ${jstDateLabel(`${tomorrow}T00:00:00+09:00`)} の店舗レッスン`] : [];
   for (const s of targetStores) {
     const mine = rows.filter((r) => r.storeId === s.id).sort((a, b) => a.at.localeCompare(b.at));
     if (mine.length === 0) continue;
     lines.push(`\n■ ${s.name}（${mine.length}件）`);
     for (const r of mine) lines.push(`${jstTimeStr(r.at)} ${r.who}／${r.trainer}`);
   }
-  const text = lines.join("\n");
+  const storeText = lines.join("\n");
 
   // 宛先：指定があればその人たち、無ければオーナー
   const ids = (process.env.STORE_TOMORROW_NOTIFY_MEMBER_IDS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -100,11 +100,26 @@ async function storeTomorrow(now: Date): Promise<Record<string, unknown>> {
   const ref = `store-tomorrow:${tomorrow}`;
   const sent = await fetchSentKeys("store-tomorrow", [ref]);
 
+  // オーナーには自分の「明日の予定です」も1通にまとめる（2026-12-22）
+  const digestOn = tomorrowDigestEnabled();
+  const mine = digestOn ? await collectTomorrowByMember(now) : null;
+  const dRef = digestRef(tomorrow);
+  const dSent = digestOn ? await fetchSentKeys(DIGEST_KIND, [dRef]) : new Set<string>();
+  const owners = members.filter((m) => m.isOwner);
+  const targets = [...recipients, ...owners.filter((o) => !recipients.some((r) => r.id === o.id))];
+
   let count = 0;
-  for (const m of recipients) {
-    if (!canNotifyByLine(m) || sent.has(`${ref}__${m.id}`)) continue;
-    const res = await pushLineMessage(m.lineUserId!, text + scheduleLink(m));
-    if (res.ok) { await markSent("store-tomorrow", ref, m.id); count++; }
+  for (const m of targets) {
+    if (!canNotifyByLine(m)) continue;
+    const storePart = recipients.some((r) => r.id === m.id) && storeText && !sent.has(`${ref}__${m.id}`) ? storeText : "";
+    const items = m.isOwner && m.lessonReminder && mine && !dSent.has(`${dRef}__${m.id}`) ? mine.byMember.get(m.id) ?? [] : [];
+    const parts = [items.length > 0 ? formatDigest(tomorrow, items) : "", storePart].filter(Boolean);
+    if (parts.length === 0) continue;
+    const res = await pushLineMessage(m.lineUserId!, parts.join("\n\n") + scheduleLink(m));
+    if (!res.ok) continue;
+    if (storePart) await markSent("store-tomorrow", ref, m.id);
+    if (items.length > 0) await markSent(DIGEST_KIND, dRef, m.id);
+    count++;
   }
   return { sent: count, lessons: rows.length };
 }
