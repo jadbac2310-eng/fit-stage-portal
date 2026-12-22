@@ -1,21 +1,28 @@
-// 領収書の番号と入力の確かめ（2026-12-22）。走らせ方： npm test
+// 領収書の番号・入力・支払い方法の確かめ（2026-12-22）。走らせ方： npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createJiti } from "jiti";
 
 const jiti = createJiti(import.meta.url);
-const { receiptNumber, parseReceiptInput, jstToday, jaDate } = await jiti.import("../lib/receipts-types.ts");
+const { receiptNumber, parseReceiptInput, receiptMethodFromPayment, jstToday, jaDate, jaMonth, isYm } = await jiti.import("../lib/receipts-types.ts");
 
-test("番号：体験は T・実施日は日本時間・id の先頭6文字", () => {
-  assert.equal(receiptNumber("trial", "392c7855-174f-4cee", "2026-12-22T12:00:00Z"), "T-20261222-392C78");
-  // 日本時間では翌日になる時刻
-  assert.equal(receiptNumber("lesson", "abcdef12-0000", "2026-12-22T16:30:00Z"), "L-20261223-ABCDEF");
+test("番号：入金は P＋受け取った日、請求書は I＋年月。同じものは同じ番号", () => {
+  assert.equal(receiptNumber("payment", "392c7855-174f-4cee", "2026-12-22"), "P-20261222-392C78");
+  assert.equal(receiptNumber("invoice", "abcdef12-0000", "2026-12"), "I-202612-ABCDEF");
 });
 
-test("入力：空欄の宛名・金額は初期値・おかしい値は null", () => {
-  const fb = { amount: 13500, purpose: "健康増進プログラム利用料（出張）" };
-  const ok = parseReceiptInput({ to: "", suffix: "様", amount: "", purpose: "", method: "PayPay", issued: "2026-12-22" }, fb);
-  assert.deepEqual(ok, { to: "", suffix: "様", amount: 13500, purpose: fb.purpose, method: "PayPay", issued: "2026-12-22" });
+test("支払い方法：入金管理の書き方 → 領収書の書き方", () => {
+  assert.equal(receiptMethodFromPayment("振込"), "銀行振込");
+  assert.equal(receiptMethodFromPayment("現金"), "現金");
+  assert.equal(receiptMethodFromPayment("カード（タッチ 2.5%）"), "クレジットカード");
+  assert.equal(receiptMethodFromPayment("PayPay（3.25%）"), "PayPay");
+  assert.equal(receiptMethodFromPayment("その他"), "");
+  assert.equal(receiptMethodFromPayment(undefined), "");
+});
+
+test("入力：空欄は初期値・おかしい値は null", () => {
+  const fb = { amount: 13500, purpose: "健康増進プログラム利用料（体験）", method: "PayPay", issued: "2026-12-22", suffix: "様" };
+  assert.deepEqual(parseReceiptInput({}, fb), { to: "", suffix: "様", amount: 13500, purpose: fb.purpose, method: "PayPay", issued: "2026-12-22" });
   assert.equal(parseReceiptInput({ amount: "13,500" }, fb)?.amount, 13500);
   assert.equal(parseReceiptInput({ amount: "-1" }, fb), null);
   assert.equal(parseReceiptInput({ amount: "12.5" }, fb), null);
@@ -23,11 +30,15 @@ test("入力：空欄の宛名・金額は初期値・おかしい値は null", 
   assert.equal(parseReceiptInput({ method: "ビットコイン" }, fb), null);
   assert.equal(parseReceiptInput({ issued: "2026/12/22" }, fb), null);
   assert.equal(parseReceiptInput({ to: "あ".repeat(61) }, fb), null);
+  assert.equal(parseReceiptInput({ method: "" }, fb)?.method, "");
 });
 
 test("日付の表記", () => {
   assert.equal(jstToday(new Date("2026-12-22T16:00:00Z")), "2026-12-23");
   assert.equal(jaDate("2026-12-03"), "2026年12月3日");
+  assert.equal(jaMonth("2026-12"), "2026年12月分");
+  assert.equal(isYm("2026-12"), true);
+  assert.equal(isYm("2026-13"), false);
 });
 
 test("作れる人：管理者と野口さんだけ", async () => {

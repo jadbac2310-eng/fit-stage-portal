@@ -1,3 +1,4 @@
+import { canIssueReceipt } from "@/lib/receipt-access";
 import Link from "next/link";
 import { ChevronRight, Send } from "lucide-react";
 import { getCurrentMember } from "@/lib/members";
@@ -83,7 +84,7 @@ export default async function GuidePage() {
   const isAdmin = me?.isAdmin ?? false;
   const t = makeT(lang);
   const en = lang === "en";
-  const groups = visibleNavGroups(isAdmin, me?.isOwner ?? false).map((g) => ({ ...g, items: g.items.filter((n) => n.href !== "/guide") }));
+  const groups = visibleNavGroups(isAdmin, me?.isOwner ?? false, canIssueReceipt(me)).map((g) => ({ ...g, items: g.items.filter((n) => n.href !== "/guide") }));
 
   return (
     <div className="p-4 md:p-6 max-w-3xl mx-auto pb-10 space-y-4">

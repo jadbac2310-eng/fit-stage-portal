@@ -17,6 +17,9 @@ const EXACT: Record<string, string> = {
   "この方は、もう体験予約済みか入会済みです（体験レッスンの画面で確かめてください）": "This person already has a trial booked or has joined. Please check the trial lessons page.",
   "管理者のみ操作できます": "Only an admin can do this.",
   // 領収書（2026-12-22）
+  "入金の記録が見つかりません。画面を読み込み直してください": "Payment record not found. Please reload the page.",
+  "金額が0円の入金には、領収書は出せません": "No receipt for a payment of ¥0.",
+  "金額が0円の請求書には、領収書は出せません": "No receipt for an invoice of ¥0.",
   "領収書を作れるのは、管理者と野口さんです": "Only admins and Aimi can make receipts.",
   "キャンセルした回には、領収書は出せません": "A receipt can't be issued for a cancelled session.",
   "FCT のお客さまの回は、FCT からお金が入るため領収書は出せません": "No receipt for FCT clients: FCT pays for these sessions.",

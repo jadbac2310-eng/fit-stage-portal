@@ -10,6 +10,7 @@ import type { Receivable } from "@/lib/payments-types";
 import { SOURCE_TYPE_LABEL, PAYMENT_METHODS, type PaymentSourceType } from "@/lib/payments-types";
 import { paymentFee, feeRate, isUnknownCard } from "@/lib/payment-fees";
 import { recordPaymentAction, recordPaymentsBulkAction, unrecordPaymentAction } from "./actions";
+import { ReceiptButton } from "@/components/receipt/receipt-button";
 import { PageTitle, tabsWrap, tabButton, tabCount } from "@/components/ui/page-title";
 
 function yen(n: number) { return `¥${Math.round(n).toLocaleString("ja-JP")}`; }
@@ -215,7 +216,7 @@ function BulkPaymentForm({ items, onClose }: { items: Receivable[]; onClose: () 
   );
 }
 
-function Row({ item }: { item: Receivable }) {
+function Row({ item, canEdit }: { item: Receivable; canEdit: boolean }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const { locked: removing, run: runRemove } = useSubmitLock();
@@ -254,13 +255,13 @@ function Row({ item }: { item: Receivable }) {
                 {item.payment && item.payment.amount !== item.amount ? ` ・ ${yen(item.payment.amount)}` : ""}
                 {item.payment?.note ? ` ・ ${item.payment.note}` : ""}
               </p>
-              {fee > 0 && (
+              {canEdit && fee > 0 && (
                 <p className="text-[11px] text-gray-500 mt-0.5">
                   手数料 <span className="text-rose-600 font-semibold tabular-nums">−{yen(fee)}</span>
                   　手残り <span className="text-gray-900 font-semibold tabular-nums">{yen((item.payment?.amount ?? item.amount) - fee)}</span>
                 </p>
               )}
-              {isUnknownCard(item.payment?.method) && (
+              {canEdit && isUnknownCard(item.payment?.method) && (
                 <p className="text-[11px] text-amber-700 mt-0.5">
                   ⚠ カードの種類が未設定です。タッチかキー入力を選び直すと手数料に反映されます。
                 </p>
@@ -270,7 +271,10 @@ function Row({ item }: { item: Receivable }) {
         </div>
         <div className="flex flex-col items-end gap-1.5 flex-shrink-0">
           <span className="text-base font-bold text-gray-900 tabular-nums">{yen(item.amount)}</span>
-          {paid ? (
+          {paid && item.payment && (
+            <ReceiptButton kind="payment" id={item.payment.id} label={item.label} date={item.date} />
+          )}
+          {!canEdit ? null : paid ? (
             <div className="flex items-center gap-1">
               <button onClick={() => setOpen((v) => !v)} className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition" aria-label="編集"><Pencil size={13} /></button>
               <button onClick={unrecord} disabled={removing} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition disabled:opacity-50" aria-label="取消">
@@ -284,13 +288,13 @@ function Row({ item }: { item: Receivable }) {
           )}
         </div>
       </div>
-      {open && <PaymentForm item={item} onClose={() => setOpen(false)} />}
+      {canEdit && open && <PaymentForm item={item} onClose={() => setOpen(false)} />}
     </div>
   );
 }
 
 // ─── 顧客・法人ごとにまとめた1グループ（1レッスンごとに行が並んで埋もれるのを防ぐ） ───
-function CustomerPaymentGroup({ billerName, items }: { billerName: string; items: Receivable[] }) {
+function CustomerPaymentGroup({ billerName, items, canEdit }: { billerName: string; items: Receivable[]; canEdit: boolean }) {
   const unpaid = items.filter((r) => !r.payment);
   // 常に閉じた状態で開く。1件のグループだけ開いておくと、他の画面から戻るたびに
   // そこが開いて見えて一覧が揃わないため、件数に関わらず畳んでおく。
@@ -316,7 +320,7 @@ function CustomerPaymentGroup({ billerName, items }: { billerName: string; items
       </button>
       {expanded && (
         <div className="border-t border-gray-100 px-3 py-2.5 space-y-2 bg-white/60">
-          {unpaid.length > 1 && (
+          {canEdit && unpaid.length > 1 && (
             bulkOpen ? (
               <BulkPaymentForm items={unpaid} onClose={() => setBulkOpen(false)} />
             ) : (
@@ -328,7 +332,7 @@ function CustomerPaymentGroup({ billerName, items }: { billerName: string; items
               </button>
             )
           )}
-          {items.map((r) => <Row key={`${r.sourceType}-${r.sourceId}`} item={r} />)}
+          {items.map((r) => <Row key={`${r.sourceType}-${r.sourceId}`} item={r} canEdit={canEdit} />)}
         </div>
       )}
     </div>
@@ -336,11 +340,13 @@ function CustomerPaymentGroup({ billerName, items }: { billerName: string; items
 }
 
 export function PaymentsClient({
-  receivables, month, billerMap = {},
+  receivables, month, billerMap = {}, canEdit = true,
 }: {
   receivables: Receivable[];
   month: string;
   billerMap?: Record<string, { id: string; name: string }>;
+  /** 入金の記録を付けられるか（管理者）。野口さんは見るのと領収書だけ（2026-12-22） */
+  canEdit?: boolean;
 }) {
   const router = useRouter();
   const options = useMemo(() => monthOptions(), []);
@@ -384,7 +390,7 @@ export function PaymentsClient({
     <div className="p-4 md:p-6 max-w-2xl mx-auto pb-10">
       <PageTitle
         title="入金管理"
-        sub="売上（回数券・月額プラン・都度払い・体験レッスン・入会金）の入金状況を管理します"
+        sub="売上（回数券・月額プラン・都度払い・体験レッスン・入会金）の入金状況を管理します。入金済みの行の「領収書」から、領収書のPDFを作れます"
       />
 
       <div className="flex items-center gap-3 mb-4">
@@ -418,7 +424,7 @@ export function PaymentsClient({
       </div>
 
       {/* カード手数料。かかっている月だけ出す */}
-      {feeTotal > 0 && (
+      {canEdit && feeTotal > 0 && (
         <div className="bg-white rounded-2xl border border-gray-200 p-3 mb-4 flex items-center gap-3">
           <CreditCard size={16} className="text-rose-500 flex-shrink-0" />
           <div className="flex-1 min-w-0">
@@ -431,7 +437,7 @@ export function PaymentsClient({
           </div>
         </div>
       )}
-      {unknownCards > 0 && (
+      {canEdit && unknownCards > 0 && (
         <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 mb-4">
           カードの種類が未設定の入金が{unknownCards}件あります。タッチかキー入力を選び直すと手数料に反映されます。
         </p>
@@ -457,7 +463,7 @@ export function PaymentsClient({
       ) : (
         <div className="space-y-2">
           {groups.map((g) => (
-            <CustomerPaymentGroup key={g.key} billerName={g.billerName} items={g.items} />
+            <CustomerPaymentGroup key={g.key} billerName={g.billerName} items={g.items} canEdit={canEdit} />
           ))}
         </div>
       )}

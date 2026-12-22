@@ -1,5 +1,6 @@
 "use client";
 
+import { ReceiptButton } from "@/components/receipt/receipt-button";
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -232,6 +233,7 @@ export function InvoicesClient({
               <p className={`hidden sm:block text-base font-bold ${d ? "text-gray-500" : "text-gray-800"}`}>{yen(inv.total)}</p>
               <ChevronRight size={16} className="hidden sm:block text-gray-400 group-hover:text-blue-500 transition flex-shrink-0" />
             </Link>
+            {inv.total > 0 && <ReceiptButton kind="invoice" id={inv.customerId} month={month} />}
             <DoneButton done={d} onClick={() => toggleDone(inv.customerId, inv.customerName)} />
             </div>
             );

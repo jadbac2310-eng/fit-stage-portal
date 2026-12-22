@@ -1,8 +1,6 @@
 import { getTrialLessons } from "@/lib/trial-lessons";
 import { getCustomers } from "@/lib/customers";
 import { getMembers, getCurrentMember } from "@/lib/members";
-import { canIssueReceipt } from "@/lib/receipt-access";
-import { ReceiptAccessProvider } from "@/components/receipt/receipt-access";
 import { canReception } from "@/lib/pipeline-access";
 import { getRentalGyms } from "@/lib/rental-gyms";
 import { getStores } from "@/lib/stores";
@@ -51,26 +49,24 @@ export default async function TrialLessonsPage({
     };
   }
   return (
-    <ReceiptAccessProvider allowed={canIssueReceipt(currentMember)}>
-      <TrialLessonsClient
-        lessons={lessons}
-        customers={customers}
-        members={members}
-        rentalGyms={rentalGyms}
-        stores={stores}
-        fctStores={fctStores}
-        avenirStores={avenirStores}
-        venueFees={venueFees}
-        isAdmin={currentMember?.isAdmin ?? false}
-        canEdit={canReception(currentMember)}
-        currentMemberId={currentMember?.id}
-        initialSearch={q ?? ""}
-        openReportId={report}
-        mailFrom={isMailConfigured("store") ? mailFromAddress("store") : null}
-        mailSent={mailSent}
-        confirmInfo={confirmInfo}
-        pendingConsents={countPendingConsents(consents.records)}
-      />
-    </ReceiptAccessProvider>
+    <TrialLessonsClient
+      lessons={lessons}
+      customers={customers}
+      members={members}
+      rentalGyms={rentalGyms}
+      stores={stores}
+      fctStores={fctStores}
+      avenirStores={avenirStores}
+      venueFees={venueFees}
+      isAdmin={currentMember?.isAdmin ?? false}
+      canEdit={canReception(currentMember)}
+      currentMemberId={currentMember?.id}
+      initialSearch={q ?? ""}
+      openReportId={report}
+      mailFrom={isMailConfigured("store") ? mailFromAddress("store") : null}
+      mailSent={mailSent}
+      confirmInfo={confirmInfo}
+      pendingConsents={countPendingConsents(consents.records)}
+    />
   );
 }

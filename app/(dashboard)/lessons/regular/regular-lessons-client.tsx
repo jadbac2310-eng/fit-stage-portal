@@ -29,7 +29,6 @@ import { createLessonAction, createLessonsAction, updateLessonAction, deleteLess
 import { cn } from "@/lib/cn";
 import { useSubmitLock } from "@/lib/use-submit-lock";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
-import { ReceiptButton } from "@/components/receipt/receipt-button";
 import { Spinner } from "@/components/ui/spinner";
 import { AuthorStamp } from "@/components/ui/author-stamp";
 import { CustomerPicker } from "@/components/ui/customer-picker";
@@ -1417,9 +1416,6 @@ function LessonItem({ lesson, customers, members, sessionPasses, customerPlans, 
         />
       </div>
       <div className="flex items-center gap-1 flex-shrink-0">
-        {lesson.status !== "cancelled" && courseToPaymentType(lesson.course) === "single" && !isFreeLesson(lesson.course) && (
-          <ReceiptButton kind="lesson" id={lesson.id} variant="icon" />
-        )}
         {canEdit && (
           <>
           <button onClick={() => setEditing(true)}

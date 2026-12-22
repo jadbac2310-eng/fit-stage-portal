@@ -42,6 +42,7 @@ import { tieredLessonPricesAll } from "@/lib/session-tiers";
 import { companyStats } from "@/lib/company-stats";
 import { CompanyCard } from "./company-card";
 import { MenuTiles, QuickLinks } from "./menu-tiles";
+import { canIssueReceipt } from "@/lib/receipt-access";
 import { SectionBox } from "@/components/ui/section-box";
 import { Suspense } from "react";
 import { CommissionTodoBox, CommissionTodoSkeleton } from "./commission-todo-box";
@@ -275,7 +276,7 @@ export default async function DashboardPage({
           <QuickLinks isAdmin={currentMember?.isAdmin ?? false} lang={lang} />
 
           {/* メニュー（目次と同じ行き先をタイルで） */}
-          <MenuTiles isAdmin={currentMember?.isAdmin ?? false} isOwner={currentMember?.isOwner ?? false} lang={lang} />
+          <MenuTiles isAdmin={currentMember?.isAdmin ?? false} isOwner={currentMember?.isOwner ?? false} canReceipt={canIssueReceipt(currentMember)} lang={lang} />
 
           {/* 今月の自分 */}
           <SectionBox title={t("今月の自分", "My month")} action={{ label: t("歩合の内訳", "Commission details"), href: "/commissions" }}>

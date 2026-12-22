@@ -1,5 +1,6 @@
 import { DrawerLayout } from "@/components/layout/drawer-layout";
 import { getCurrentMember, getSessionMember, needsMfa } from "@/lib/members";
+import { canIssueReceipt } from "@/lib/receipt-access";
 import { redirect } from "next/navigation";
 import { DeployGuard } from "@/components/layout/deploy-guard";
 import { LangProvider } from "@/components/i18n/lang-provider";
@@ -25,6 +26,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       avatarUrl={currentMember?.avatarUrl}
       isAdmin={currentMember?.isAdmin ?? false}
       isOwner={currentMember?.isOwner ?? false}
+      canReceipt={canIssueReceipt(currentMember)}
       todayLabel={todayLabel}
     >
       {children}

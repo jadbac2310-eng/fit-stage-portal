@@ -8,19 +8,18 @@ import { makeT } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { RECEIPT_METHODS, RECEIPT_SUFFIXES, jstToday, type ReceiptDefaults, type ReceiptKind } from "@/lib/receipts-types";
 import { getReceiptDefaultsAction } from "@/app/(dashboard)/receipts/actions";
-import { useCanIssueReceipt } from "./receipt-access";
 
 const METHOD_EN: Record<string, string> = { "": "(not shown)", 現金: "Cash", PayPay: "PayPay", クレジットカード: "Credit card", 銀行振込: "Bank transfer" };
 
 /**
- * 1回分の領収書（2026-12-22 尚樹「領収書ボタンつけて」）。管理者と野口さんに出す（lib/receipt-access.ts。
- * ページが ReceiptAccessProvider で渡す。渡していない画面では出ない）。
- * 押すと宛名・金額・但し書き・お支払い方法・発行日を確かめる画面が開き、「PDFを開く」で
- * /receipts/pdf がPDFを返す。宛名は空欄のままでもよい（手書き・あとで聞く用）。
+ * 領収書のボタン（lib/receipts-types.ts）。入金管理の「入金済み」の行と、請求書の画面に置く。
+ * 押すと宛名・金額・但し書き・お支払い方法・発行日を確かめる画面が開き、「PDFを開く」で /receipts/pdf がPDFを返す。
+ * 宛名は空欄のままでもよい。置いた画面がすでに見られる人を絞っているので、ここでは確かめない（サーバーで確かめる）。
  */
-export function ReceiptButton({ kind, id, variant = "text" }: { kind: ReceiptKind; id: string; variant?: "text" | "icon" }) {
+export function ReceiptButton({ kind, id, month, label, date, variant = "text" }: {
+  kind: ReceiptKind; id: string; month?: string; label?: string; date?: string; variant?: "text" | "icon";
+}) {
   const tt = makeT(useLang());
-  const allowed = useCanIssueReceipt();
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -35,11 +34,11 @@ export function ReceiptButton({ kind, id, variant = "text" }: { kind: ReceiptKin
   async function start() {
     setOpen(true); setError(""); setLoading(true);
     try {
-      const r = await getReceiptDefaultsAction(kind, id);
+      const r = await getReceiptDefaultsAction(kind, id, { month, label, date });
       if (!r.ok) { setError(r.error); return; }
       setD(r.data);
       setTo(""); setSuffix(r.data.suffix); setAmount(String(r.data.amount)); setPurpose(r.data.purpose);
-      setMethod(""); setIssued(jstToday());
+      setMethod(r.data.method); setIssued(r.data.issued);
     } catch {
       setError(tt("読み込めませんでした。時間をおいて試してください", "Couldn't load. Please try again."));
     } finally {
@@ -49,8 +48,7 @@ export function ReceiptButton({ kind, id, variant = "text" }: { kind: ReceiptKin
 
   const amountNum = Number(amount.replace(/[,\s円¥]/g, ""));
   const amountOk = Number.isInteger(amountNum) && amountNum > 0;
-  if (!allowed) return null;
-  const url = d ? `/receipts/pdf?${new URLSearchParams({ kind, id, to, suffix, amount: String(amountNum), purpose, method, issued })}` : "#";
+  const url = d ? `/receipts/pdf?${new URLSearchParams({ kind, id, ...(month ? { month } : {}), ...(label ? { label } : {}), ...(date ? { d: date } : {}), to, suffix, amount: String(amountNum), purpose, method, issued })}` : "#";
 
   return (
     <>
@@ -81,7 +79,7 @@ export function ReceiptButton({ kind, id, variant = "text" }: { kind: ReceiptKin
             {!loading && !error && d && (
               <div className="space-y-3 text-sm">
                 <p className="text-xs text-gray-500">
-                  {d.customerName}　{new Date(d.serviceDate).toLocaleDateString("ja-JP", { timeZone: "Asia/Tokyo" })}　No. {d.number}
+                  {d.customerName}　{d.dateLabel}　No. {d.number}
                 </p>
                 <label className="block">
                   <span className="text-xs font-semibold text-gray-600">{tt("宛名（空欄でも作れます）", "Addressee (can be left blank)")}</span>
@@ -124,7 +122,7 @@ export function ReceiptButton({ kind, id, variant = "text" }: { kind: ReceiptKin
                     amountOk && issued ? "bg-gray-900 hover:bg-gray-700" : "bg-gray-300 pointer-events-none")}>
                   <ExternalLink size={14} />{tt("PDFを開く", "Open PDF")}
                 </a>
-                <p className="text-xs text-gray-400">{tt("同じ回は、何度作っても同じ番号になります。", "The same session always gets the same number.")}</p>
+                <p className="text-xs text-gray-400">{tt("同じ入金・同じ請求書は、何度作っても同じ番号になります。", "The same payment or invoice always gets the same number.")}</p>
               </div>
             )}
           </div>

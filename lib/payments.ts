@@ -57,6 +57,13 @@ async function getPaymentsUncached(): Promise<Payment[]> {
   return (data as DbRow[]).map(fromDb);
 }
 
+/** 入金の記録を1件読む（領収書用。2026-12-22）。無ければ null */
+export async function getPaymentById(id: string): Promise<Payment | null> {
+  const { data, error } = await createAdminClient().from("payments").select("*").eq("id", id).maybeSingle();
+  if (error) throw error;
+  return data ? fromDb(data as DbRow) : null;
+}
+
 /**
  * 指定した売上項目のうち、入金の記録があるものの id を返す（スケジュールの「未払い」表示用。2026-11-22）。
  * 全件は読まず、渡した id だけを引く。読めなかったときは全部「入金済み」として返す

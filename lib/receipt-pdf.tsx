@@ -50,7 +50,7 @@ export interface ReceiptPdfData {
   amount: number;
   purpose: string;
   method: string;
-  serviceDateLabel: string;
+  dateLabel: string;
   tax: { rate: number; net: number; tax: number; gross: number };
   issuer: { name: string; contact?: string; registrationNumber?: string; address: string; tel: string; email: string };
 }
@@ -85,12 +85,12 @@ export function ReceiptDocument(d: ReceiptPdfData) {
         <View style={s.table}>
           <View style={[s.tr, { borderTopWidth: 0 }]}>
             <Text style={[s.cLabel, s.th]}>内容</Text>
-            <Text style={[s.cDate, s.th]}>実施日</Text>
+            <Text style={[s.cDate, s.th]}>日付</Text>
             <Text style={[s.cAmount, s.th]}>金額（税込）</Text>
           </View>
           <View style={s.tr}>
             <Text style={s.cLabel}>{d.purpose}</Text>
-            <Text style={s.cDate}>{d.serviceDateLabel}</Text>
+            <Text style={s.cDate}>{d.dateLabel}</Text>
             <Text style={s.cAmount}>{yen(d.amount)}</Text>
           </View>
           <View style={s.tr}>

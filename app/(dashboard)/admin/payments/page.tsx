@@ -1,4 +1,5 @@
-import { getCurrentIsAdmin } from "@/lib/members";
+import { getCurrentMember } from "@/lib/members";
+import { canIssueReceipt } from "@/lib/receipt-access";
 import { getCustomers } from "@/lib/customers";
 import { getAllSessionPasses } from "@/lib/session-passes";
 import { getAllCustomerPlans } from "@/lib/customer-plans";
@@ -23,8 +24,10 @@ export default async function PaymentsPage({
 }: {
   searchParams: Promise<{ month?: string }>;
 }) {
-  const isAdmin = await getCurrentIsAdmin();
-  if (!isAdmin) {
+  // 管理者のほか、領収書を作れる人（野口さん）も開ける。野口さんは見るのと領収書だけ（入金の記録は付けられない。2026-12-22）
+  const me = await getCurrentMember();
+  const isAdmin = !!me?.isAdmin;
+  if (!canIssueReceipt(me)) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] gap-3">
         <p className="text-4xl">🔒</p>
@@ -68,6 +71,7 @@ export default async function PaymentsPage({
       receivables={receivables}
       month={month}
       billerMap={billerMap}
+      canEdit={isAdmin}
     />
   );
 }

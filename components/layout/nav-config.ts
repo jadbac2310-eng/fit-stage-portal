@@ -42,6 +42,8 @@ export type NavNode = {
   adminOnly?: boolean;
   /** 代表（オーナー）だけに出す（2026-12-21 契約管理） */
   ownerOnly?: boolean;
+  /** 管理者でなくても、領収書を作れる人（lib/receipt-access.ts）には出す（2026-12-22 入金） */
+  receiptAccess?: boolean;
   /** 外部サイト（別タブで開く。目次の選択中・パンくずには使わない） */
   external?:  boolean;
   /** 何がある画面か（ひとこと）。目次のマウスを乗せたときと「ポータルの地図」（/guide）に出す */
@@ -110,7 +112,7 @@ export const NAV_GROUPS: NavGroup[] = [
   { title: "お金", en: "Money", items: [
     { label: "歩合", en: "Commission",           href: "/commissions",     icon: PiggyBank, desc: "トレーナーごとの歩合（報酬）と明細", descEn: "Trainer commission and statements" },
     { label: "請求書", en: "Invoices",         href: "/invoices",        icon: Receipt,   adminOnly: true, desc: "お客様ごとの月の請求書を出す" },
-    { label: "入金", en: "Payments",           href: "/admin/payments",  icon: Wallet,    adminOnly: true, desc: "売上の入金が済んだかを確かめる" },
+    { label: "入金", en: "Payments",           href: "/admin/payments",  icon: Wallet,    adminOnly: true, receiptAccess: true, desc: "売上の入金が済んだかを確かめる。入金済みの行から領収書を作る", descEn: "Check payments. Make receipts from paid rows" },
     { label: "単発の仕事", en: "One-off jobs",     href: "/side-jobs",       icon: Hammer,    adminOnly: true, desc: "マシン設置など、レッスン以外の仕事" },
     { label: "経営の数字", en: "Business numbers",     href: "/admin/dashboard", icon: LineChart, adminOnly: true, desc: "全体の売上・支払い・利益" },
   ] },
@@ -131,9 +133,9 @@ export const NAV_GROUPS: NavGroup[] = [
 ];
 
 /** 見せてよい項目だけにしたまとまり（空になったまとまりは出さない） */
-export function visibleNavGroups(isAdmin: boolean, isOwner = false): NavGroup[] {
+export function visibleNavGroups(isAdmin: boolean, isOwner = false, canReceipt = false): NavGroup[] {
   return NAV_GROUPS
-    .map((g) => ({ ...g, items: g.items.filter((n) => !n.hidden && (!n.adminOnly || isAdmin) && (!n.ownerOnly || isOwner)) }))
+    .map((g) => ({ ...g, items: g.items.filter((n) => !n.hidden && (!n.adminOnly || isAdmin || (n.receiptAccess && canReceipt)) && (!n.ownerOnly || isOwner)) }))
     .filter((g) => g.items.length > 0);
 }
 
