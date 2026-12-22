@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { renderToBuffer } from "@react-pdf/renderer";
 import { getCurrentMember } from "@/lib/members";
+import { canIssueReceipt } from "@/lib/receipt-access";
 import { loadReceiptDefaults } from "@/lib/receipts";
 import { parseReceiptInput, jaDate, jstToday, type ReceiptKind } from "@/lib/receipts-types";
 import { ReceiptDocument } from "@/lib/receipt-pdf";
@@ -10,10 +11,10 @@ import { logActivity } from "@/lib/activity-logs";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-/** 1回分の領収書PDF（管理者だけ。金額は管理者だけが見る決まりのため） */
+/** 1回分の領収書PDF（管理者と野口さん。lib/receipt-access.ts） */
 export async function GET(req: NextRequest) {
   const member = await getCurrentMember();
-  if (!member?.isAdmin) return new Response("権限がありません", { status: 403 });
+  if (!canIssueReceipt(member)) return new Response("権限がありません", { status: 403 });
 
   const q = req.nextUrl.searchParams;
   const kind = q.get("kind");

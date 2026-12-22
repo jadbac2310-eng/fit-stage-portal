@@ -8,16 +8,19 @@ import { makeT } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { RECEIPT_METHODS, RECEIPT_SUFFIXES, jstToday, type ReceiptDefaults, type ReceiptKind } from "@/lib/receipts-types";
 import { getReceiptDefaultsAction } from "@/app/(dashboard)/receipts/actions";
+import { useCanIssueReceipt } from "./receipt-access";
 
 const METHOD_EN: Record<string, string> = { "": "(not shown)", 現金: "Cash", PayPay: "PayPay", クレジットカード: "Credit card", 銀行振込: "Bank transfer" };
 
 /**
- * 1回分の領収書（2026-12-22 尚樹「領収書ボタンつけて」）。管理者だけに出す。
+ * 1回分の領収書（2026-12-22 尚樹「領収書ボタンつけて」）。管理者と野口さんに出す（lib/receipt-access.ts。
+ * ページが ReceiptAccessProvider で渡す。渡していない画面では出ない）。
  * 押すと宛名・金額・但し書き・お支払い方法・発行日を確かめる画面が開き、「PDFを開く」で
  * /receipts/pdf がPDFを返す。宛名は空欄のままでもよい（手書き・あとで聞く用）。
  */
 export function ReceiptButton({ kind, id, variant = "text" }: { kind: ReceiptKind; id: string; variant?: "text" | "icon" }) {
   const tt = makeT(useLang());
+  const allowed = useCanIssueReceipt();
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -46,6 +49,7 @@ export function ReceiptButton({ kind, id, variant = "text" }: { kind: ReceiptKin
 
   const amountNum = Number(amount.replace(/[,\s円¥]/g, ""));
   const amountOk = Number.isInteger(amountNum) && amountNum > 0;
+  if (!allowed) return null;
   const url = d ? `/receipts/pdf?${new URLSearchParams({ kind, id, to, suffix, amount: String(amountNum), purpose, method, issued })}` : "#";
 
   return (

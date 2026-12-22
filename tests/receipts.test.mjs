@@ -29,3 +29,11 @@ test("日付の表記", () => {
   assert.equal(jstToday(new Date("2026-12-22T16:00:00Z")), "2026-12-23");
   assert.equal(jaDate("2026-12-03"), "2026年12月3日");
 });
+
+test("作れる人：管理者と野口さんだけ", async () => {
+  const { canIssueReceipt } = await jiti.import("../lib/receipt-access.ts");
+  assert.equal(canIssueReceipt({ id: "x", isAdmin: true }), true);
+  assert.equal(canIssueReceipt({ id: "f8f24131-e149-47bb-99d1-cff42d8f9640" }), true);
+  assert.equal(canIssueReceipt({ id: "cf37ac25-d239-4173-9a99-d9b4791dd483" }), false); // サム
+  assert.equal(canIssueReceipt(null), false);
+});

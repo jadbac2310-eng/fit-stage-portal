@@ -1,6 +1,8 @@
 import { getLessons } from "@/lib/lessons";
 import { getCustomers } from "@/lib/customers";
 import { getMembers, getCurrentMember } from "@/lib/members";
+import { canIssueReceipt } from "@/lib/receipt-access";
+import { ReceiptAccessProvider } from "@/components/receipt/receipt-access";
 import { getAllSessionPasses } from "@/lib/session-passes";
 import { getAllCustomerPlans } from "@/lib/customer-plans";
 import { getRentalGyms } from "@/lib/rental-gyms";
@@ -40,22 +42,24 @@ export default async function RegularLessonsPage({
   const paid = await getPaidSourceIds("session_pass", candidates);
   const unpaidPassIds = candidates.filter((id) => !paid.has(id));
   return (
-    <RegularLessonsClient
-      unpaidPassIds={unpaidPassIds}
-      lessons={lessons}
-      customers={customers}
-      members={members}
-      sessionPasses={sessionPasses}
-      customerPlans={customerPlans}
-      rentalGyms={rentalGyms}
-      stores={stores}
-      fctStores={fctStores}
-      avenirStores={avenirStores}
-      venueFees={venueFees}
-      trialLessons={trialLessons}
-      isAdmin={member?.isAdmin ?? false}
-      currentMemberId={member?.id}
-      initialSearch={q ?? ""}
-    />
+    <ReceiptAccessProvider allowed={canIssueReceipt(member)}>
+      <RegularLessonsClient
+        unpaidPassIds={unpaidPassIds}
+        lessons={lessons}
+        customers={customers}
+        members={members}
+        sessionPasses={sessionPasses}
+        customerPlans={customerPlans}
+        rentalGyms={rentalGyms}
+        stores={stores}
+        fctStores={fctStores}
+        avenirStores={avenirStores}
+        venueFees={venueFees}
+        trialLessons={trialLessons}
+        isAdmin={member?.isAdmin ?? false}
+        currentMemberId={member?.id}
+        initialSearch={q ?? ""}
+      />
+    </ReceiptAccessProvider>
   );
 }

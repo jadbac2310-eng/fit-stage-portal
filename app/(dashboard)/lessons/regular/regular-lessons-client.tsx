@@ -1417,7 +1417,7 @@ function LessonItem({ lesson, customers, members, sessionPasses, customerPlans, 
         />
       </div>
       <div className="flex items-center gap-1 flex-shrink-0">
-        {isAdmin && lesson.status !== "cancelled" && courseToPaymentType(lesson.course) === "single" && !isFreeLesson(lesson.course) && (
+        {lesson.status !== "cancelled" && courseToPaymentType(lesson.course) === "single" && !isFreeLesson(lesson.course) && (
           <ReceiptButton kind="lesson" id={lesson.id} variant="icon" />
         )}
         {canEdit && (
