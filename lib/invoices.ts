@@ -35,7 +35,7 @@ export const TAX_RATE = 10;
  * 「都度」「月4回」などの支払い方法は金額で分かるため書かない。
  * 店舗はいちばん多く、わざわざ断る必要がないので無印にする。
  */
-function deliveryLabel(mode: DeliveryMode): string {
+export function deliveryLabel(mode: DeliveryMode): string {
   return mode === "store" ? PROGRAM_LABEL : `${PROGRAM_LABEL}（${DELIVERY_MODE_LABEL[mode]}）`;
 }
 

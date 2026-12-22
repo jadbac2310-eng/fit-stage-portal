@@ -31,6 +31,7 @@ import { cn } from "@/lib/cn";
 import { useSubmitLock } from "@/lib/use-submit-lock";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { ConfirmMailSheet, ConfirmedBadge, type TrialConfirmInfo } from "./confirm-mail-sheet";
+import { ReceiptButton } from "@/components/receipt/receipt-button";
 import { Spinner } from "@/components/ui/spinner";
 import { assertActionOk, type ActionResult } from "@/lib/action-result";
 import { Confetti } from "@/components/ui/confetti";
@@ -929,6 +930,7 @@ function LessonRow({ lesson, customers, members, rentalGyms, stores, fctStores, 
               {tt("契約結果", "Result")}
             </button>
           )}
+          {isAdmin && lesson.status !== "cancelled" && <ReceiptButton kind="trial" id={lesson.id} />}
           {canEdit && (
             <button onClick={() => setMode("edit")}
               className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition">
@@ -1062,6 +1064,7 @@ function LessonCard({ lesson, customers, members, rentalGyms, stores, fctStores,
             {tt("契約結果", "Result")}
           </button>
         )}
+        {isAdmin && lesson.status !== "cancelled" && <ReceiptButton kind="trial" id={lesson.id} />}
         {canEdit && (
           <button onClick={() => setMode("edit")}
             className="flex items-center gap-1 text-xs text-gray-600 hover:text-blue-600 font-medium bg-gray-50 hover:bg-blue-50 border border-gray-200 hover:border-blue-300 px-2.5 py-1.5 rounded-lg transition">
