@@ -77,7 +77,7 @@ function FctBadge() {
   );
 }
 
-function StatusBadge({ status }: { status: CustomerStatus }) {
+export function StatusBadge({ status }: { status: CustomerStatus }) {
   const lang = useLang();
   return (
     <span className={cn("inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium", statusColor(status))}>
@@ -89,7 +89,7 @@ function StatusBadge({ status }: { status: CustomerStatus }) {
 // ─── ステータス変更セレクト（管理者のみ） ─────────────
 const STATUS_OPTIONS: CustomerStatus[] = ["trial", "pending", "active", "lost", "inactive"];
 
-function StatusSelect({ customerId, status }: { customerId: string; status: CustomerStatus }) {
+export function StatusSelect({ customerId, status }: { customerId: string; status: CustomerStatus }) {
   const router = useRouter();
   const lang = useLang();
   const [open, setOpen] = useState(false);
@@ -150,7 +150,7 @@ function StatusSelect({ customerId, status }: { customerId: string; status: Cust
 }
 
 // ─── フォーム ─────────────────────────────────────────
-function CustomerForm({
+export function CustomerForm({
   defaultValues,
   isEdit = false,
   members,

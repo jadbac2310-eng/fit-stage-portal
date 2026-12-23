@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertTriangle, Globe, ClipboardCheck, PenLine } from "lucide-react";
+import { AlertTriangle, Globe, ClipboardCheck, PenLine, UserPlus } from "lucide-react";
 import { makeT, type Lang } from "@/lib/i18n";
 
 /**
@@ -9,6 +9,7 @@ import { makeT, type Lang } from "@/lib/i18n";
  *   ① HPの体験予約フォーム → 自動で顧客と体験ができる（app/api/reserve-webhook）
  *   ② 同意の記録の「体験レッスンを登録」 → 同意のリンクで届いた人（master/consents/actions.ts）
  *   ③ 体験レッスンの画面の「追加」 → 手で全部入れる。同意の記録は残らない（lessons/trial/actions.ts）
+ *   ④ 新規のお客さま（/leads）の行の「顧客と体験を登録」 → WhatsApp・LINE・メールで来た人（2026-12-21〜。2026-12-23 にこの箱にも足した）
  * 体験レッスンの画面・ポータルの地図に置く。pendingConsents は「同意は届いたのに、体験がまだ登録されていない」件数。
  * 道を足したり変えたら、ここと AGENTS.md の「体験の入れ方」を直す。
  */
@@ -27,8 +28,14 @@ export function TrialEntryGuide({ lang = "ja", pendingConsents = 0, compact = fa
       link: { href: "/master/consents", label: t("同意の記録へ", "Consent records") },
     },
     {
+      icon: UserPlus,
+      title: t("③ 「新規のお客さま」に出ている人（WhatsApp・LINE・メール）", "③ Someone in New clients (WhatsApp, LINE, email)"),
+      how: t("「新規のお客さま」でその人の行の「顧客と体験を登録」。届いた名前・電話・メールが最初から入ります（LINE の表示名は本名に直す）。", "In New clients, press \"Add as client + trial\" on their row. Name, phone and email are filled in (change a LINE display name to their real name)."),
+      link: { href: "/leads", label: t("新規のお客さまへ", "New clients") },
+    },
+    {
       icon: PenLine,
-      title: t("③ 電話・紹介・その場で決まった", "③ Decided by phone, referral or in person"),
+      title: t("④ 電話・紹介・その場で決まった", "④ Decided by phone, referral or in person"),
       how: t("この画面の「体験レッスンを追加」で入れる。リストにいない新しいお客様は、その中の「＋ 新しいお客様を登録する」で。同意の記録は残らないので、できれば同意のリンクも送る。", "Use \"Add trial lesson\" on this screen. For a new client, use \"+ Register a new client\" inside it. No consent is recorded, so send the consent link too if you can."),
       link: { href: "/send?type=agree", label: t("同意のリンクを送る", "Send consent link") },
     },
@@ -36,7 +43,7 @@ export function TrialEntryGuide({ lang = "ja", pendingConsents = 0, compact = fa
 
   return (
     <div className="bg-white rounded-2xl border border-gray-200 p-4">
-      <p className="text-sm font-bold text-gray-900">{t("体験の入れ方（3つ）", "How a trial gets in (3 ways)")}</p>
+      <p className="text-sm font-bold text-gray-900">{t("体験の入れ方（4つ）", "How a trial gets in (4 ways)")}</p>
       {!compact && (
         <p className="text-[11px] text-gray-500 mt-0.5">{t("日程が決まったら、その日のうちにポータルへ。入っていない体験は、スケジュールにも歩合にも出ません。", "Enter it the same day the date is set. A trial that isn't entered won't show on the schedule or in commission.")}</p>
       )}

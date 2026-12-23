@@ -21,9 +21,9 @@ export const dynamic = "force-dynamic";
 export default async function TrialLessonsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; report?: string }>;
+  searchParams: Promise<{ q?: string; report?: string; customer?: string }>;
 }) {
-  const [{ q, report }, lessons, customers, members, rentalGyms, stores, fctStores, avenirStores, venueFees, currentMember, mailSent, confirmations, consents] = await Promise.all([
+  const [{ q, report, customer: addFor }, lessons, customers, members, rentalGyms, stores, fctStores, avenirStores, venueFees, currentMember, mailSent, confirmations, consents] = await Promise.all([
     searchParams,
     getTrialLessons(),
     getCustomers(),
@@ -64,6 +64,7 @@ export default async function TrialLessonsPage({
       canEdit={canReception(currentMember)}
       currentMemberId={currentMember?.id}
       initialSearch={q ?? ""}
+      initialAddCustomerId={addFor && customers.some((c) => c.id === addFor) ? addFor : undefined}
       openReportId={report}
       mailFrom={isMailConfigured("store") ? mailFromAddress("store") : null}
       mailSent={mailSent}

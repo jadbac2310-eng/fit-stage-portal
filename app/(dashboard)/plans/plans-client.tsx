@@ -370,7 +370,7 @@ function SessionPassItem({ pass, sessionPassPriceMap, isAdmin, memberNames }: {
 }
 
 // ─── 回数券一覧（使い切った券は畳む） ─────────────────
-function SessionPassList({ passes, sessionPassPriceMap, isAdmin, memberNames }: {
+export function SessionPassList({ passes, sessionPassPriceMap, isAdmin, memberNames }: {
   passes: SessionPass[]; sessionPassPriceMap: SessionPassPriceMap; isAdmin: boolean; memberNames: MemberNames;
 }) {
   const [showUsed, setShowUsed] = useState(false);
@@ -458,15 +458,14 @@ function CustomerGroup({ customer, plans, passes, planDefaults, sessionPassPrice
           <SessionPassList passes={passes} sessionPassPriceMap={sessionPassPriceMap} isAdmin={isAdmin} memberNames={memberNames} />
           {showAddPass ? (
             <div className="mt-2">
-              <SessionPassForm customerId={customer.id} onClose={() => setShowAddPass(false)} />
+              <SessionPassForm customerId={customer.id} isAdmin={isAdmin} onClose={() => setShowAddPass(false)} />
             </div>
           ) : (
-            isAdmin && (
-              <button onClick={() => setShowAddPass(true)}
-                className="mt-2 flex items-center gap-1.5 text-xs text-amber-600 hover:text-amber-700 font-medium">
-                <Plus size={13} /> {tt("回数券を追加", "Add session pass")}
-              </button>
-            )
+            // 回数券を足すのはだれでも（2026-12-23 尚樹「回数券の登録はトレーナー」）。直す・消すは管理者だけ
+            <button onClick={() => setShowAddPass(true)}
+              className="mt-2 flex items-center gap-1.5 text-xs text-amber-600 hover:text-amber-700 font-medium">
+              <Plus size={13} /> {tt("回数券を追加", "Add session pass")}
+            </button>
           )}
 
           {/* 月額プランはもう使わない。以前の記録がある人だけ、直せるように残す */}
@@ -486,8 +485,8 @@ function CustomerGroup({ customer, plans, passes, planDefaults, sessionPassPrice
 }
 
 // ─── 回数券を追加（顧客をえらんでから） ───────────────
-function AddPassPanel({ customers, onClose }: {
-  customers: Customer[]; onClose: () => void;
+function AddPassPanel({ customers, onClose, isAdmin }: {
+  customers: Customer[]; onClose: () => void; isAdmin: boolean;
 }) {
   const [customerId, setCustomerId] = useState("");
   const tt = makeT(useLang());
@@ -502,7 +501,7 @@ function AddPassPanel({ customers, onClose }: {
         <CustomerPicker customers={customers} value={customerId} onChange={setCustomerId} />
       </div>
       {customerId && (
-        <SessionPassForm key={customerId} customerId={customerId} onClose={onClose} />
+        <SessionPassForm key={customerId} customerId={customerId} isAdmin={isAdmin} onClose={onClose} />
       )}
     </div>
   );
@@ -568,7 +567,7 @@ export function PlansClient({ customers, plans, sessionPasses, planDefaults, ses
       <PageTitle
         title={tt("回数券", "Session passes")}
         sub={tt(`残っている人 ${liveCount}名`, `${liveCount} clients with sessions left`)}
-        right={isAdmin && !showAdd ? (
+        right={!showAdd ? (
           <button onClick={() => setShowAdd(true)}
             className="hidden md:flex items-center gap-2 bg-gold-500 hover:bg-gold-600 text-white font-semibold px-4 py-2 rounded-xl text-sm transition">
             <Plus size={16} /> {tt("回数券を追加", "Add session pass")}
@@ -577,7 +576,7 @@ export function PlansClient({ customers, plans, sessionPasses, planDefaults, ses
       />
 
       {showAdd && (
-        <AddPassPanel customers={customers} onClose={() => setShowAdd(false)} />
+        <AddPassPanel customers={customers} isAdmin={isAdmin} onClose={() => setShowAdd(false)} />
       )}
 
       <div className="mb-3 relative">
@@ -611,7 +610,7 @@ export function PlansClient({ customers, plans, sessionPasses, planDefaults, ses
         </div>
       )}
 
-      {isAdmin && !showAdd && (
+      {!showAdd && (
         <button onClick={() => { setShowAdd(true); window.scrollTo({ top: 0, behavior: "smooth" }); }}
           className="md:hidden fixed bottom-6 right-4 w-14 h-14 bg-amber-500 hover:bg-amber-600 active:scale-95 text-white rounded-full shadow-lg shadow-amber-200 flex items-center justify-center transition z-30"
           aria-label={tt("回数券を追加", "Add session pass")}>

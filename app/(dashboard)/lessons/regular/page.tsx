@@ -19,9 +19,9 @@ export const dynamic = "force-dynamic";
 export default async function RegularLessonsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; customer?: string }>;
 }) {
-  const [{ q }, lessons, customers, members, sessionPasses, customerPlans, rentalGyms, stores, fctStores, avenirStores, venueFees, trialLessons, member] = await Promise.all([
+  const [{ q, customer: addFor }, lessons, customers, members, sessionPasses, customerPlans, rentalGyms, stores, fctStores, avenirStores, venueFees, trialLessons, member] = await Promise.all([
     searchParams,
     getLessons(),
     getCustomers(),
@@ -57,7 +57,8 @@ export default async function RegularLessonsPage({
       trialLessons={asStaff ? lessonsForStaff(trialLessons) : trialLessons}
       isAdmin={member?.isAdmin ?? false}
       currentMemberId={member?.id}
-      initialSearch={q ?? ""}
+      initialSearch={q ?? (addFor ? customers.find((c) => c.id === addFor)?.fullName ?? "" : "")}
+      initialAddCustomerId={addFor && customers.some((c) => c.id === addFor) ? addFor : undefined}
     />
   );
 }

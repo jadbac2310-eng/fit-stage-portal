@@ -6,7 +6,8 @@ import {
   getCustomerPlans,
 } from "@/lib/customer-plans";
 import { plansOverlap } from "@/lib/customer-plans-types";
-import { requireAdmin } from "@/lib/members";
+import { requireAdmin, getCurrentMember } from "@/lib/members";
+import { PASS_MENUS } from "@/lib/session-pass-menus";
 import { addSessionPass, updateSessionPass, deleteSessionPass } from "@/lib/session-passes";
 import { attachPendingLessonsToPass } from "@/lib/pass-pending";
 import type { ContractPlan } from "@/lib/customer-plans-types";
@@ -91,15 +92,34 @@ export async function createSessionPassAction(formData: FormData): Promise<Actio
   /** 仮押さえに付けた件数 */
   let attached = 0;
   const result = await runAction(async () => {
-    await requireAdmin();
+    // 2026-12-23 尚樹「回数券の登録はトレーナー、入金は尚樹」→ ログインしている人ならだれでも足せる。
+    // 管理者は今までどおり回数・金額を手で入れられる。
+    // 管理者でない人は、メニュー（店舗／出張／英語の出張 → 人数・時間 → 回数）から選ぶだけ。
+    // 金額と人数は、送られてきた値を使わず、サーバーが PASS_MENUS（HPの料金表と同じ）から決める。
+    // 表に無い組み合わせ（「その他」・6回券など）は断る（管理者に頼んでもらう）。
+    const me = await getCurrentMember();
+    if (!me) throw new ActionError("ログインが必要です");
     const customerId  = (formData.get("customerId")  as string)?.trim();
-    const totalCount  = parseInt((formData.get("totalCount") as string)?.trim(), 10);
-    const personCount = parseInt((formData.get("personCount") as string)?.trim(), 10) || 1;
+    let   totalCount  = parseInt((formData.get("totalCount") as string)?.trim(), 10);
+    let   personCount = parseInt((formData.get("personCount") as string)?.trim(), 10) || 1;
     const purchasedAt = (formData.get("purchasedAt") as string)?.trim();
     const expiredAt   = (formData.get("expiredAt")   as string)?.trim() || undefined;
     const note        = (formData.get("note")        as string)?.trim() || undefined;
     const priceRaw    = (formData.get("price")       as string)?.trim();
-    const price       = priceRaw ? parseInt(priceRaw, 10) : undefined;
+    let   price       = priceRaw ? parseInt(priceRaw, 10) : undefined;
+
+    if (!me.isAdmin) {
+      const group = (formData.get("menuGroup") as string)?.trim();
+      const label = (formData.get("menuLabel") as string)?.trim();
+      const menu  = PASS_MENUS.find((m) => m.group === group && m.label === label);
+      const hit   = menu?.prices.find((x) => x.count === totalCount);
+      if (!menu || !hit) {
+        throw new ActionError("メニューと回数をボタンで選んでください。表に無い回数券は、管理者に追加を頼んでください。");
+      }
+      totalCount = hit.count;
+      personCount = menu.personCount;
+      price = hit.amount;
+    }
 
     if (!customerId || !totalCount || !purchasedAt) return;
 

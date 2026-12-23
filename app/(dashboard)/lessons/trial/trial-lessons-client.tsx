@@ -283,9 +283,11 @@ function QuickCustomer({ onCreated }: { onCreated: (c: Customer) => void }) {
 
 // ─── 体験レッスン作成・編集フォーム ──────────────────
 function LessonForm({
-  defaultValues, customers, members, rentalGyms = [], stores = [], fctStores = [], avenirStores = [], venueFees = [], isAdmin = false, onClose, action, submitLabel,
+  defaultValues, presetCustomerId, customers, members, rentalGyms = [], stores = [], fctStores = [], avenirStores = [], venueFees = [], isAdmin = false, onClose, action, submitLabel,
 }: {
   defaultValues?: Partial<TrialLesson>;
+  /** 新しく作るとき、最初から選んでおくお客さま（顧客の画面の「体験を追加」から来たとき） */
+  presetCustomerId?: string;
   customers: Customer[];
   members: Member[];
   rentalGyms?: RentalGym[];
@@ -308,7 +310,7 @@ function LessonForm({
 
   // 場所（通常レッスンと同じ挙動）: レンタルジム/店舗を選ぶと場所名を自動入力し、手入力は不可にする。
   // レンタルジムと店舗は排他（どちらか一方だけ）。
-  const [customerId, setCustomerId] = useState(defaultValues?.customerId ?? "");
+  const [customerId, setCustomerId] = useState(defaultValues?.customerId ?? presetCustomerId ?? "");
   // 体験の「追加」の中で新しく登録したお客様（画面を読み直す前でも選べるように、ここで足しておく）
   const [addedCustomers, setAddedCustomers] = useState<Customer[]>([]);
   const pickerCustomers = addedCustomers.length ? [...addedCustomers, ...customers.filter((c) => !addedCustomers.some((a) => a.id === c.id))] : customers;
@@ -1092,7 +1094,7 @@ function LessonCard({ lesson, customers, members, rentalGyms, stores, fctStores,
 }
 
 // ─── メインコンポーネント ─────────────────────────────
-export function TrialLessonsClient({ lessons, customers, members, rentalGyms = [], stores = [], fctStores = [], avenirStores = [], venueFees = [], isAdmin, canEdit = isAdmin, currentMemberId, initialSearch = "", openReportId, mailFrom = null, mailSent = {}, confirmInfo = {}, pendingConsents = 0 }: {
+export function TrialLessonsClient({ lessons, customers, members, rentalGyms = [], stores = [], fctStores = [], avenirStores = [], venueFees = [], isAdmin, canEdit = isAdmin, currentMemberId, initialSearch = "", openReportId, mailFrom = null, mailSent = {}, confirmInfo = {}, pendingConsents = 0, initialAddCustomerId }: {
   lessons: TrialLesson[]; customers: Customer[]; members: Member[];
   rentalGyms?: RentalGym[]; stores?: Store[]; fctStores?: FctStore[];
   avenirStores?: AvenirStore[];
@@ -1102,10 +1104,15 @@ export function TrialLessonsClient({ lessons, customers, members, rentalGyms = [
   mailFrom?: string | null; mailSent?: Record<string, { at: string; by?: string }>; confirmInfo?: Record<string, TrialConfirmInfo>;
   /** 同意は届いたのに体験がまだ登録されていない件数 */
   pendingConsents?: number;
+  /** 顧客の画面の「体験を追加」（?customer=…）から来たとき。追加の画面を開いて、そのお客さまを選んでおく */
+  initialAddCustomerId?: string;
 }) {
   const lang = useLang();
   const tt = makeT(lang);
-  const [showAdd, setShowAdd] = useState(false);
+  const [showAdd, setShowAdd] = useState(!!initialAddCustomerId);
+  // 追加の画面を閉じたら、選んでおいたお客さまは使わない（次に「追加」を押したときは空から）
+  const [addPreset, setAddPreset] = useState(initialAddCustomerId);
+  const closeAdd = () => { setShowAdd(false); setAddPreset(undefined); };
   const [search, setSearch] = useState(initialSearch);
   const [filterStatus, setFilterStatus] = useState<TrialLessonStatus | "">("");
 
@@ -1155,10 +1162,11 @@ export function TrialLessonsClient({ lessons, customers, members, rentalGyms = [
         <div className="hidden md:block bg-white rounded-2xl border-2 border-blue-400 p-5 mb-4 shadow-sm">
           <div className="flex items-center justify-between mb-4">
             <p className="text-sm font-bold text-gray-900">{tt("体験レッスンを追加", "Add trial lesson")}</p>
-            <button onClick={() => setShowAdd(false)} className="text-gray-400 hover:text-gray-600"><X size={16} /></button>
+            <button onClick={closeAdd} className="text-gray-400 hover:text-gray-600"><X size={16} /></button>
           </div>
           <LessonForm isAdmin={isAdmin} customers={customers} members={members} rentalGyms={rentalGyms} stores={stores} fctStores={fctStores} avenirStores={avenirStores} venueFees={venueFees}
-            onClose={() => setShowAdd(false)} action={createTrialLessonAction} submitLabel={tt("追加する", "Add")} />
+            presetCustomerId={addPreset}
+            onClose={closeAdd} action={createTrialLessonAction} submitLabel={tt("追加する", "Add")} />
         </div>
       )}
 
@@ -1213,9 +1221,10 @@ export function TrialLessonsClient({ lessons, customers, members, rentalGyms = [
       </button>
 
       {showAdd && (
-        <BottomSheet title={tt("体験レッスンを追加", "Add trial lesson")} onClose={() => setShowAdd(false)} scrollable>
+        <BottomSheet title={tt("体験レッスンを追加", "Add trial lesson")} onClose={closeAdd} scrollable>
           <LessonForm isAdmin={isAdmin} customers={customers} members={members} rentalGyms={rentalGyms} stores={stores} fctStores={fctStores} avenirStores={avenirStores} venueFees={venueFees}
-            onClose={() => setShowAdd(false)} action={createTrialLessonAction} submitLabel={tt("追加する", "Add")} />
+            presetCustomerId={addPreset}
+            onClose={closeAdd} action={createTrialLessonAction} submitLabel={tt("追加する", "Add")} />
         </BottomSheet>
       )}
     </div>

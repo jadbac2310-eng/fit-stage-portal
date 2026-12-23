@@ -651,7 +651,8 @@ export function LessonForm({
   /** このお客様に、残りのある回数券があるか */
   const hasUsablePass = sessionPasses.some((p) => p.customerId === selectedCustomerId && p.remainingCount > 0);
   /** その場で回数券を足せるか（管理者で、お客様を選んでいるとき） */
-  const canAddPass = isAdmin && selectedCustomerId !== "";
+  // 回数券を足すのはだれでも（2026-12-23 尚樹「回数券の登録はトレーナー」）。管理者でない人はメニューから選ぶだけ（金額はサーバーが決める）
+  const canAddPass = selectedCustomerId !== "";
   // このお客様のレッスンがすでに入っている日（複数日時のカレンダーに点を付ける）
   const busyDates = useMemo(() => {
     const set = new Set<string>();
@@ -1247,6 +1248,7 @@ export function LessonForm({
             </p>
             <SessionPassForm
               customerId={selectedCustomerId}
+              isAdmin={isAdmin}
               onClose={() => setShowAddPass(false)}
               onCreated={(id) => setPendingPassId(id)}
             />
@@ -1598,18 +1600,25 @@ function CustomerGroup({ customer, lessons, trialLessons, sessionPasses, custome
 }
 
 // ─── メインコンポーネント ─────────────────────────────
-export function RegularLessonsClient({ lessons, trialLessons = [], customers, members, sessionPasses, customerPlans, rentalGyms = [], stores = [], fctStores = [], avenirStores = [], venueFees = [], isAdmin, currentMemberId, initialSearch = "", unpaidPassIds = [] }: {
+export function RegularLessonsClient({ lessons, trialLessons = [], customers, members, sessionPasses, customerPlans, rentalGyms = [], stores = [], fctStores = [], avenirStores = [], venueFees = [], isAdmin, currentMemberId, initialSearch = "", unpaidPassIds = [], initialAddCustomerId }: {
   lessons: Lesson[]; trialLessons?: TrialLesson[]; customers: Customer[]; members: Member[];
   sessionPasses: SessionPass[]; customerPlans: CustomerPlanRecord[]; rentalGyms?: RentalGym[]; stores?: Store[]; fctStores?: FctStore[];
   avenirStores?: AvenirStore[];
   venueFees?: CustomerVenueFee[]; isAdmin: boolean; currentMemberId?: string;
   initialSearch?: string;
   unpaidPassIds?: string[];
+  /** 顧客の画面の「レッスンを追加」（?customer=…）から来たとき。追加の画面を開いて、そのお客さまを選んでおく */
+  initialAddCustomerId?: string;
 }) {
   const lang = useLang();
   const tt = makeT(lang);
   const unpaidSet = useMemo(() => new Set(unpaidPassIds), [unpaidPassIds]);
-  const [showAdd, setShowAdd] = useState(false);
+  const [showAdd, setShowAdd] = useState(!!initialAddCustomerId);
+  // 追加の画面を閉じたら、選んでおいたお客さまは使わない（次に「追加」を押したときは空から）
+  const [addPreset, setAddPreset] = useState<Partial<Lesson> | undefined>(
+    initialAddCustomerId ? { customerId: initialAddCustomerId } : undefined,
+  );
+  const closeAdd = () => { setShowAdd(false); setAddPreset(undefined); };
   const [search, setSearch] = useState(initialSearch);
 
   // 顧客ごとにまとめる。体験しか無い顧客（初回のお客さん）も出す
@@ -1680,11 +1689,12 @@ export function RegularLessonsClient({ lessons, trialLessons = [], customers, me
         <div className="hidden md:block bg-white rounded-2xl border-2 border-blue-400 p-5 mb-4 shadow-sm">
           <div className="flex items-center justify-between mb-4">
             <p className="text-sm font-bold text-gray-900">{tt("レッスンを追加", "Add lesson")}</p>
-            <button onClick={() => setShowAdd(false)} className="text-gray-400 hover:text-gray-600"><X size={16} /></button>
+            <button onClick={closeAdd} className="text-gray-400 hover:text-gray-600"><X size={16} /></button>
           </div>
           <LessonForm isAdmin={isAdmin} customers={customers} members={members} sessionPasses={sessionPasses}
             customerPlans={customerPlans} allLessons={lessons} rentalGyms={rentalGyms} stores={stores} fctStores={fctStores} avenirStores={avenirStores} venueFees={venueFees}
-            onClose={() => setShowAdd(false)} action={createLessonAction} multiAction={createLessonsAction} submitLabel={tt("追加する", "Add")} />
+            defaultValues={addPreset}
+            onClose={closeAdd} action={createLessonAction} multiAction={createLessonsAction} submitLabel={tt("追加する", "Add")} />
         </div>
       )}
 
@@ -1718,10 +1728,11 @@ export function RegularLessonsClient({ lessons, trialLessons = [], customers, me
       </button>
 
       {showAdd && (
-        <BottomSheet title={tt("レッスンを追加", "Add lesson")} onClose={() => setShowAdd(false)} scrollable>
+        <BottomSheet title={tt("レッスンを追加", "Add lesson")} onClose={closeAdd} scrollable>
           <LessonForm isAdmin={isAdmin} customers={customers} members={members} sessionPasses={sessionPasses}
             customerPlans={customerPlans} allLessons={lessons} rentalGyms={rentalGyms} stores={stores} fctStores={fctStores} avenirStores={avenirStores} venueFees={venueFees}
-            onClose={() => setShowAdd(false)} action={createLessonAction} multiAction={createLessonsAction} submitLabel={tt("追加する", "Add")} />
+            defaultValues={addPreset}
+            onClose={closeAdd} action={createLessonAction} multiAction={createLessonsAction} submitLabel={tt("追加する", "Add")} />
         </BottomSheet>
       )}
     </div>

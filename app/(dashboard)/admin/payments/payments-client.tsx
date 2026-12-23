@@ -154,7 +154,7 @@ function PaymentForm({ item, onClose }: { item: Receivable; onClose: () => void 
   );
 }
 
-function BulkPaymentForm({ items, onClose }: { items: Receivable[]; onClose: () => void }) {
+export function BulkPaymentForm({ items, onClose }: { items: Receivable[]; onClose: () => void }) {
   const router = useRouter();
   const { locked: saving, run } = useSubmitLock();
   const inputClass = "w-full px-3 py-2 rounded-lg border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500";
@@ -216,7 +216,7 @@ function BulkPaymentForm({ items, onClose }: { items: Receivable[]; onClose: () 
   );
 }
 
-function Row({ item, canEdit }: { item: Receivable; canEdit: boolean }) {
+export function PaymentRow({ item, canEdit }: { item: Receivable; canEdit: boolean }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const { locked: removing, run: runRemove } = useSubmitLock();
@@ -332,7 +332,7 @@ function CustomerPaymentGroup({ billerName, items, canEdit }: { billerName: stri
               </button>
             )
           )}
-          {items.map((r) => <Row key={`${r.sourceType}-${r.sourceId}`} item={r} canEdit={canEdit} />)}
+          {items.map((r) => <PaymentRow key={`${r.sourceType}-${r.sourceId}`} item={r} canEdit={canEdit} />)}
         </div>
       )}
     </div>

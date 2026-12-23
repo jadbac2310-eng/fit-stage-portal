@@ -13,7 +13,7 @@ import { getConsentRecords } from "@/lib/consent-records";
 export const dynamic = "force-dynamic";
 
 /**
- * 「ポータルの地図」。どこに何があるかを1枚で見せる（2026-12-05 尚樹「皆にわかるようにしてよ。どこに何があるかとかカテゴリーとか」）。
+ * 「使い方マニュアル」（前の名前は「ポータルの地図」）。どこに何があるかを1枚で見せる（2026-12-05 尚樹「皆にわかるようにしてよ。どこに何があるかとかカテゴリーとか」）。
  *
  * ① こんなときは、ここ … やりたいこと → 行き先（メニューのどこにあるか）
  * ② メニューの全体 … 左のメニューのまとまりごとに、各画面のひとこと説明（nav-config.ts の desc をそのまま使う）
@@ -40,7 +40,7 @@ const TASKS: { group: string; groupEn: string; items: Task[] }[] = [
     { ja: "入会申し込みを「対応済み」にする", en: "Mark a membership form as done", where: "お客様の記入 ＞ 入会申し込み", whereEn: "Customer forms > Applications", href: "/master/applications" },
   ] },
   { group: "お客様・回数券", groupEn: "Customers and passes", items: [
-    { ja: "お客様の連絡先・メモを見る、直す（名前を押すと、その人のまとめ）", en: "See or edit a customer's contact and notes (tap a name for their summary)", where: "顧客", whereEn: "Customers", href: "/master/customers" },
+    { ja: "お客様の連絡先・回数券・入金・レッスンを見る、直す（名前を押すと、その人のページ）", en: "See or edit a customer's contact, passes, payments and sessions (tap a name for their page)", where: "顧客", whereEn: "Customers", href: "/master/customers" },
     { ja: "お客様が公式LINE（店舗・出張）に送ってきたメッセージを見る", en: "See messages customers sent to the official LINE", where: "公式LINEの受信", whereEn: "LINE inbox", href: "/line-inbox", adminOnly: true },
     { ja: "メールを読む（FIT STAGE に届いたメール。info@ 宛てなど）", en: "Read emails sent to FIT STAGE (info@ etc.)", where: "メールの受信箱", whereEn: "Mail inbox", href: "/mail-inbox", adminOnly: true },
     { ja: "メールを読む（英語のメールと、トレーナーの応募）", en: "Read emails (English emails and trainer applications)", where: "メールの受信箱", whereEn: "Mail inbox", href: "/mail-inbox", staffOnly: true },
@@ -79,6 +79,62 @@ const MASTER: { ja: string; en: string; desc: string; descEn: string; href: stri
   { ja: "キーワードマスタ", en: "Keywords", desc: "HPの検索キーワード", descEn: "Website search keywords", href: "/master/keywords" },
 ];
 
+
+/**
+ * 使い方マニュアル（2026-12-23 尚樹「ポータルの地図みたいなのを、みんな向けに体験とか入力とかのマニュアルにしてほしい」）。
+ * 決まりは同日に尚樹に確かめた：確定メールは体験を入れた人がその場で／体験が終わったら「入会したか」を選ぶだけで完了にもなる
+ * （別に「実施済み」にしなくてよい）／回数券の登録はトレーナー、入金の記録は尚樹さん／レッスンは当日までにポータルに登録。
+ * 決まりや画面が変わったら、ここを直す。
+ */
+type Step = { ja: string; en: string; dja: string; den: string; href?: string; link?: string; linkEn?: string };
+const MANUAL: { id: string; ja: string; en: string; steps: Step[] }[] = [
+  { id: "trial", ja: "体験レッスン", en: "Trial sessions", steps: [
+    { ja: "日程が決まったら、その日のうちにポータルに入れる", en: "Enter it in the portal the same day the date is set",
+      dja: "入れ方は下の「体験の入れ方（4つ）」のどれか。HPのフォームから来た人は自動で入っているので、手で足さない（2件になります）。",
+      den: "Use one of the 4 ways below. Website bookings are added automatically — don't add them again by hand." },
+    { ja: "入れたら、その場で「確定メール」を送る", en: "Right after entering it, send the confirmation email",
+      dja: "体験レッスンの画面で、その体験の「確定メール」を押す。入れた人が送ります。メールの無いお客様には、LINE・WhatsApp で日時と場所を伝えてください。",
+      den: "On the trial screen, press \"Confirmation email\" for that trial. Whoever entered it sends it. If there's no email, send the date and place on LINE / WhatsApp.",
+      href: "/lessons/trial", link: "体験レッスンへ", linkEn: "Trial lessons" },
+    { ja: "前日：知らせが来たら確認の連絡", en: "Day before: follow up if you get a notice",
+      dja: "前日のお知らせメールは自動でお客様に届きます。前日18時に「予約の確認がまだ」「同意がまだ」の人が LINE で届いたら、電話か LINE で確かめてください。",
+      den: "The reminder email goes to the customer automatically. If you get a LINE at 18:00 about an unconfirmed booking or missing consent, call or message them." },
+    { ja: "終わったら：「入会したか」を選んで、引き継ぎメモを書く", en: "After the trial: choose whether they joined and write a handover note",
+      dja: "担当トレーナーが、体験の「契約結果」で 契約成功／見送り を選び、体の状態・目標・次にやることをメモに書く。これを選ぶと体験は完了にもなります（別に「実施済み」にしなくて大丈夫）。ダッシュボードの「完了にしていないレッスン」にも体験が一緒に出ます。入会フォームが届いた人は、自動で契約成功になります。",
+      den: "The trainer opens the trial's result, chooses Signed up / Not signed, and notes their condition, goals and next steps. That also marks the trial done — no separate step. Trials also show in \"unfinished sessions\" on the dashboard. If the membership form arrives, it's marked signed up automatically.",
+      href: "/dashboard", link: "ダッシュボードへ", linkEn: "Dashboard" },
+    { ja: "入会したら：回数券を登録する（トレーナー）", en: "If they join: add the session pass (trainer)",
+      dja: "お客様のページか「回数券」の画面で、買った回数券を登録する。金額は料金表のとおり自動で入ります。お金を受け取ったことの記録（入金）は尚樹さんがします。",
+      den: "Add the pass they bought on the customer's page or the Session passes screen. The price comes from the price list automatically. Naoki records the payment.",
+      href: "/plans", link: "回数券へ", linkEn: "Session passes" },
+  ] },
+  { id: "lesson", ja: "通常レッスン", en: "Regular sessions", steps: [
+    { ja: "レッスンは、当日までに必ずポータルに入れる", en: "Every session must be in the portal by the day of the session",
+      dja: "基本は FIT STAGE（尚樹さん・あいみさん）が入れます。トレーナーが入れてもかまいません。入っていないレッスンは、スケジュールにも歩合にも出ません。",
+      den: "Usually FIT STAGE enters them; trainers may too. A session that isn't entered won't show on the schedule or in commission.",
+      href: "/lessons/regular", link: "通常レッスンへ", linkEn: "Regular sessions" },
+    { ja: "回数券のお客様は、回数券を付ける", en: "For pass holders, attach the pass",
+      dja: "レッスンを入れるときに、そのお客様の回数券を選ぶ。付けると残りの回数が1つ減ります。",
+      den: "When entering the session, choose the customer's pass. The sessions-left count goes down by one." },
+    { ja: "終わったら「完了」にする", en: "Mark it done afterwards",
+      dja: "ダッシュボードの「完了にしていないレッスン」から押せます。完了にすると歩合に入ります。",
+      den: "Use \"unfinished sessions\" on the dashboard. Done sessions count toward commission.",
+      href: "/dashboard", link: "ダッシュボードへ", linkEn: "Dashboard" },
+    { ja: "キャンセルの入れ方", en: "How to enter a cancellation",
+      dja: "前日21時までの連絡は「キャンセル」（料金なし）。それより後と、連絡のない欠席は「当日キャンセル」（1回分の料金をいただき、トレーナーの報酬も出ます）。当日キャンセルでも料金をいただかないと決めたときは「キャンセル」で入れてください。",
+      den: "Notice by 9 p.m. the day before = \"Cancelled\" (no charge). Later, or a no-show = \"Late cancellation\" (one session charged, trainer is paid). If you decide not to charge a late cancellation, enter it as \"Cancelled\"." },
+  ] },
+  { id: "customer", ja: "お客様のこと（回数券・入金も）", en: "Customers (passes and payments too)", steps: [
+    { ja: "お客様のことは、お客様のページでまとめて", en: "Do everything for a customer on their page",
+      dja: "「顧客」で名前を押すと、そのお客様のページが開きます。連絡先・回数券・入金・体験とレッスン・お客様が書いたものが1ページにあり、そこで直せます。",
+      den: "Tap a name in Customers to open their page: contact, passes, payments, trials and sessions, and what they sent — all in one place, editable there.",
+      href: "/master/customers", link: "顧客へ", linkEn: "Customers" },
+    { ja: "入金と領収書", en: "Payments and receipts",
+      dja: "受け取ったお金の記録は尚樹さんがします。「入金済み」になったものは、尚樹さんとあいみさんが領収書を作れます（お客様のページか「入金」の画面から）。全員分の入金は「入金」の画面で見られます。",
+      den: "Naoki records payments. Once paid, Naoki and Aimi can make receipts (on the customer's page or the Payments screen). All payments are on the Payments screen." },
+  ] },
+];
+
 export default async function GuidePage() {
   const [me, lang, consents] = await Promise.all([getCurrentMember(), getLang(), getConsentRecords()]);
   const isAdmin = me?.isAdmin ?? false;
@@ -89,13 +145,42 @@ export default async function GuidePage() {
   return (
     <div className="p-4 md:p-6 max-w-3xl mx-auto pb-10 space-y-4">
       <PageTitle
-        title={t("ポータルの地図", "Portal map")}
-        sub={t("どこに何があるか。左のメニュー（スマホは左上の ≡）は5つのまとまりに分けてあります。", "Where everything is. The menu on the left (≡ at the top left on a phone) has 5 groups.")}
+        title={t("使い方マニュアル", "How-to manual")}
+        sub={t("体験・レッスン・お客様のことのやり方と、どこに何があるか。", "How to handle trials, sessions and customers, and where everything is.")}
       />
 
-      {/* 体験の入れ方（3つ）。体験は入れ忘れると、スケジュールにも歩合にも出ない */}
-      <TrialEntryGuide lang={lang} pendingConsents={countPendingConsents(consents.records)} />
+      <nav className="flex flex-wrap gap-1.5 text-xs">
+        {[...MANUAL.map((m) => ({ id: m.id, label: en ? m.en : m.ja })), { id: "where", label: t("こんなときは、ここ", "I want to…") }, { id: "menu", label: t("メニューの全体", "The whole menu") }].map((x) => (
+          <a key={x.id} href={`#${x.id}`} className="border border-[var(--portal-line)] bg-white px-2.5 py-1.5 font-bold text-[var(--portal-navy)] hover:bg-gray-50">{x.label}</a>
+        ))}
+      </nav>
 
+      {MANUAL.map((m) => (
+        <div key={m.id} id={m.id} className="scroll-mt-20 space-y-3">
+          <SectionBox title={en ? m.en : m.ja}>
+            <ol className="divide-y divide-[var(--portal-line)]">
+              {m.steps.map((st, i) => (
+                <li key={st.ja} className="flex gap-3 px-3 py-3">
+                  <span className="flex-shrink-0 w-6 h-6 rounded-full bg-[var(--portal-navy)] text-white text-xs font-bold flex items-center justify-center">{i + 1}</span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-gray-900">{en ? st.en : st.ja}</p>
+                    <p className="text-xs text-gray-600 mt-1 leading-relaxed">{en ? st.den : st.dja}</p>
+                    {st.href && (
+                      <Link href={st.href} className="inline-flex items-center gap-0.5 mt-1.5 text-xs font-bold text-blue-700 hover:underline">
+                        {en ? st.linkEn : st.link}<ChevronRight size={13} />
+                      </Link>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </SectionBox>
+          {/* 体験の入れ方（4つ）。体験は入れ忘れると、スケジュールにも歩合にも出ない */}
+          {m.id === "trial" && <TrialEntryGuide lang={lang} pendingConsents={countPendingConsents(consents.records)} />}
+        </div>
+      ))}
+
+      <div id="where" className="scroll-mt-20" />
       <SectionBox title={t("こんなときは、ここ", "I want to…")}>
         <div className="divide-y divide-[var(--portal-line)]">
           {TASKS.map((g) => {
@@ -125,6 +210,7 @@ export default async function GuidePage() {
         </div>
       </SectionBox>
 
+      <div id="menu" className="scroll-mt-20" />
       <SectionBox title={t("メニューの全体（まとまりごと）", "The whole menu, by group")}>
         <div className="divide-y divide-[var(--portal-line)]">
           {groups.map((g) => (

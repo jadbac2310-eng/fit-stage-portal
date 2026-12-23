@@ -39,10 +39,16 @@ function todayLocal(): string {
 }
 
 export function SessionPassForm({
-  customerId, onClose, onCreated,
+  customerId, onClose, onCreated, isAdmin = false,
 }: {
   customerId: string;
   onClose: () => void;
+  /**
+   * 管理者か。管理者は回数・金額を手で入れられ、「その他」も選べる。
+   * 管理者でない人（トレーナー。2026-12-23 尚樹「回数券の登録はトレーナー」）はメニューのボタンで選ぶだけで、
+   * 金額は入れない（サーバーが PASS_MENUS の金額にする）。
+   */
+  isAdmin?: boolean;
   /** 追加できたときに、できた回数券の id を渡す（レッスンの登録フォームで、そのまま選ぶのに使う） */
   onCreated?: (passId: string) => void;
 }) {
@@ -78,13 +84,18 @@ export function SessionPassForm({
 
   async function handleSubmit() {
     setError("");
-    if (!(parseInt(totalCount, 10) > 0) || price.trim() === "") { setError(tt("回数と金額を入れてください", "Please enter the sessions and amount")); return; }
+    if (!isAdmin && (!menu || !menu.prices.some((p) => String(p.count) === totalCount))) {
+      setError(tt("メニューと回数をボタンで選んでください", "Please choose the menu and the number of sessions")); return;
+    }
+    if (!(parseInt(totalCount, 10) > 0) || (isAdmin && price.trim() === "")) { setError(tt("回数と金額を入れてください", "Please enter the sessions and amount")); return; }
     if (!purchasedAt) { setError(tt("購入日を入れてください", "Please enter the purchase date")); return; }
     const fd = new FormData();
     fd.set("customerId", customerId);
     fd.set("personCount", String(personCount));
     fd.set("totalCount", totalCount);
-    fd.set("price", price);
+    // 管理者でない人の金額は送らない（サーバーがメニューの金額にする）。どのメニューかを送る
+    if (isAdmin) fd.set("price", price);
+    if (menu) { fd.set("menuGroup", menu.group); fd.set("menuLabel", menu.label); }
     fd.set("purchasedAt", purchasedAt);
     fd.set("expiredAt", expiredAt);
     fd.set("note", note);
@@ -109,7 +120,7 @@ export function SessionPassForm({
   return (
     <div className="bg-amber-50 rounded-xl p-3 border border-amber-200 space-y-3">
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-        {(["store", "outcall", "outcall_en", "custom"] as const).map((g) => (
+        {(isAdmin ? (["store", "outcall", "outcall_en", "custom"] as const) : (["store", "outcall", "outcall_en"] as const)).map((g) => (
           <button key={g} type="button" onClick={() => pickGroup(g)} className={chip(group === g)}>
             {g === "custom" ? tt("その他", "Other") : lang === "en" ? PASS_MENU_GROUP_EN[g] : PASS_MENU_GROUP_LABEL[g]}
           </button>
@@ -157,10 +168,21 @@ export function SessionPassForm({
         </div>
       )}
 
+      {/* 管理者でない人：選んだ回数券を見せるだけ（回数・金額は手で入れない） */}
+      {!isAdmin && (
+        <p className="text-xs text-gray-700 bg-white border border-amber-200 rounded-lg px-2.5 py-2">
+          {menu && totalCount
+            ? lang === "en"
+              ? `${totalCount} sessions · ¥${(menu.prices.find((p) => String(p.count) === totalCount)?.amount ?? 0).toLocaleString("ja-JP")} (standard price)`
+              : `${totalCount}回券・¥${(menu.prices.find((p) => String(p.count) === totalCount)?.amount ?? 0).toLocaleString("ja-JP")}（料金表の金額）`
+            : tt("上のボタンで、メニューと回数を選んでください。表に無い回数券は、管理者に頼んでください。", "Choose the menu and sessions above. For any other pass, ask an admin.")}
+        </p>
+      )}
+
       {/* 回数と金額。いつも出しておく（2026-11-19 尚樹「回数券の値段と回数も、入力できるように」。
           前は回数のボタンを押すまで隠れていて、手で入れられると分からなかった）。
-          ボタンで選ぶと入り、そのあと手で直せる（特別価格・6回券など）。 */}
-      <div>
+          ボタンで選ぶと入り、そのあと手で直せる（特別価格・6回券など）。管理者だけ。 */}
+      {isAdmin && <div>
         <div className="flex gap-2">
           <div className="flex-1 min-w-0">
             <p className="text-xs font-medium text-gray-600 mb-1">{tt("回数", "Sessions")}</p>
@@ -176,7 +198,7 @@ export function SessionPassForm({
         {group !== "custom" && (
           <p className="text-[11px] text-gray-400 mt-1">{tt("上のボタンで選ぶと入ります。手で入れる・直すこともできます。", "Filled in when you tap a button above. You can also type or change it.")}</p>
         )}
-      </div>
+      </div>}
 
       <div className="flex gap-2">
         <div className="flex-1 min-w-0">
