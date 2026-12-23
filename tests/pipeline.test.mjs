@@ -138,7 +138,9 @@ test("応募者の自動の状況", () => {
 test("状況は前にだけ進む。手で決めた状況・採用・見送りは動かさない", () => {
   assert.equal(L.advanceStatus("applicant", "new", "contacted", false), "contacted");
   assert.equal(L.advanceStatus("applicant", "scheduled", "contacted", false), "scheduled"); // 戻さない
-  assert.equal(L.advanceStatus("applicant", "contacted", "interviewed", true), "contacted"); // 手で決めた
+  assert.equal(L.advanceStatus("applicant", "scheduled", "interviewed", true), "interviewed"); // 手で選んでも前へ進む
+  assert.equal(L.advanceStatus("applicant", "interviewed", "scheduled", true), "interviewed"); // 戻さない
+  assert.equal(L.advanceStatus("applicant", "declined", "interviewed", true), "declined"); // 見送りは止まる
   assert.equal(L.advanceStatus("applicant", "declined", "interviewed", false), "declined");
   assert.equal(L.advanceStatus("applicant", "hired", "scheduled", false), "hired");
   assert.equal(L.advanceStatus("lead", "talking", "trial", false), "trial");
@@ -180,11 +182,11 @@ test("事実だけ足す：空の欄を埋め、連絡済みにし、状況を�
   assert.deepEqual(p.gmail_thread_ids, ["t:9"]);
 });
 
-test("手で決めた連絡・面談・状況は、自動で上書きしない", () => {
+test("手で決めた連絡・面談は上書きしない。状況は手で選んでいても前へ進む（2026-12-23〜）", () => {
   const row = stored({ contacted: false, contacted_manual: false, interview_at: new Date(NOW + 5 * 24 * H).toISOString(), interview_manual: true,
     status: "contacted", status_manual: true });
   const p = L.patchRow(row, { kind: "applicant", source: "hp_form", key: row.dedupe_key, contactedSeen: true, interviewAtMs: NOW + 24 * H }, NOW);
-  assert.equal(p, null);
+  assert.deepEqual(p, { status: "scheduled" });
 });
 
 test("自動の連絡済みは、証拠が見えなくなっても未連絡に戻さない", () => {

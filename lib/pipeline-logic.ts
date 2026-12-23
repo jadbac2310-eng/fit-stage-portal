@@ -8,7 +8,7 @@
  *   - 同じ人は1行（鍵＝dedupe key）。応募者はメール、お客さまは LINE の userId かメールでまとめる。
  *   - 自動で決めるのは「事実」だけ（届いた日・最後のやりとり・連絡したか・面談の日時・状況）。
  *     手で直した所（*_manual・メモ・一覧から外した）は上書きしない。
- *   - 状況は前にしか進めない。手で決めた状況（status_manual）は自動で動かさない。採用・見送りは手で決めるだけ。
+ *   - 状況は前にしか進めない。手で選んだ状況も、連絡・面談の日時が進めば前へ進む（2026-12-23〜）。採用・見送りは手で決めるだけで、そこから自動では動かさない。
  */
 import type { PipelineKind } from "./pipeline-types";
 
@@ -296,11 +296,12 @@ export function autoLeadStatus(f: { replied: boolean; trial?: boolean; joined?: 
 }
 
 /**
- * 状況を前にだけ進める。手で決めた状況・採用・見送りはそのまま。
+ * 状況を前にだけ進める。採用・見送りはそのまま。手で選んだ状況も前へは進む。
  * 後ろに戻すこともしない（自動の事実が消えても、前の状況のまま）。
  */
-export function advanceStatus(kind: PipelineKind, current: string, auto: string, statusManual: boolean): string {
-  if (statusManual) return current;
+export function advanceStatus(kind: PipelineKind, current: string, auto: string, _statusManual: boolean): string {
+  // 手で選んだ状況でも、連絡・面談の日時が進めば前へ進める（2026-12-23 サム「手で選ぶと自動で変わらない」）。止まるのは採用・見送りだけ。
+  void _statusManual;
   if (TERMINAL[kind].includes(current)) return current;
   const order = ORDER[kind];
   const ci = order.indexOf(current);

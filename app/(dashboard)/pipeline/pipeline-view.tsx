@@ -592,8 +592,8 @@ function Editor({ e, isAdmin, canEdit, lang, t, chat, staff = [], ev, currentMem
             {statuses.map((s) => <option key={s} value={s}>{statusLabel(e.kind, s, en)}</option>)}
           </select>
           <span className="block text-[10px] text-gray-500 mt-0.5">
-            {t("「自動」のあいだは、連絡・面談の日時に合わせて進みます。選ぶと、その状況のまま止まります。",
-              "While \"Automatic\", it moves forward with contact and interview dates. Picking one keeps it there.")}
+            {t("連絡・面談の日時に合わせて、前に進みます（手で選んだあとも）。止まるのは「採用」「見送り」だけです。",
+              "It moves forward with contact and interview dates, even after you pick one. Only \"Hired\" and \"Declined\" stay put.")}
           </span>
         </label>
 
