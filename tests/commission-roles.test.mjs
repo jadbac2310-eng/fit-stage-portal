@@ -230,21 +230,25 @@ const T = await jiti.import("../lib/commissions-types.ts");
 const SAM = T.GLOBAL_LEAD_MEMBER_ID;
 const samMembers = [...members, { id: SAM, name: "Ancora Samuel" }];
 const sctx = (o = {}) => ctx({ members: samMembers, ...o });
+const DAKIN = T.GLOBAL_LEAD_65_CUSTOMER_IDS[0];
+const LD = (o) => L({ customerId: DAKIN, ...o });
 
 test("統括が自分で担当した、場所代のかからない回は65%（店舗・レンタルジム・オンラインは対象外）", () => {
-  assert.equal(C.resolveLessonTrainerPay(SAM, L({ trainerMemberId: SAM, amount: 9300 }), sctx()).amount, 6045);
-  assert.equal(C.resolveLessonTrainerPay(SAM, L({ trainerMemberId: SAM, amount: 9300, deliveryMode: "store" }), sctx()).amount, 6045); // 場所の入っていない回も、場所代0円なら65%
-  assert.equal(C.resolveLessonTrainerPay(SAM, L({ trainerMemberId: SAM, amount: 9900, storeId: "st", deliveryMode: "store" }), sctx()).amount, 4455);
-  assert.equal(C.resolveLessonTrainerPay(SAM, L({ trainerMemberId: SAM, amount: 9900, rentalGymId: "g", rentalGymFee: 1500 }), sctx()).amount, 4455);
+  assert.equal(C.resolveLessonTrainerPay(SAM, LD({ trainerMemberId: SAM, amount: 9300 }), sctx()).amount, 6045);
+  assert.equal(C.resolveLessonTrainerPay(SAM, LD({ trainerMemberId: SAM, amount: 9300, deliveryMode: "store" }), sctx()).amount, 6045); // 場所の入っていない回も、場所代0円なら65%
+  assert.equal(C.resolveLessonTrainerPay(SAM, LD({ trainerMemberId: SAM, amount: 9900, storeId: "st", deliveryMode: "store" }), sctx()).amount, 4455);
+  assert.equal(C.resolveLessonTrainerPay(SAM, LD({ trainerMemberId: SAM, amount: 9900, rentalGymId: "g", rentalGymFee: 1500 }), sctx()).amount, 4455);
   // 12月までの回は今までどおり
-  assert.equal(C.resolveLessonTrainerPay(SAM, L({ trainerMemberId: SAM, amount: 9300, scheduledAt: "2026-12-24T03:00:00Z" }), sctx()).amount, 4650);
+  assert.equal(C.resolveLessonTrainerPay(SAM, LD({ trainerMemberId: SAM, amount: 9300, scheduledAt: "2026-12-24T03:00:00Z" }), sctx()).amount, 4650);
+  // Dakin さん以外のお客さまの出張は、サムでも45%（2026-12-23 尚樹「ダキンだけ」）
+  assert.equal(C.resolveLessonTrainerPay(SAM, L({ trainerMemberId: SAM, amount: 9300 }), sctx()).amount, 4185);
   // ほかのトレーナーは45%のまま
   assert.equal(C.resolveLessonTrainerPay("luke", L({ amount: 9300 }), sctx()).amount, 4185);
 });
 
 test("統括が自分で担当した65%の回には、本人の調整担当の5%を重ねない。ほかの人の回には付く", () => {
-  const c = sctx({ roles: roles({ coordinators: [{ customerId: "a", memberId: SAM, startMonth: "2027-01" }] }) });
-  const e = sales([L({ trainerMemberId: SAM, amount: 9300 }), L({ trainerMemberId: "luke", amount: 9300 })], c);
+  const c = sctx({ roles: roles({ coordinators: [{ customerId: DAKIN, memberId: SAM, startMonth: "2027-01" }] }) });
+  const e = sales([LD({ trainerMemberId: SAM, amount: 9300 }), LD({ trainerMemberId: "luke", amount: 9300 })], c);
   assert.equal(pay(e, SAM, "coordinator"), 465);
 });
 

@@ -16,7 +16,7 @@ import {
   STORE_PAIR_TRIAL_COURSE_NAME, isStorePairTrialPeriod,
   ONLINE_TRAINER_RATE, ONLINE_TRAINING_PAY, ONLINE_TRAINING_PAY_FROM, NEW_ONLINE_TRAINER_RATE, isOnlineTrainerRateLesson,
   NEW_CUSTOMER_TRAINER_RATE, NEW_CUSTOMER_ONLINE_RATE, isNewTermsCustomer, isAllNewRateDate,
-  GLOBAL_LEAD_RATE, GLOBAL_LEAD_MEMBER_ID, GLOBAL_LEAD_OWN_NO_VENUE_RATE, GLOBAL_LEAD_ALLOWANCE, GLOBAL_LEAD_ALLOWANCE_FROM_MONTH,
+  GLOBAL_LEAD_RATE, GLOBAL_LEAD_MEMBER_ID, GLOBAL_LEAD_OWN_NO_VENUE_RATE, GLOBAL_LEAD_65_CUSTOMER_IDS, GLOBAL_LEAD_ALLOWANCE, GLOBAL_LEAD_ALLOWANCE_FROM_MONTH,
 } from "./commissions-types";
 import { isPairTrial } from "./trial-note";
 import {
@@ -315,12 +315,13 @@ function onlineRateFor(memberId: string, ctx: Pick<CommissionContext, "members" 
 }
 
 /**
- * 統括（サム）が自分で担当した、場所代のかからない回か（2027年1月から 65%）。
+ * 統括（サム）が自分で担当した、場所代のかからない回か（2027年1月から 65%。Dakin さんの回だけ）。
  * ご自宅・出張など：店舗・レンタルジム・オンラインではなく、場所代（店舗・レンタルジム・FCT・アヴニール）も0円。
  * FCT 経由のお客さま・組み合わせの決まり（率・固定額）がある回・研修中は対象外。
  */
 export function isLeadOwnNoVenueLesson(memberId: string, lesson: Lesson, ctx: CommissionContext): boolean {
   if (memberId !== GLOBAL_LEAD_MEMBER_ID || !isNewRulesDate(lesson.scheduledAt)) return false;
+  if (!GLOBAL_LEAD_65_CUSTOMER_IDS.includes(lesson.customerId)) return false; // Dakin さんだけ（2026-12-23）
   if (isOnlineTrainerRateLesson(lesson) || isFreeTrainerPaidLesson(lesson.course)) return false;
   if (lesson.storeId || lesson.rentalGymId) return false;
   if ((lesson.rentalGymFee ?? 0) > 0 || (lesson.storeFee ?? 0) > 0 || (lesson.fctStoreFee ?? 0) > 0 || (lesson.avenirStoreFee ?? 0) > 0) return false;

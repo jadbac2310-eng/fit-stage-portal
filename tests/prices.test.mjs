@@ -71,8 +71,8 @@ test("1月からはサムの5%・営業の10%は付けない（獲得者・調�
   // 1月からサムに付くのは、統括の月の手当（1万円）だけ（英語のお客さまの5%・営業の10%は付かない）
   const samEntry = C.buildSalesEntries(jan, [], "2027-01", rctx).find((e) => e.memberId === SAM);
   assert.deepEqual(samEntry?.lessons.map((l) => l.kind), ["allowance"]);
-  // サム本人が教えた、場所代のかからない回は 65%（2026-12-23 尚樹）
-  assert.equal(C.resolveLessonTrainerPay(SAM, jan[1], rctx).amount, 6500);
+  // サム本人が教えた出張の回は、Dakin さん以外のお客さまなら 45%（2026-12-23 尚樹「ダキンだけ 65%」）
+  assert.equal(C.resolveLessonTrainerPay(SAM, jan[1], rctx).amount, 4500);
 });
 
 test("一緒に受ける方が入っている出張の体験は、備考に2名と書いていなくても2名の料金（2026-12-23）", () => {

@@ -195,11 +195,19 @@ export const GLOBAL_LEAD_MEMBER_ID = "cf37ac25-d239-4173-9a99-d9b4791dd483";
 /**
  * グローバルチーム統括（サム）の2027年1月からの条件（2026-12-23 尚樹「65%＋手当1万円でいこう」）。
  * - 本人が担当した、場所代のかからない回（ご自宅・出張。店舗・レンタルジム・オンライン・FCT などは除く）は 65%。
+ *   ただし 65% になるのは GLOBAL_LEAD_65_CUSTOMER_IDS のお客さま（Dakin さん）の回だけ（同日 尚樹「ダキンだけ」）。
  *   交通費は込み。その回には、本人の調整担当の5%は重ねない（65%で全部込み）。
  * - 統括の手当として、毎月 10,000円（面接・応募者とのやりとり・英語チームのとりまとめを含む）。
  * 店舗・レンタルジムの回は、ほかの人と同じ 45%（場所代を引いてから）。
  */
 export const GLOBAL_LEAD_OWN_NO_VENUE_RATE = 0.65;
+/**
+ * 65% にするお客さま（2026-12-23 尚樹「サムはダキンだけ 65%」）。ほかのお客さまの回は、出張でもほかの人と同じ 45%。
+ * Dakin さんのお子さんを顧客に登録したら、ここに足す（尚樹に確かめてから）。
+ */
+export const GLOBAL_LEAD_65_CUSTOMER_IDS: readonly string[] = [
+  "305aa9f7-c9a8-4b14-92d9-73048f6bf888", // Dakin Ferris
+];
 export const GLOBAL_LEAD_ALLOWANCE = 10_000;
 export const GLOBAL_LEAD_ALLOWANCE_FROM_MONTH = "2027-01";
 
