@@ -113,7 +113,6 @@ const EXACT: Record<string, string> = {
   "やることを入力してください": "Please enter a to-do.",
   "対象月を選んでください": "Please choose a month.",
   "パスワードは6文字以上で入力してください": "The password must be at least 6 characters.",
-  "パスワードは12文字以上で入力してください": "The password must be at least 12 characters.",
   "同じ文字だけのパスワードは使えません": "A password made of one repeated character cannot be used.",
   "メールアドレスの一部を含むパスワードは使えません": "The password must not contain part of your email address.",
   "推測されやすいパスワードは使えません": "This password is too easy to guess.",

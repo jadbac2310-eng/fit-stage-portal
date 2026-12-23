@@ -153,7 +153,7 @@ function PasswordSection({ isEdit, hasPassword }: { isEdit: boolean; hasPassword
         )}
       </div>
       <div>
-        <PasswordInput name="password" placeholder={isEdit ? "新しいパスワード（12文字以上）" : "パスワード（12文字以上）"} />
+        <PasswordInput name="password" placeholder={isEdit ? "新しいパスワード（6文字以上）" : "パスワード（6文字以上）"} />
         {/* 値追跡用の隠れinputは使わず、直接formDataから取得 */}
       </div>
       <div>

@@ -1,9 +1,10 @@
 /**
- * ポータルのパスワードの決まり（2026-12-18 尚樹「パスワードのセキュリティ上げる」→ 12文字以上）。
+ * ポータルのパスワードの決まり（2026-12-18 尚樹「パスワードのセキュリティ上げる」→ 12文字以上。
+ * 2026-12-23 尚樹「6桁でもできるように」→ 6文字以上）。
  * 新しく決めるとき・変えるときだけ見る（今のパスワードのままでもログインはできる）。
  * 画面（members-client.tsx・アカウントの画面）とサーバー（actions）の両方がここを使う。
  */
-export const PASSWORD_MIN = 12;
+export const PASSWORD_MIN = 6;
 
 /** 問題があれば日本語の理由、無ければ null */
 export function passwordProblem(pw: string, email?: string | null): string | null {
