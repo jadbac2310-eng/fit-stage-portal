@@ -401,3 +401,23 @@ export const getMembers = cache(getMembersUncached);
  * 次のリクエストでは必ず読み直すので、画面が古くなることはない。
  */
 export const getCurrentMember = cache(getCurrentMemberUncached);
+
+/**
+ * 画面に渡す担当者の一覧（2026-12-23 尚樹「他のトレーナーが見てもしゃあない表示が多すぎる」）。
+ * 管理者にはそのまま。管理者でない人には、自分以外の人の 歩合・新しい条件の歩合・研修の額・支払日・
+ * インボイス番号・生年月日・LINE のつながり を渡さない（画面に出していなくても、ページの中に入っていたため）。
+ */
+export function membersForViewer(members: Member[], viewer: Pick<Member, "id" | "isAdmin"> | null | undefined): Member[] {
+  if (viewer?.isAdmin) return members;
+  return members.map((m) => m.id === viewer?.id ? m : {
+    ...m,
+    commissionRate: undefined, newTermsRate: undefined, trainingPay: undefined, commissionPayDay: undefined,
+    invoiceNumber: undefined, birthDate: undefined, lineUserId: undefined, lineLinkCode: undefined,
+  });
+}
+
+/** 今の人に合わせた担当者の一覧（membersForViewer） */
+export async function getMembersForViewer(): Promise<Member[]> {
+  const [members, me] = await Promise.all([getMembers(), getCurrentMember()]);
+  return membersForViewer(members, me);
+}

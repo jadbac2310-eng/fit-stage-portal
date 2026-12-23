@@ -1,6 +1,6 @@
 import { getTrialLessons } from "@/lib/trial-lessons";
 import { getCustomers } from "@/lib/customers";
-import { getMembers, getCurrentMember } from "@/lib/members";
+import { getCurrentMember, getMembersForViewer } from "@/lib/members";
 import { canReception } from "@/lib/pipeline-access";
 import { getRentalGyms } from "@/lib/rental-gyms";
 import { getStores } from "@/lib/stores";
@@ -26,7 +26,7 @@ export default async function TrialLessonsPage({
     searchParams,
     getTrialLessons(),
     getCustomers(),
-    getMembers(),
+    getMembersForViewer(),
     getRentalGyms(),
     getStores(),
     getFctStores(),

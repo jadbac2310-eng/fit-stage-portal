@@ -65,16 +65,16 @@ const TASKS: { group: string; groupEn: string; items: Task[] }[] = [
   ] },
 ];
 
-const MASTER: { ja: string; en: string; desc: string; descEn: string; href: string }[] = [
+const MASTER: { ja: string; en: string; desc: string; descEn: string; href: string; adminOnly?: boolean }[] = [
   { ja: "担当者マスタ", en: "Staff", desc: "スタッフ・担当者", descEn: "Staff members", href: "/master/members" },
   { ja: "店舗マスタ", en: "Stores", desc: "店舗の名前・住所", descEn: "Store names and addresses", href: "/master/stores" },
   { ja: "プランマスタ", en: "Plans", desc: "各コースの標準金額", descEn: "Standard price of each course", href: "/master/plans" },
   { ja: "レンタルジムマスタ", en: "Rental gyms", desc: "レンタルジムの名前・住所・料金", descEn: "Rental gym names, addresses, fees", href: "/master/rental-gyms" },
   { ja: "FCT店舗マスタ", en: "FCT stores", desc: "FCT店舗の名前・住所・利用料", descEn: "FCT store names, addresses, fees", href: "/master/fct-stores" },
   { ja: "アヴニール店舗マスタ", en: "Avenir stores", desc: "アヴニール店舗の名前・住所・利用料", descEn: "Avenir store names, addresses, fees", href: "/master/avenir-stores" },
-  { ja: "顧客ごとの会場料金", en: "Venue fees per customer", desc: "同じ会場でもお客様によって料金が違うとき", descEn: "When the same venue costs differently per customer", href: "/master/venue-fees" },
-  { ja: "毎月の請求項目", en: "Monthly items", desc: "レッスン料とは別に毎月つける項目", descEn: "Items billed monthly besides sessions", href: "/master/monthly-items" },
-  { ja: "経費マスタ", en: "Expenses", desc: "家賃・広告費など", descEn: "Rent, ads and other costs", href: "/master/expenses" },
+  { ja: "顧客ごとの会場料金", en: "Venue fees per customer", desc: "同じ会場でもお客様によって料金が違うとき", descEn: "When the same venue costs differently per customer", href: "/master/venue-fees", adminOnly: true },
+  { ja: "毎月の請求項目", en: "Monthly items", desc: "レッスン料とは別に毎月つける項目", descEn: "Items billed monthly besides sessions", href: "/master/monthly-items", adminOnly: true },
+  { ja: "経費マスタ", en: "Expenses", desc: "家賃・広告費など", descEn: "Rent, ads and other costs", href: "/master/expenses", adminOnly: true },
   { ja: "素材マスタ", en: "Materials", desc: "ロゴ・画像素材", descEn: "Logos and images", href: "/master/materials" },
   { ja: "キーワードマスタ", en: "Keywords", desc: "HPの検索キーワード", descEn: "Website search keywords", href: "/master/keywords" },
 ];
@@ -161,7 +161,7 @@ export default async function GuidePage() {
 
       <SectionBox title={t("マスタ管理の中（設定）", "Inside Master data (settings)")} action={{ label: t("マスタ管理へ", "Open"), href: "/master" }}>
         <ul className="grid gap-1.5 sm:grid-cols-2 p-3">
-          {MASTER.map((m) => (
+          {MASTER.filter((m) => !m.adminOnly || isAdmin).map((m) => (
             <li key={m.href}>
               <Link href={m.href} className="block border border-[var(--portal-line)] bg-white px-2.5 py-2 hover:bg-gray-50 transition h-full">
                 <span className="block text-xs font-bold text-gray-900">{en ? m.en : m.ja}</span>

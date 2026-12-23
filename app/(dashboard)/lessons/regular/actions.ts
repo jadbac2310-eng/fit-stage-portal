@@ -1,5 +1,6 @@
 "use server";
 
+import { staffVenueFees } from "@/lib/venue-fee-guard";
 import { toDeliveryMode, canWriteLessonNote, isPassPendingLesson } from "@/lib/lessons-types";
 
 import { revalidatePath } from "next/cache";
@@ -73,17 +74,18 @@ export async function createLessonAction(formData: FormData): Promise<ActionResu
     const note            = (formData.get("note")            as string)?.trim() || undefined;
     const rentalGymId     = (formData.get("rentalGymId")     as string)?.trim() || null;
     const rgfRaw          = (formData.get("rentalGymFee")    as string)?.trim();
-    const rentalGymFee    = rentalGymId && rgfRaw ? parseInt(rgfRaw, 10) : null;
+    let rentalGymFee    = rentalGymId && rgfRaw ? parseInt(rgfRaw, 10) : null;
     const storeId         = (formData.get("storeId")         as string)?.trim() || null;
     const sfRaw           = (formData.get("storeFee")        as string)?.trim();
-    const storeFee        = storeId && sfRaw ? parseInt(sfRaw, 10) : null;
+    let storeFee        = storeId && sfRaw ? parseInt(sfRaw, 10) : null;
     const deliveryMode    = toDeliveryMode(formData.get("deliveryMode") as string);
     const fctStoreId      = (formData.get("fctStoreId")      as string)?.trim() || null;
     const fsfRaw          = (formData.get("fctStoreFee")     as string)?.trim();
-    const fctStoreFee     = fctStoreId && fsfRaw ? parseInt(fsfRaw, 10) : null;
+    let fctStoreFee     = fctStoreId && fsfRaw ? parseInt(fsfRaw, 10) : null;
     const avenirStoreId   = (formData.get("avenirStoreId")   as string)?.trim() || null;
     const asfRaw          = (formData.get("avenirStoreFee")  as string)?.trim();
-    const avenirStoreFee  = avenirStoreId && asfRaw ? parseInt(asfRaw, 10) : null;
+    let avenirStoreFee  = avenirStoreId && asfRaw ? parseInt(asfRaw, 10) : null;
+    if (!member.isAdmin) ({ rentalGymFee, storeFee, fctStoreFee, avenirStoreFee } = await staffVenueFees(customerId, { rentalGymId, rentalGymFee, storeId, storeFee, fctStoreId, fctStoreFee, avenirStoreId, avenirStoreFee }));
     const amtRaw          = (formData.get("amount")          as string)?.trim();
     // 金額を決められるのは管理者だけ。トレーナーが入れても無視して顧客の都度単価に従わせる
     const amount          = member.isAdmin && amtRaw ? parseInt(amtRaw, 10) : null;
@@ -137,17 +139,18 @@ export async function createLessonsAction(formData: FormData): Promise<ActionRes
     const note            = (formData.get("note")            as string)?.trim() || undefined;
     const rentalGymId     = (formData.get("rentalGymId")     as string)?.trim() || null;
     const rgfRaw          = (formData.get("rentalGymFee")    as string)?.trim();
-    const rentalGymFee    = rentalGymId && rgfRaw ? parseInt(rgfRaw, 10) : null;
+    let rentalGymFee    = rentalGymId && rgfRaw ? parseInt(rgfRaw, 10) : null;
     const storeId         = (formData.get("storeId")         as string)?.trim() || null;
     const sfRaw           = (formData.get("storeFee")        as string)?.trim();
-    const storeFee        = storeId && sfRaw ? parseInt(sfRaw, 10) : null;
+    let storeFee        = storeId && sfRaw ? parseInt(sfRaw, 10) : null;
     const deliveryMode    = toDeliveryMode(formData.get("deliveryMode") as string);
     const fctStoreId      = (formData.get("fctStoreId")      as string)?.trim() || null;
     const fsfRaw          = (formData.get("fctStoreFee")     as string)?.trim();
-    const fctStoreFee     = fctStoreId && fsfRaw ? parseInt(fsfRaw, 10) : null;
+    let fctStoreFee     = fctStoreId && fsfRaw ? parseInt(fsfRaw, 10) : null;
     const avenirStoreId   = (formData.get("avenirStoreId")   as string)?.trim() || null;
     const asfRaw          = (formData.get("avenirStoreFee")  as string)?.trim();
-    const avenirStoreFee  = avenirStoreId && asfRaw ? parseInt(asfRaw, 10) : null;
+    let avenirStoreFee  = avenirStoreId && asfRaw ? parseInt(asfRaw, 10) : null;
+    if (!member.isAdmin) ({ rentalGymFee, storeFee, fctStoreFee, avenirStoreFee } = await staffVenueFees(customerId, { rentalGymId, rentalGymFee, storeId, storeFee, fctStoreId, fctStoreFee, avenirStoreId, avenirStoreFee }));
     const amtRaw          = (formData.get("amount")          as string)?.trim();
     // 金額を決められるのは管理者だけ。トレーナーが入れても無視して顧客の都度単価に従わせる
     const amount          = member.isAdmin && amtRaw ? parseInt(amtRaw, 10) : null;
@@ -215,17 +218,18 @@ export async function updateLessonAction(id: string, formData: FormData): Promis
     const note            = (formData.get("note")            as string)?.trim() || null;
     const rentalGymId     = (formData.get("rentalGymId")     as string)?.trim() || null;
     const rgfRaw          = (formData.get("rentalGymFee")    as string)?.trim();
-    const rentalGymFee    = rentalGymId && rgfRaw ? parseInt(rgfRaw, 10) : null;
+    let rentalGymFee    = rentalGymId && rgfRaw ? parseInt(rgfRaw, 10) : null;
     const storeId         = (formData.get("storeId")         as string)?.trim() || null;
     const sfRaw           = (formData.get("storeFee")        as string)?.trim();
-    const storeFee        = storeId && sfRaw ? parseInt(sfRaw, 10) : null;
+    let storeFee        = storeId && sfRaw ? parseInt(sfRaw, 10) : null;
     const deliveryMode    = toDeliveryMode(formData.get("deliveryMode") as string);
     const fctStoreId      = (formData.get("fctStoreId")      as string)?.trim() || null;
     const fsfRaw          = (formData.get("fctStoreFee")     as string)?.trim();
-    const fctStoreFee     = fctStoreId && fsfRaw ? parseInt(fsfRaw, 10) : null;
+    let fctStoreFee     = fctStoreId && fsfRaw ? parseInt(fsfRaw, 10) : null;
     const avenirStoreId   = (formData.get("avenirStoreId")   as string)?.trim() || null;
     const asfRaw          = (formData.get("avenirStoreFee")  as string)?.trim();
-    const avenirStoreFee  = avenirStoreId && asfRaw ? parseInt(asfRaw, 10) : null;
+    let avenirStoreFee  = avenirStoreId && asfRaw ? parseInt(asfRaw, 10) : null;
+    if (!isAdmin) ({ rentalGymFee, storeFee, fctStoreFee, avenirStoreFee } = await staffVenueFees(existing.customerId, { rentalGymId, rentalGymFee, storeId, storeFee, fctStoreId, fctStoreFee, avenirStoreId, avenirStoreFee }, existing));
     const amtRaw          = (formData.get("amount")          as string)?.trim();
     // 金額を変えられるのは管理者だけ。トレーナーの編集では今の金額を据え置く
     const amount          = isAdmin ? (amtRaw ? parseInt(amtRaw, 10) : null) : (existing.amount ?? null);

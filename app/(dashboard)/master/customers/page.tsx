@@ -1,5 +1,5 @@
 import { getCustomers } from "@/lib/customers";
-import { getCurrentMember, getMembers } from "@/lib/members";
+import { getCurrentMember, getMembersForViewer } from "@/lib/members";
 import { canReception } from "@/lib/pipeline-access";
 import { getFctStores } from "@/lib/fct-stores";
 import { CustomersClient } from "./customers-client";
@@ -10,7 +10,7 @@ export default async function CustomersPage() {
   const [customers, me, members, fctStores] = await Promise.all([
     getCustomers(),
     getCurrentMember(),
-    getMembers(),
+    getMembersForViewer(),
     getFctStores(),
   ]);
 

@@ -1,5 +1,5 @@
 import { getTasks } from "@/lib/tasks";
-import { getMembers, getCurrentMember } from "@/lib/members";
+import { getCurrentMember, getMembersForViewer } from "@/lib/members";
 import { canSeeCompanyTasks } from "@/lib/tasks-types";
 import { TasksClient } from "./tasks-client";
 
@@ -14,7 +14,7 @@ export default async function TasksPage() {
   const company = canSeeCompanyTasks(me);
   const [tasks, members] = await Promise.all([
     company ? getTasks() : me ? getTasks({ ownerId: me.id }) : Promise.resolve([]),
-    getMembers(),
+    getMembersForViewer(),
   ]);
   return (
     <TasksClient

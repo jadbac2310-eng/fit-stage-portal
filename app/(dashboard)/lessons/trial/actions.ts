@@ -1,5 +1,6 @@
 "use server";
 
+import { staffVenueFees } from "@/lib/venue-fee-guard";
 import { toDeliveryMode } from "@/lib/lessons-types";
 
 import { revalidatePath } from "next/cache";
@@ -117,13 +118,15 @@ export async function createTrialLessonAction(formData: FormData): Promise<Actio
     const scheduledAt     = (formData.get("scheduledAt")     as string)?.trim();
     const location        = (formData.get("location")        as string)?.trim() || undefined;
     const note            = (formData.get("note")            as string)?.trim() || undefined;
-    const { rentalGymId, rentalGymFee, storeId, storeFee, fctStoreId, fctStoreFee, avenirStoreId, avenirStoreFee, course, amount, deliveryMode } = readPlaceAndCourse(formData);
-
     if (!customerId || !salesMemberId || !scheduledAt) return;
     const pairCustomerId = readPairCustomerId(formData, customerId);
 
     // 金額を決められるのは管理者だけ。トレーナーが入れても無視して料金区分の単価に従わせる
     const member = await getCurrentMember();
+    let placeIn = readPlaceAndCourse(formData);
+    // 場所代も、管理者でない人が送ってきた額は使わない（lib/venue-fee-guard.ts）
+    if (!member?.isAdmin) placeIn = await staffVenueFees(customerId, placeIn);
+    const { rentalGymId, rentalGymFee, storeId, storeFee, fctStoreId, fctStoreFee, avenirStoreId, avenirStoreFee, course, amount, deliveryMode } = placeIn;
     const created = await addTrialLesson({
       customerId, salesMemberId, trainerMemberId, scheduledAt, location, note,
       rentalGymId, rentalGymFee, storeId, storeFee, fctStoreId, fctStoreFee, avenirStoreId, avenirStoreFee, course, deliveryMode,
@@ -155,12 +158,14 @@ export async function updateTrialLessonAction(id: string, formData: FormData): P
     const scheduledAt     = (formData.get("scheduledAt")     as string)?.trim();
     const location        = (formData.get("location")        as string)?.trim() || null;
     const note            = (formData.get("note")            as string)?.trim() || null;
-    const place = readPlaceAndCourse(formData);
+    let place = readPlaceAndCourse(formData);
     if (!me.isAdmin) {
       const existing = await getTrialLesson(id);
       if (!existing) throw new ActionError("体験レッスンが見つかりません");
       place.amount = existing.amount ?? null;
       place.course = existing.course ?? null;
+      // 場所代も、管理者でない人が送ってきた額は使わない（同じ場所なら前の額のまま）
+      place = await staffVenueFees(customerId || existing.customerId, place, existing);
     }
     const { rentalGymId, rentalGymFee, storeId, storeFee, fctStoreId, fctStoreFee, avenirStoreId, avenirStoreFee, course, amount, deliveryMode } = place;
 

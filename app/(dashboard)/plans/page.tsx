@@ -2,7 +2,7 @@ import { getCustomers } from "@/lib/customers";
 import { getAllCustomerPlans } from "@/lib/customer-plans";
 import { getAllSessionPasses } from "@/lib/session-passes";
 import { getAllPlans, getAllSessionPassPrices, buildSessionPassPriceMap } from "@/lib/plans-master";
-import { getCurrentIsAdmin, getMembers } from "@/lib/members";
+import { getCurrentIsAdmin, getMembersForViewer } from "@/lib/members";
 import { PlansClient } from "./plans-client";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +15,7 @@ export default async function PlansPage() {
     getAllPlans(),
     getAllSessionPassPrices(),
     getCurrentIsAdmin(),
-    getMembers(),
+    getMembersForViewer(),
   ]);
   const memberNames = Object.fromEntries(members.map((m) => [m.id, m.name]));
   // 月額プランの標準金額（プラン選択時のデフォルト入力に使用）

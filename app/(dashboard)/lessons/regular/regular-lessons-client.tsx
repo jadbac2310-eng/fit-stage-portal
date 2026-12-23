@@ -232,6 +232,8 @@ function VenueFeeField({
   onChange: (v: string) => void; isAdmin: boolean; note: string;
 }) {
   const tt = makeT(useLang());
+  // 場所代はトレーナーには出さない（2026-12-23 尚樹「トレーナーに見えてもしゃあない」）。保存のときはサーバーが決める（lib/venue-fee-guard.ts）
+  if (!isAdmin) return null;
   return (
     <div className="mt-2">
       <label className="text-xs font-semibold text-gray-600 mb-1.5 block">{label}</label>

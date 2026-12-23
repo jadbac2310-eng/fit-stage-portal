@@ -1,7 +1,7 @@
 import { getCustomers } from "@/lib/customers";
 import { getLessons } from "@/lib/lessons";
 import { getTrialLessons } from "@/lib/trial-lessons";
-import { getCurrentMember, getMembers } from "@/lib/members";
+import { getCurrentMember, getMembersForViewer } from "@/lib/members";
 import { getAllSessionPasses } from "@/lib/session-passes";
 import { getAllCustomerPlans } from "@/lib/customer-plans";
 import { getAllPlans, buildLessonFeeMap, getAllSessionPassPrices, buildSessionPassPriceMap } from "@/lib/plans-master";
@@ -40,7 +40,7 @@ export default async function CommissionsPage() {
     getTrialLessons(since),
     getAllSessionPasses(),
     getAllCustomerPlans(),
-    getMembers(),
+    getMembersForViewer(),
     getAllPlans(),
     getAllSessionPassPrices(),
     getMemberCustomerRates(),

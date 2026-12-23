@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getRoleContext } from "@/lib/commission-roles-data";
 import { cn } from "@/lib/cn";
 import { Dumbbell, TrendingUp } from "lucide-react";
-import { getCurrentMember, getMembers, ensureMemberLinkCode } from "@/lib/members";
+import { getCurrentMember, ensureMemberLinkCode, getMembersForViewer } from "@/lib/members";
 import { isLineConfigured } from "@/lib/line";
 import { anyStaffNotifyEnabled } from "@/lib/line-notify";
 import { LineLinkCard } from "./line-link-card";
@@ -87,7 +87,7 @@ export default async function DashboardPage({
     getCustomers(),
     getAllSessionPasses(),
     getAllCustomerPlans(),
-    getMembers(),
+    getMembersForViewer(),
     getAllPlans(),
     getMemberCustomerRates(),
     getFctStores(),

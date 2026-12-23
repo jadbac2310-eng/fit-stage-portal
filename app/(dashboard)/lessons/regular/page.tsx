@@ -1,6 +1,6 @@
 import { getLessons } from "@/lib/lessons";
 import { getCustomers } from "@/lib/customers";
-import { getMembers, getCurrentMember } from "@/lib/members";
+import { getCurrentMember, getMembersForViewer } from "@/lib/members";
 import { getAllSessionPasses } from "@/lib/session-passes";
 import { getAllCustomerPlans } from "@/lib/customer-plans";
 import { getRentalGyms } from "@/lib/rental-gyms";
@@ -24,7 +24,7 @@ export default async function RegularLessonsPage({
     searchParams,
     getLessons(),
     getCustomers(),
-    getMembers(),
+    getMembersForViewer(),
     getAllSessionPasses(),
     getAllCustomerPlans(),
     getRentalGyms(),

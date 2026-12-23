@@ -10,7 +10,7 @@ import { LESSON_STATUS_LABEL } from "@/lib/lessons-types";
 import { getConsentRecords } from "@/lib/consent-records";
 import { getMembershipApplications } from "@/lib/membership-applications";
 import { getAllSessionPasses } from "@/lib/session-passes";
-import { getCurrentIsAdmin, getCurrentMember, getMembers } from "@/lib/members";
+import { getCurrentIsAdmin, getCurrentMember, getMembersForViewer } from "@/lib/members";
 import { getCustomerRoles, currentJstMonth } from "@/lib/commission-roles-data";
 import { RolesEditor } from "./roles-editor";
 import { buildIntakeEntries } from "@/lib/intake";
@@ -39,7 +39,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
     getMembershipApplications().catch(() => []),
     getCustomerLessonHistory(id, "2100-01-01T00:00:00Z", 200),
     getAllSessionPasses().catch(() => []),
-    getMembers(),
+    getMembersForViewer(),
     getCurrentIsAdmin(),
     getLang(),
     getCurrentMember(),

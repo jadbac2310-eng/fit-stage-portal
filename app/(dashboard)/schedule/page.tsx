@@ -1,4 +1,4 @@
-import { getCurrentMember, getMembers } from "@/lib/members";
+import { getCurrentMember, getMembersForViewer } from "@/lib/members";
 import { getLessons, getPassLessonStubs } from "@/lib/lessons";
 import { getTrialLessons } from "@/lib/trial-lessons";
 import { getCustomers } from "@/lib/customers";
@@ -60,7 +60,7 @@ export default async function SchedulePage({
   const [lessons, trialLessons, members, personalEvents, hourlyTasks, customers, sessionPasses, customerPlans, rentalGyms, stores, fctStores, avenirStores, venueFees] = await Promise.all([
     getLessons(since),
     getTrialLessons(),          // 体験は件数が少なく、引き継ぎ（最初の困りごと）に古い回も要るので全部読む
-    getMembers(),
+    getMembersForViewer(),
     getPersonalEventsInRange(`${since}T00:00:00+09:00`),
     getHourlyTasks(since),
     getCustomers(),

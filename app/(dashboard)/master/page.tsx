@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Users, Image, Tag, ArrowRight, CreditCard, Building2, Store, Landmark, Receipt, Dumbbell, Repeat, Coins, Hammer } from "lucide-react";
-import { getMembers } from "@/lib/members";
+import { getMembers, getCurrentIsAdmin } from "@/lib/members";
 import { getMaterialsCount } from "@/lib/materials";
 import { getKeywordsCount } from "@/lib/keywords";
 import { getAllPlans } from "@/lib/plans-master";
@@ -17,10 +17,11 @@ export const dynamic = "force-dynamic";
  * マスタ管理は、設定にあたるもの（担当者・素材・回数券の種類・店舗・レンタルジムなど）だけを並べる。
  * 「顧客」「入会申し込み」「同意の記録」は左のメニュー「お客さま」から入る
  * （2026-12-05 尚樹「ポータルの整理、ぜんぶ」。同じ画面への入口が2か所あって迷うため、ここからは外した）。
+ * 毎月の請求項目・顧客ごとの会場料金・経費は管理者だけに出す（2026-12-23 尚樹「トレーナーに見えてもしゃあない」）。
  */
 export default async function MasterPage() {
   const t = await getT();
-  const [members, materialsCount, keywordsCount, plans, rentalGymsCount, storesCount, fctStoresCount, avenirStoresCount] = await Promise.all([
+  const [members, materialsCount, keywordsCount, plans, rentalGymsCount, storesCount, fctStoresCount, avenirStoresCount, isAdmin] = await Promise.all([
     getMembers(),
     getMaterialsCount(),
     getKeywordsCount(),
@@ -29,6 +30,7 @@ export default async function MasterPage() {
     getStoresCount(),
     getFctStoresCount(),
     getAvenirStoresCount(),
+    getCurrentIsAdmin(),
   ]);
 
   return (
@@ -158,6 +160,7 @@ export default async function MasterPage() {
           </div>
         </Link>
 
+        {isAdmin && (
         <Link
           href="/master/monthly-items"
           className="flex items-center gap-3 bg-white rounded-2xl border border-gray-200 p-4 hover:border-blue-300 hover:shadow-sm transition group"
@@ -173,7 +176,9 @@ export default async function MasterPage() {
             <ArrowRight size={16} className="text-gray-400 group-hover:text-violet-500 transition" />
           </div>
         </Link>
+        )}
 
+        {isAdmin && (
         <Link
           href="/master/venue-fees"
           className="flex items-center gap-3 bg-white rounded-2xl border border-gray-200 p-4 hover:border-blue-300 hover:shadow-sm transition group"
@@ -189,7 +194,9 @@ export default async function MasterPage() {
             <ArrowRight size={16} className="text-gray-400 group-hover:text-emerald-500 transition" />
           </div>
         </Link>
+        )}
 
+        {isAdmin && (
         <Link
           href="/master/expenses"
           className="flex items-center gap-3 bg-white rounded-2xl border border-gray-200 p-4 hover:border-blue-300 hover:shadow-sm transition group"
@@ -205,6 +212,7 @@ export default async function MasterPage() {
             <ArrowRight size={16} className="text-gray-400 group-hover:text-slate-500 transition" />
           </div>
         </Link>
+        )}
 
         <Link
           href="/side-jobs"

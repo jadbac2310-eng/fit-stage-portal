@@ -1,5 +1,5 @@
 import { getConsentRecords } from "@/lib/consent-records";
-import { getMembers, getCurrentMember } from "@/lib/members";
+import { getCurrentMember, getMembersForViewer } from "@/lib/members";
 import { canReception } from "@/lib/pipeline-access";
 import { getStores } from "@/lib/stores";
 import { getTrialLessonsInRange } from "@/lib/trial-lessons";
@@ -41,7 +41,7 @@ async function linkableTrials(linkedCustomerIds: Set<string>): Promise<LinkableT
 
 /** 確認事項への同意の記録（HPのフォームから届く。2026-11-30） */
 export default async function ConsentsPage() {
-  const [{ ready, records }, members, me, stores] = await Promise.all([getConsentRecords(), getMembers(), getCurrentMember(), getStores().catch(() => [])]);
+  const [{ ready, records }, members, me, stores] = await Promise.all([getConsentRecords(), getMembersForViewer(), getCurrentMember(), getStores().catch(() => [])]);
   const linked = new Set(records.map((r) => r.customerId).filter((x): x is string => !!x));
   const trials = ready ? await linkableTrials(linked) : [];
   return (
