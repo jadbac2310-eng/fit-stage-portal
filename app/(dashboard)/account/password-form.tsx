@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useT } from "@/components/i18n/lang-provider";
-import { PASSWORD_MIN, passwordProblem } from "@/lib/password-rules";
+import { passwordProblem } from "@/lib/password-rules";
 import { changeMyPasswordAction } from "./actions";
 
 export function PasswordForm({ name, email, isAdmin }: { name: string; email: string; isAdmin: boolean }) {
@@ -20,8 +20,8 @@ export function PasswordForm({ name, email, isAdmin }: { name: string; email: st
     <div className="max-w-md space-y-4">
       <h1 className="text-xl font-bold">{t("パスワードを変える", "Change password")}</h1>
       <p className="text-sm text-gray-600 leading-relaxed">
-        {t(`${name} さんのパスワードです。新しいパスワードは${PASSWORD_MIN}文字以上にしてください。ほかのサイトと同じパスワードは使わないでください。`,
-          `This is the password for ${name}. Use at least ${PASSWORD_MIN} characters, and don't reuse a password from another site.`)}
+        {t(`${name} さんのパスワードです。ほかのサイトと同じパスワードは使わないでください。`,
+          `This is the password for ${name}. Don't reuse a password from another site.`)}
       </p>
       <form className="space-y-3 bg-white border border-gray-200 rounded-xl p-4"
         onSubmit={(e) => {
@@ -35,7 +35,7 @@ export function PasswordForm({ name, email, isAdmin }: { name: string; email: st
         <label className="block text-xs font-semibold text-gray-600">{t("今のパスワード", "Current password")}
           <input type={show ? "text" : "password"} autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} className={input} required />
         </label>
-        <label className="block text-xs font-semibold text-gray-600">{t(`新しいパスワード（${PASSWORD_MIN}文字以上）`, `New password (${PASSWORD_MIN}+ characters)`)}
+        <label className="block text-xs font-semibold text-gray-600">{t("新しいパスワード", "New password")}
           <input type={show ? "text" : "password"} autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} className={input} required />
         </label>
         {hint && <p className="text-xs text-amber-700">{hint}</p>}

@@ -9,7 +9,7 @@ import { logActivity } from "@/lib/activity-logs";
 
 /**
  * 自分のパスワードを自分で変える（2026-12-18 尚樹「パスワードのセキュリティ上げる」→「やって」）。
- * 今のパスワードを確かめてから変える。新しいパスワードは6文字以上（lib/password-rules.ts）。
+ * 今のパスワードを確かめてから変える。新しいパスワードの決まりは（lib/password-rules.ts）。
  */
 export async function changeMyPasswordAction(current: string, next: string, confirm: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const me = await getCurrentMember();
