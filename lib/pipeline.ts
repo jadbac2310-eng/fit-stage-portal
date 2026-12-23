@@ -519,7 +519,13 @@ export async function setPipelineInterview(id: string, iso: string | null): Prom
   if (!row) throw new PipelineNotFound();
   await update(id, iso
     ? { interview_at: iso, interview_manual: true, status: forwardStatus(row, row.contacted, iso) }
-    : { interview_at: null, interview_manual: false });
+    : { interview_at: null, interview_manual: false, ...clearedInterviewStatus(row) });
+}
+
+/** 面談の日時を消したとき（延期で日が決まっていない）は、「面談予定」「面談済み」から連絡の段に戻す。採用・見送りはそのまま（2026-12-23） */
+function clearedInterviewStatus(row: DbRow): { status?: string } {
+  if (row.kind !== "applicant" || (row.status !== "scheduled" && row.status !== "interviewed")) return {};
+  return { status: row.contacted ? "contacted" : "new" };
 }
 
 /** 面談の予定の題（スケジュールからの自動の読み取り＝「面談」と名前、とも合う） */

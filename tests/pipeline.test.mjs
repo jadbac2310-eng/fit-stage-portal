@@ -139,7 +139,9 @@ test("状況は前にだけ進む。手で決めた状況・採用・見送り�
   assert.equal(L.advanceStatus("applicant", "new", "contacted", false), "contacted");
   assert.equal(L.advanceStatus("applicant", "scheduled", "contacted", false), "scheduled"); // 戻さない
   assert.equal(L.advanceStatus("applicant", "scheduled", "interviewed", true), "interviewed"); // 手で選んでも前へ進む
-  assert.equal(L.advanceStatus("applicant", "interviewed", "scheduled", true), "interviewed"); // 戻さない
+  assert.equal(L.advanceStatus("applicant", "interviewed", "scheduled", true), "scheduled"); // 面談の延期は「面談予定」に戻す
+  assert.equal(L.advanceStatus("applicant", "interviewed", "contacted", false), "interviewed"); // それ以外は戻さない
+  assert.equal(L.advanceStatus("applicant", "hired", "scheduled", true), "hired");
   assert.equal(L.advanceStatus("applicant", "declined", "interviewed", true), "declined"); // 見送りは止まる
   assert.equal(L.advanceStatus("applicant", "declined", "interviewed", false), "declined");
   assert.equal(L.advanceStatus("applicant", "hired", "scheduled", false), "hired");

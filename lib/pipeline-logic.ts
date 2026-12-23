@@ -303,6 +303,8 @@ export function advanceStatus(kind: PipelineKind, current: string, auto: string,
   // 手で選んだ状況でも、連絡・面談の日時が進めば前へ進める（2026-12-23 サム「手で選ぶと自動で変わらない」）。止まるのは採用・見送りだけ。
   void _statusManual;
   if (TERMINAL[kind].includes(current)) return current;
+  // 面談が延期になった（日時をあとにずらした）ときは、「面談済み」から「面談予定」に戻す（2026-12-23 尚樹「もし面談が延期になったら？」）
+  if (kind === "applicant" && current === "interviewed" && auto === "scheduled") return "scheduled";
   const order = ORDER[kind];
   const ci = order.indexOf(current);
   const ai = order.indexOf(auto);
