@@ -16,7 +16,7 @@ import {
   STORE_PAIR_TRIAL_COURSE_NAME, isStorePairTrialPeriod,
   ONLINE_TRAINER_RATE, ONLINE_TRAINING_PAY, ONLINE_TRAINING_PAY_FROM, NEW_ONLINE_TRAINER_RATE, isOnlineTrainerRateLesson,
   NEW_CUSTOMER_TRAINER_RATE, NEW_CUSTOMER_ONLINE_RATE, isNewTermsCustomer, isAllNewRateDate,
-  GLOBAL_LEAD_RATE, GLOBAL_LEAD_MEMBER_ID,
+  GLOBAL_LEAD_RATE, GLOBAL_LEAD_MEMBER_ID, GLOBAL_LEAD_OWN_NO_VENUE_RATE, GLOBAL_LEAD_ALLOWANCE, GLOBAL_LEAD_ALLOWANCE_FROM_MONTH,
 } from "./commissions-types";
 import { isPairTrialNote } from "./trial-note";
 import {
@@ -56,8 +56,9 @@ export interface SalesLessonRow {
   /**
    * "lead" ＝グローバルチーム統括の手当（英語のお客さまの5%。12月までの決まり。実際には付かない）。
    * "acquirer" ＝獲得者、"coordinator" ＝調整担当（2027年1月からの回）。無ければ営業の10%（法人12%。12月までの回）。
+   * "allowance" ＝グローバルチーム統括の月の手当（2027年1月から。GLOBAL_LEAD_ALLOWANCE）。
    */
-  kind?:        "lead" | "acquirer" | "coordinator";
+  kind?:        "lead" | "acquirer" | "coordinator" | "allowance";
   /** 獲得者・調整担当の割合（%） */
   rate?:        number;
   /** 調整担当で「達成後」の割合のとき */
@@ -313,8 +314,26 @@ function onlineRateFor(memberId: string, ctx: Pick<CommissionContext, "members" 
   return isNewCustomer(customerId, ctx) ? NEW_CUSTOMER_ONLINE_RATE : ONLINE_TRAINER_RATE;
 }
 
+/**
+ * 統括（サム）が自分で担当した、場所代のかからない回か（2027年1月から 65%）。
+ * ご自宅・出張など：店舗・レンタルジム・オンラインではなく、場所代（店舗・レンタルジム・FCT・アヴニール）も0円。
+ * FCT 経由のお客さま・組み合わせの決まり（率・固定額）がある回・研修中は対象外。
+ */
+export function isLeadOwnNoVenueLesson(memberId: string, lesson: Lesson, ctx: CommissionContext): boolean {
+  if (memberId !== GLOBAL_LEAD_MEMBER_ID || !isNewRulesDate(lesson.scheduledAt)) return false;
+  if (isOnlineTrainerRateLesson(lesson) || isFreeTrainerPaidLesson(lesson.course)) return false;
+  if (lesson.storeId || lesson.rentalGymId) return false;
+  if ((lesson.rentalGymFee ?? 0) > 0 || (lesson.storeFee ?? 0) > 0 || (lesson.fctStoreFee ?? 0) > 0 || (lesson.avenirStoreFee ?? 0) > 0) return false;
+  const c = ctx.customers.find((x) => x.id === lesson.customerId);
+  if (c && isFctCustomer(c)) return false;
+  if (ctx.trainerRates?.some((x) => x.memberId === memberId && x.customerId === lesson.customerId)) return false;
+  if (trainingPayFor(memberId, lesson.scheduledAt, ctx) != null) return false;
+  return true;
+}
+
 /** 通常レッスン1回の歩合率（表示用）。オンライン（2026-12-09〜）は 80%（新しい条件の人は 70%）、それ以外は resolveTrainerRate。 */
 export function resolveLessonTrainerRate(memberId: string, lesson: Lesson, ctx: CommissionContext): number {
+  if (isLeadOwnNoVenueLesson(memberId, lesson, ctx)) return GLOBAL_LEAD_OWN_NO_VENUE_RATE;
   return isOnlineTrainerRateLesson(lesson) ? onlineRateFor(memberId, ctx, lesson.customerId, lesson.scheduledAt) : resolveTrainerRate(memberId, lesson.customerId, ctx, lesson.scheduledAt);
 }
 
@@ -382,6 +401,8 @@ export function resolveLessonTrainerPay(
   }
   // 2027年1月からの回は、料金から場所代が基準を超えた分を引いてから割合をかける
   const fee = resolveLessonFee(lesson, ctx);
+  // 統括（サム）が自分で担当した、場所代のかからない回は 65%（交通費込み。2026-12-23 尚樹）
+  if (isLeadOwnNoVenueLesson(memberId, lesson, ctx)) return { amount: pct(fee, GLOBAL_LEAD_OWN_NO_VENUE_RATE * 100), fixed: false };
   const payFee = isNewRulesDate(lesson.scheduledAt) ? newRulesBase(lesson, fee, ctx) : fee;
   return resolveTrainerPay(memberId, lesson.customerId, payFee, ctx, lesson.scheduledAt);
 }
@@ -616,6 +637,8 @@ export function buildSalesEntries(
       const base = newRulesBase(l, fee, ctx);
       for (const r of rolePaysForLesson({ customerId: l.customerId, scheduledAt: l.scheduledAt, place: placeOf(l), base }, ctx.roles)) {
         if (r.amount <= 0 || isOwnerMember(r.memberId, ctx)) continue;
+        // 統括が自分で担当した場所代のかからない回は 65% に込みなので、本人の調整担当の分は付けない
+        if (r.kind === "coordinator" && r.memberId === l.trainerMemberId && isLeadOwnNoVenueLesson(r.memberId, l, ctx)) continue;
         const entry = ensureEntry(r.memberId, memberName.get(r.memberId) ?? r.memberId);
         entry.lessons.push({
           lessonId: `${r.kind}-${l.id}`, customerName: l.customerName, customerType: customerTypeMap[l.customerId] ?? "individual",
@@ -626,6 +649,18 @@ export function buildSalesEntries(
         entry.total       += r.amount;
       }
     }
+  }
+
+  // グローバルチーム統括の月の手当（2027年1月から。面接・英語チームのとりまとめを含む。2026-12-23 尚樹）
+  if (month >= GLOBAL_LEAD_ALLOWANCE_FROM_MONTH && GLOBAL_LEAD_ALLOWANCE > 0
+    && ctx.members.some((m) => m.id === GLOBAL_LEAD_MEMBER_ID) && !isOwnerMember(GLOBAL_LEAD_MEMBER_ID, ctx)) {
+    const entry = ensureEntry(GLOBAL_LEAD_MEMBER_ID, memberName.get(GLOBAL_LEAD_MEMBER_ID) ?? GLOBAL_LEAD_MEMBER_ID);
+    entry.lessons.push({
+      lessonId: `allowance-${month}`, customerName: "—", customerType: "individual",
+      course: "グローバルチーム統括の手当", scheduledAt: `${month}-01T00:00:00.000Z`, fee: 0, commission: GLOBAL_LEAD_ALLOWANCE, kind: "allowance",
+    });
+    entry.lessonTotal += GLOBAL_LEAD_ALLOWANCE;
+    entry.total       += GLOBAL_LEAD_ALLOWANCE;
   }
 
   // 成約ボーナス（成約日が選択月のもの）

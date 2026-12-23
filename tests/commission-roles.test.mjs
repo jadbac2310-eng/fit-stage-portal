@@ -224,3 +224,31 @@ test("12月の調整担当：EARLY_COORDINATOR_FROM の人だけ5%（2026-12-22�
   assert.deepEqual(rolePaysForLesson({ ...dec, place: "online" }, ctx(aimi)), []);
   assert.deepEqual(rolePaysForLesson({ ...dec, scheduledAt: "2026-11-10T10:00:00Z" }, ctx(aimi)), []);
 });
+
+// ─── サム（グローバルチーム統括）の2027年1月からの条件（2026-12-23 尚樹「65%＋手当1万円でいこう」） ───
+const T = await jiti.import("../lib/commissions-types.ts");
+const SAM = T.GLOBAL_LEAD_MEMBER_ID;
+const samMembers = [...members, { id: SAM, name: "Ancora Samuel" }];
+const sctx = (o = {}) => ctx({ members: samMembers, ...o });
+
+test("統括が自分で担当した、場所代のかからない回は65%（店舗・レンタルジム・オンラインは対象外）", () => {
+  assert.equal(C.resolveLessonTrainerPay(SAM, L({ trainerMemberId: SAM, amount: 9300 }), sctx()).amount, 6045);
+  assert.equal(C.resolveLessonTrainerPay(SAM, L({ trainerMemberId: SAM, amount: 9300, deliveryMode: "store" }), sctx()).amount, 6045); // 場所の入っていない回も、場所代0円なら65%
+  assert.equal(C.resolveLessonTrainerPay(SAM, L({ trainerMemberId: SAM, amount: 9900, storeId: "st", deliveryMode: "store" }), sctx()).amount, 4455);
+  assert.equal(C.resolveLessonTrainerPay(SAM, L({ trainerMemberId: SAM, amount: 9900, rentalGymId: "g", rentalGymFee: 1500 }), sctx()).amount, 4455);
+  // 12月までの回は今までどおり
+  assert.equal(C.resolveLessonTrainerPay(SAM, L({ trainerMemberId: SAM, amount: 9300, scheduledAt: "2026-12-24T03:00:00Z" }), sctx()).amount, 4650);
+  // ほかのトレーナーは45%のまま
+  assert.equal(C.resolveLessonTrainerPay("luke", L({ amount: 9300 }), sctx()).amount, 4185);
+});
+
+test("統括が自分で担当した65%の回には、本人の調整担当の5%を重ねない。ほかの人の回には付く", () => {
+  const c = sctx({ roles: roles({ coordinators: [{ customerId: "a", memberId: SAM, startMonth: "2027-01" }] }) });
+  const e = sales([L({ trainerMemberId: SAM, amount: 9300 }), L({ trainerMemberId: "luke", amount: 9300 })], c);
+  assert.equal(pay(e, SAM, "coordinator"), 465);
+});
+
+test("統括の手当は2027年1月から毎月1万円（12月は無し）", () => {
+  assert.equal(pay(sales([], sctx()), SAM, "allowance"), 10000);
+  assert.equal(pay(sales([], sctx(), "2026-12"), SAM, "allowance"), 0);
+});

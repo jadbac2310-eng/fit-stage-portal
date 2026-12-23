@@ -68,7 +68,9 @@ test("お客さまごとの決まり（固定額・率）はそのまま先", ()
 
 test("1月からはサムの5%・営業の10%は付けない（獲得者・調整担当に置きかえ。2026-12-21 尚樹）", () => {
   const jan = [at("en", "2027-01-05T05:00:00Z", "onsite", "luke"), at("en", "2027-01-06T05:00:00Z", "onsite", SAM)];
-  assert.equal(C.buildSalesEntries(jan, [], "2027-01", rctx).find((e) => e.memberId === SAM), undefined);
-  // サム本人が教えた回は 45%
-  assert.equal(C.resolveLessonTrainerPay(SAM, jan[1], rctx).amount, 4500);
+  // 1月からサムに付くのは、統括の月の手当（1万円）だけ（英語のお客さまの5%・営業の10%は付かない）
+  const samEntry = C.buildSalesEntries(jan, [], "2027-01", rctx).find((e) => e.memberId === SAM);
+  assert.deepEqual(samEntry?.lessons.map((l) => l.kind), ["allowance"]);
+  // サム本人が教えた、場所代のかからない回は 65%（2026-12-23 尚樹）
+  assert.equal(C.resolveLessonTrainerPay(SAM, jan[1], rctx).amount, 6500);
 });

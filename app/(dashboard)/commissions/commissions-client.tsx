@@ -198,13 +198,13 @@ function SalesTab({ entries, isAdmin, avatarOf }: { entries: SalesEntry[]; isAdm
                         <td className="py-1.5 pr-2">
                           <span className={cn(
                             "px-1.5 py-0.5 rounded-full text-[10px] font-medium",
-                            l.kind === "lead" || l.kind === "acquirer" || l.kind === "coordinator"
+                            l.kind === "lead" || l.kind === "acquirer" || l.kind === "coordinator" || l.kind === "allowance"
                               ? "bg-gold-50 text-gold-600"
                               : l.customerType === "corporate"
                               ? "bg-blue-100 text-blue-700"
                               : "bg-gray-100 text-gray-600"
                           )}>
-                            {l.kind === "lead"
+                            {l.kind === "lead" || l.kind === "allowance"
                               ? tt("統括", "Team lead")
                               : l.kind === "acquirer"
                               ? tt("獲得者", "Acquirer")
@@ -220,7 +220,7 @@ function SalesTab({ entries, isAdmin, avatarOf }: { entries: SalesEntry[]; isAdm
                           {yen(l.commission)}
                           {isAdmin && (
                             <span className="text-gray-400 font-normal ml-1">
-                              ({l.rate != null ? `${l.rate}%` : l.kind === "lead" ? "5%" : l.customerType === "corporate" ? "12%" : "10%"}{l.base != null && ` × ${yen(l.base)}`})
+                              ({l.kind === "allowance" ? tt("月の手当", "Monthly allowance") : l.rate != null ? `${l.rate}%` : l.kind === "lead" ? "5%" : l.customerType === "corporate" ? "12%" : "10%"}{l.base != null && ` × ${yen(l.base)}`})
                             </span>
                           )}
                         </td>
