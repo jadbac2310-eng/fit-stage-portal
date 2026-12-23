@@ -18,7 +18,7 @@ import {
   NEW_CUSTOMER_TRAINER_RATE, NEW_CUSTOMER_ONLINE_RATE, isNewTermsCustomer, isAllNewRateDate,
   GLOBAL_LEAD_RATE, GLOBAL_LEAD_MEMBER_ID, GLOBAL_LEAD_OWN_NO_VENUE_RATE, GLOBAL_LEAD_ALLOWANCE, GLOBAL_LEAD_ALLOWANCE_FROM_MONTH,
 } from "./commissions-types";
-import { isPairTrialNote } from "./trial-note";
+import { isPairTrial } from "./trial-note";
 import {
   type RoleContext, type Place, DEFAULT_ROLE_SETTINGS, isNewRulesDate, computeBase, venueFeeOf, lessonMinutes, pct,
   rolePaysForLesson, jstMonth,
@@ -434,11 +434,11 @@ export function resolveStorePairTrialFee(ctx: Pick<CommissionContext, "lessonFee
  * この回だけの金額(amount) → 料金区分(course)の単価 → 体験レッスンの標準単価、の順に見る。
  * course 未設定は「体験レッスン」で、店舗・オンラインは 6,600円。
  * 実施形態が「出張」の体験は 9,900円（2026-11-18 以降に登録した分。isOnsiteTrialPrice）。
- * そのうち備考に「利用人数: 2名」とあるものは 13,500円（2名合計）。
+ * そのうち2名（備考の「利用人数: 2名」か「一緒に受ける方」あり。isPairTrial）は 13,500円（2名合計）。
  * 店舗の体験で備考に「利用人数: 2名」とあるものは 9,900円（2名合計。2026-11-01 以降に実施する分。isStorePairTrialPeriod）。
  */
 export function resolveTrialFee(
-  trial: Pick<TrialLesson, "course" | "amount"> & Partial<Pick<TrialLesson, "deliveryMode" | "createdAt" | "note" | "scheduledAt" | "customerId">>,
+  trial: Pick<TrialLesson, "course" | "amount"> & Partial<Pick<TrialLesson, "deliveryMode" | "createdAt" | "note" | "scheduledAt" | "customerId" | "pairCustomerId">>,
   ctx: Pick<CommissionContext, "lessonFees"> & Partial<Pick<CommissionContext, "customers">>,
 ): number {
   if (trial.amount != null) return trial.amount;
@@ -450,11 +450,11 @@ export function resolveTrialFee(
     // 英語で受ける出張の体験は 1名 11,000円・2名 15,000円（顧客の「英語の料金を使い始める日」以降。2026-12-18〜）
     const cust = trial.customerId ? ctx.customers?.find((c) => c.id === trial.customerId) : undefined;
     if (isEnglishPriceOn(cust, trial.scheduledAt)) {
-      return isPairTrialNote(trial.note) ? ENGLISH_ONSITE_TRIAL_PAIR_PRICE : ENGLISH_ONSITE_TRIAL_PRICE;
+      return isPairTrial(trial) ? ENGLISH_ONSITE_TRIAL_PAIR_PRICE : ENGLISH_ONSITE_TRIAL_PRICE;
     }
-    return resolveOnsiteTrialFee(ctx, isPairTrialNote(trial.note));
+    return resolveOnsiteTrialFee(ctx, isPairTrial(trial));
   }
-  if (isStorePairTrialPeriod(trial) && isPairTrialNote(trial.note)) return resolveStorePairTrialFee(ctx);
+  if (isStorePairTrialPeriod(trial) && isPairTrial(trial)) return resolveStorePairTrialFee(ctx);
   return resolveTrialLessonFee(ctx);
 }
 

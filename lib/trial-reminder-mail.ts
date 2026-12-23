@@ -253,7 +253,7 @@ export async function sendTrialReminderMails(now: Date = new Date()): Promise<{ 
       store,
       placeText: store ? undefined : t.location,
       trainerName: t.trainerMemberName,
-      pair: isPair(get("利用人数")),
+      pair: isPair(get("利用人数")) || !!t.pairCustomerId,
       onsitePrice: isOnsiteTrialPrice(t),
       englishPrice: isOnsiteTrialPrice(t) && isEnglishPriceOn(customer, t.scheduledAt),
       onsite: t.deliveryMode === "onsite",

@@ -10,7 +10,7 @@ import { AuthorStamp } from "@/components/ui/author-stamp";
 import { TrialLesson, TrialLessonStatus, STATUS_LABEL, TRIAL_COURSE_OPTIONS } from "@/lib/trial-lessons-types";
 import type { TrialNoteItem } from "@/lib/trial-note";
 import { TRIAL_LESSON_COURSE_NAME, isOnsiteTrialPrice, isStorePairTrialPeriod } from "@/lib/commissions-types";
-import { parseTrialNote, isShortNote, looksLikeApplication, joinTrialNote, isPairTrialNote } from "@/lib/trial-note";
+import { parseTrialNote, isShortNote, looksLikeApplication, joinTrialNote, isPairTrial } from "@/lib/trial-note";
 import { Customer, isFctCustomer } from "@/lib/customers-types";
 import { Member } from "@/lib/members";
 import type { RentalGym } from "@/lib/rental-gyms";
@@ -900,8 +900,8 @@ function LessonRow({ lesson, customers, members, rentalGyms, stores, fctStores, 
         <div className="flex flex-col gap-1">
           <StatusBadge status={lesson.status} />
           <ContractBadge contracted={lesson.contracted} />
-          <CourseBadge course={lesson.course} amount={lesson.amount} onsitePrice={isOnsiteTrialPrice(lesson)} pair={isPairTrialNote(lesson.note)}
-            storePair={isStorePairTrialPeriod(lesson) && isPairTrialNote(lesson.note)} />
+          <CourseBadge course={lesson.course} amount={lesson.amount} onsitePrice={isOnsiteTrialPrice(lesson)} pair={isPairTrial(lesson)}
+            storePair={isStorePairTrialPeriod(lesson) && isPairTrial(lesson)} />
         </div>
       </td>
       <td className="px-4 py-3">
@@ -1023,8 +1023,8 @@ function LessonCard({ lesson, customers, members, rentalGyms, stores, fctStores,
         <div className="flex flex-col items-end gap-1">
           <StatusBadge status={lesson.status} />
           <ContractBadge contracted={lesson.contracted} />
-          <CourseBadge course={lesson.course} amount={lesson.amount} onsitePrice={isOnsiteTrialPrice(lesson)} pair={isPairTrialNote(lesson.note)}
-            storePair={isStorePairTrialPeriod(lesson) && isPairTrialNote(lesson.note)} />
+          <CourseBadge course={lesson.course} amount={lesson.amount} onsitePrice={isOnsiteTrialPrice(lesson)} pair={isPairTrial(lesson)}
+            storePair={isStorePairTrialPeriod(lesson) && isPairTrial(lesson)} />
         </div>
       </div>
       <div className="space-y-1">

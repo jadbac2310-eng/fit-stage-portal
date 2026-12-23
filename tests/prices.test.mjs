@@ -74,3 +74,10 @@ test("1月からはサムの5%・営業の10%は付けない（獲得者・調�
   // サム本人が教えた、場所代のかからない回は 65%（2026-12-23 尚樹）
   assert.equal(C.resolveLessonTrainerPay(SAM, jan[1], rctx).amount, 6500);
 });
+
+test("一緒に受ける方が入っている出張の体験は、備考に2名と書いていなくても2名の料金（2026-12-23）", () => {
+  const ctx = { lessonFees: {}, customers: [] };
+  const base = { course: null, amount: undefined, deliveryMode: "onsite", createdAt: "2026-12-21T00:00:00Z", scheduledAt: "2026-12-22T12:00:00Z", note: "" };
+  assert.equal(C.resolveTrialFee({ ...base }, ctx), 9900);
+  assert.equal(C.resolveTrialFee({ ...base, pairCustomerId: "p1" }, ctx), 13500);
+});

@@ -98,7 +98,7 @@ export function ConfirmMailSheet({ lesson, email, englishPriceFrom, storeName, m
     store,
     placeText: store ? undefined : lesson.location,
     trainerName: lesson.trainerMemberName,
-    pair: isPair(get("利用人数")),
+    pair: isPair(get("利用人数")) || !!lesson.pairCustomerId,
     onsitePrice,
     englishPrice,
     onsite: lesson.deliveryMode === "onsite",

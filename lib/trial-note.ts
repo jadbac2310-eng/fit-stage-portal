@@ -116,3 +116,12 @@ export function isShortNote(note?: string): boolean {
 export function isPairTrialNote(note?: string): boolean {
   return isPair(parseTrialNote(note).items.find((x) => x.label === "利用人数")?.value);
 }
+
+/**
+ * 2名（ペア）の体験かどうか（2026-12-23 尚樹「ペアの体験なのに、1人の体験の料金になっている」）。
+ * 「一緒に受ける方（2名のとき）」が選ばれている体験もペアにする（前は備考の「利用人数: 2名」だけを見ていて、
+ * 手で入れたペアの体験が1名の料金で計上されていた）。料金・一覧の印・確定メール・前日のメールで同じ判定を使う。
+ */
+export function isPairTrial(t: { note?: string; pairCustomerId?: string | null }): boolean {
+  return !!t.pairCustomerId || isPairTrialNote(t.note);
+}
