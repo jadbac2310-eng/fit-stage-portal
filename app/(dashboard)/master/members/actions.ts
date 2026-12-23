@@ -230,7 +230,8 @@ export async function updateMemberAction(id: string, formData: FormData): Promis
     role,
     note,
     invoiceNumber,
-    commissionPayDay,
+    // 支払日を決めるのは管理者だけ（2026-12-23 尚樹）。本人が送った値は使わない
+    commissionPayDay: callerIsAdmin ? commissionPayDay : existing?.commissionPayDay,
     isAdmin,
     isOwner,
     lessonReminder,

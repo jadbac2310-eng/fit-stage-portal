@@ -1,3 +1,4 @@
+import { customersForStaff, lessonsForStaff, venuesForStaff } from "@/lib/staff-view";
 import { getTrialLessons } from "@/lib/trial-lessons";
 import { getCustomers } from "@/lib/customers";
 import { getCurrentMember, getMembersForViewer } from "@/lib/members";
@@ -48,16 +49,17 @@ export default async function TrialLessonsPage({
       staleConfirmedAt: c && !isTrialConfirmed(c, l.scheduledAt) ? c.at : undefined,
     };
   }
+  const asStaff = !(currentMember?.isAdmin);
   return (
     <TrialLessonsClient
-      lessons={lessons}
-      customers={customers}
+      lessons={asStaff ? lessonsForStaff(lessons) : lessons}
+      customers={asStaff ? customersForStaff(customers) : customers}
       members={members}
-      rentalGyms={rentalGyms}
-      stores={stores}
-      fctStores={fctStores}
-      avenirStores={avenirStores}
-      venueFees={venueFees}
+      rentalGyms={asStaff ? venuesForStaff(rentalGyms) : rentalGyms}
+      stores={asStaff ? venuesForStaff(stores) : stores}
+      fctStores={asStaff ? venuesForStaff(fctStores) : fctStores}
+      avenirStores={asStaff ? venuesForStaff(avenirStores) : avenirStores}
+      venueFees={asStaff ? [] : venueFees}
       isAdmin={currentMember?.isAdmin ?? false}
       canEdit={canReception(currentMember)}
       currentMemberId={currentMember?.id}

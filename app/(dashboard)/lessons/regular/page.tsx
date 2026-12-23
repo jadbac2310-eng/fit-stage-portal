@@ -1,3 +1,4 @@
+import { customersForStaff, lessonsForStaff, passesForStaff, venuesForStaff } from "@/lib/staff-view";
 import { getLessons } from "@/lib/lessons";
 import { getCustomers } from "@/lib/customers";
 import { getCurrentMember, getMembersForViewer } from "@/lib/members";
@@ -39,20 +40,21 @@ export default async function RegularLessonsPage({
   const candidates = sessionPasses.filter((p) => p.createdAt >= PASS_UNPAID_FROM).map((p) => p.id);
   const paid = await getPaidSourceIds("session_pass", candidates);
   const unpaidPassIds = candidates.filter((id) => !paid.has(id));
+  const asStaff = !(member?.isAdmin);
   return (
     <RegularLessonsClient
       unpaidPassIds={unpaidPassIds}
-      lessons={lessons}
-      customers={customers}
+      lessons={asStaff ? lessonsForStaff(lessons) : lessons}
+      customers={asStaff ? customersForStaff(customers) : customers}
       members={members}
-      sessionPasses={sessionPasses}
+      sessionPasses={asStaff ? passesForStaff(sessionPasses) : sessionPasses}
       customerPlans={customerPlans}
-      rentalGyms={rentalGyms}
-      stores={stores}
-      fctStores={fctStores}
-      avenirStores={avenirStores}
-      venueFees={venueFees}
-      trialLessons={trialLessons}
+      rentalGyms={asStaff ? venuesForStaff(rentalGyms) : rentalGyms}
+      stores={asStaff ? venuesForStaff(stores) : stores}
+      fctStores={asStaff ? venuesForStaff(fctStores) : fctStores}
+      avenirStores={asStaff ? venuesForStaff(avenirStores) : avenirStores}
+      venueFees={asStaff ? [] : venueFees}
+      trialLessons={asStaff ? lessonsForStaff(trialLessons) : trialLessons}
       isAdmin={member?.isAdmin ?? false}
       currentMemberId={member?.id}
       initialSearch={q ?? ""}

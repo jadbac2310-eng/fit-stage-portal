@@ -859,13 +859,15 @@ export function LessonForm({
         <label className={labelClass}><Building2 size={12} /> {tt("会場", "Venue")}</label>
         {fctCustomer && (fctStoreId ? (
           <p className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 mb-2 leading-relaxed">
-            {tt("FCTのお客さま。この会場の歩合は ", "FCT client. The rate at this venue is ")}<span className="font-semibold">{fctRate}%</span>{tt(" です（会場代は0円）。", " (no venue fee).")}
+            {isAdmin
+              ? <>{tt("FCTのお客さま。この会場の歩合は ", "FCT client. The rate at this venue is ")}<span className="font-semibold">{fctRate}%</span>{tt(" です（会場代は0円）。", " (no venue fee).")}</>
+              : tt("FCTのお客さまです。FCT店舗を選んであります。", "FCT client. An FCT venue is selected.")}
             {isAdmin && fctPay > 0 && <>{tt(" FCTから入るのは ", " FCT pays ")}<span className="font-semibold">¥{fctPay.toLocaleString("ja-JP")}</span>{tt(" / 回。", " per session.")}</>}
           </p>
         ) : (
           <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 mb-2 leading-relaxed">
             {tt("FCTのお客さまです。", "FCT client. ")}<span className="font-semibold">{tt("会場でFCT店舗を選んでください", "Choose an FCT venue")}</span>{tt("。", ".")}
-            {tt(`選ばないと歩合率が決まらないので、${FCT_DEFAULT_RATE}%で計算されます。`, ` Otherwise ${FCT_DEFAULT_RATE}% is used.`)}
+            {isAdmin && tt(`選ばないと歩合率が決まらないので、${FCT_DEFAULT_RATE}%で計算されます。`, ` Otherwise ${FCT_DEFAULT_RATE}% is used.`)}
           </p>
         ))}
         {venueHistory.length > 0 && (

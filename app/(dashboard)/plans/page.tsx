@@ -1,3 +1,4 @@
+import { customersForStaff, passesForStaff } from "@/lib/staff-view";
 import { getCustomers } from "@/lib/customers";
 import { getAllCustomerPlans } from "@/lib/customer-plans";
 import { getAllSessionPasses } from "@/lib/session-passes";
@@ -22,11 +23,12 @@ export default async function PlansPage() {
   const planDefaults = plansMaster
     .filter((p) => p.paymentType === "monthly")
     .map((p) => ({ name: p.name, amount: p.amount }));
+  const asStaff = !(isAdmin);
   return (
     <PlansClient
-      customers={customers}
+      customers={asStaff ? customersForStaff(customers) : customers}
       plans={plans}
-      sessionPasses={sessionPasses}
+      sessionPasses={asStaff ? passesForStaff(sessionPasses) : sessionPasses}
       planDefaults={planDefaults}
       sessionPassPriceMap={buildSessionPassPriceMap(sessionPassPrices)}
       isAdmin={isAdmin}

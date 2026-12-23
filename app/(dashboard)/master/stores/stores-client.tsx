@@ -96,9 +96,11 @@ function StoreRow({ store, isAdmin }: { store: Store; isAdmin: boolean }) {
           <p className="text-xs text-gray-500 mt-0.5 flex items-center gap-1"><MapPin size={11} className="flex-shrink-0" />{store.address}</p>
         )}
       </div>
-      <span className="text-sm font-bold text-teal-700 whitespace-nowrap">
-        {store.fee > 0 ? `¥${store.fee.toLocaleString("ja-JP")}` : "無料"}
-      </span>
+      {isAdmin && (
+        <span className="text-sm font-bold text-teal-700 whitespace-nowrap">
+          {store.fee > 0 ? `¥${store.fee.toLocaleString("ja-JP")}` : "無料"}
+        </span>
+      )}
       {isAdmin && (
         <div className="flex items-center gap-1 flex-shrink-0">
           <button onClick={() => setMode("edit")} className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition"><Pencil size={13} /></button>

@@ -1,3 +1,4 @@
+import { customersForStaff } from "@/lib/staff-view";
 import { getCustomers } from "@/lib/customers";
 import { getCurrentMember, getMembersForViewer } from "@/lib/members";
 import { canReception } from "@/lib/pipeline-access";
@@ -20,11 +21,11 @@ export default async function CustomersPage() {
   const fctRates = Array.from(new Set(fctStores.map((f) => f.rate))).sort((a, b) => a - b);
   return (
     <CustomersClient
-      customers={customers}
+      customers={isAdmin ? customers : customersForStaff(customers)}
       isAdmin={isAdmin}
       canEdit={canReception(me)}
       members={members.map((m) => ({ id: m.id, name: m.name, role: m.role }))}
-      fctRates={fctRates}
+      fctRates={isAdmin ? fctRates : []}
     />
   );
 }

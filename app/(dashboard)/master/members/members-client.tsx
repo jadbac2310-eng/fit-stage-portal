@@ -535,7 +535,11 @@ function MemberForm({
       </div>
 
       {/* 支払日は人によって違う（杉元さんは15日、ほかは25日）。
-          画面に決め打ちで書くと、違う人の振込日を間違えるのでここで持たせる。 */}
+          画面に決め打ちで書くと、違う人の振込日を間違えるのでここで持たせる。
+          支払日を決めるのは管理者だけ（2026-12-23 尚樹）。本人には決まっている日を見せるだけ。 */}
+      {!isAdmin ? (
+        <p className="text-xs text-gray-500">コミッションの支払日：月末じめ 翌月{defaultValues?.commissionPayDay ?? 25}日払い（変えたいときは代表へ）</p>
+      ) : (
       <div>
         <label className="text-xs font-semibold text-gray-600 mb-1.5 flex items-center gap-1.5">
           <CalendarClock size={12} /> コミッションの支払日
@@ -555,6 +559,7 @@ function MemberForm({
         </div>
         <p className="text-xs text-gray-400 mt-1">コミッション明細に振込日として出ます（既定は25日）</p>
       </div>
+      )}
 
       {/* 研修中の歩合（2026-11-23）。管理者が「研修中」をオン／オフする。支払いの条件なので管理者だけ。 */}
       {isAdmin && isEdit && <TrainingField defaultValues={defaultValues} />}

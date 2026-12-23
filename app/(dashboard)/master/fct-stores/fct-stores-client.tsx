@@ -116,10 +116,12 @@ function FctStoreRow({ store, isAdmin }: { store: FctStore; isAdmin: boolean }) 
         {store.address && (
           <p className="text-xs text-gray-500 mt-0.5 flex items-center gap-1"><MapPin size={11} className="flex-shrink-0" />{store.address}</p>
         )}
-        <div className="flex items-center gap-2 mt-1">
-          <p className="text-xs font-semibold text-rose-600">レンタル {yen(store.fee)} / 回</p>
-          <p className="text-xs font-semibold text-emerald-600">歩合 {store.rate}%</p>
-        </div>
+        {isAdmin && (
+          <div className="flex items-center gap-2 mt-1">
+            <p className="text-xs font-semibold text-rose-600">レンタル {yen(store.fee)} / 回</p>
+            <p className="text-xs font-semibold text-emerald-600">歩合 {store.rate}%</p>
+          </div>
+        )}
       </div>
       {isAdmin && (
         <div className="flex items-center gap-1 flex-shrink-0">

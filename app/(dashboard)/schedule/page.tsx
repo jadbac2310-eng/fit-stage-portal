@@ -1,3 +1,4 @@
+import { customersForStaff, hourlyTasksForStaff, lessonsForStaff, passesForStaff, venuesForStaff } from "@/lib/staff-view";
 import { getCurrentMember, getMembersForViewer } from "@/lib/members";
 import { getLessons, getPassLessonStubs } from "@/lib/lessons";
 import { getTrialLessons } from "@/lib/trial-lessons";
@@ -246,6 +247,7 @@ export default async function SchedulePage({
     });
   }
 
+  const asStaff = !(isAdmin);
   return (
     <ScheduleClient
       items={items}
@@ -254,16 +256,16 @@ export default async function SchedulePage({
       currentMemberId={member.id}
       initialMember={memberParam}
       members={members}
-      customers={customers}
-      sessionPasses={sessionPasses}
+      customers={asStaff ? customersForStaff(customers) : customers}
+      sessionPasses={asStaff ? passesForStaff(sessionPasses) : sessionPasses}
       customerPlans={customerPlans}
-      lessons={lessons}
-      rentalGyms={rentalGyms}
-      fctStores={fctStores}
-      avenirStores={avenirStores}
-      venueFees={venueFees}
-      stores={stores}
-      hourlyTasks={hourlyTasks}
+      lessons={asStaff ? lessonsForStaff(lessons) : lessons}
+      rentalGyms={asStaff ? venuesForStaff(rentalGyms) : rentalGyms}
+      fctStores={asStaff ? venuesForStaff(fctStores) : fctStores}
+      avenirStores={asStaff ? venuesForStaff(avenirStores) : avenirStores}
+      venueFees={asStaff ? [] : venueFees}
+      stores={asStaff ? venuesForStaff(stores) : stores}
+      hourlyTasks={asStaff ? hourlyTasksForStaff(hourlyTasks, member.id) : hourlyTasks}
       loadedSince={since}
       firstTrials={firstTrials}
     />

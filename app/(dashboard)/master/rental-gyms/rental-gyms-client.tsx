@@ -99,7 +99,7 @@ function GymRow({ gym, isAdmin }: { gym: RentalGym; isAdmin: boolean }) {
         {gym.address && (
           <p className="text-xs text-gray-500 mt-0.5 flex items-center gap-1"><MapPin size={11} className="flex-shrink-0" />{gym.address}</p>
         )}
-        <p className="text-xs font-semibold text-rose-600 mt-1">{yen(gym.fee)} / 回</p>
+        {isAdmin && <p className="text-xs font-semibold text-rose-600 mt-1">{yen(gym.fee)} / 回</p>}
       </div>
       {isAdmin && (
         <div className="flex items-center gap-1 flex-shrink-0">
