@@ -51,9 +51,10 @@ const clip = (v: string | undefined, max: number) => {
   return s === "" ? null : s.slice(0, max);
 };
 
-export async function addConsentRecord(input: NewConsentRecord): Promise<void> {
+/** 1件残す。できた記録の id を返す（自動で体験につなぐときに使う。2026-12-24） */
+export async function addConsentRecord(input: NewConsentRecord): Promise<string> {
   const client = createAdminClient();
-  const { error } = await client.from("consent_records").insert({
+  const { data, error } = await client.from("consent_records").insert({
     ...(input.agreedAt ? { agreed_at: input.agreedAt } : {}),
     customer_id:     input.customerId ?? null,
     full_name:       input.fullName.trim().slice(0, 200),
@@ -69,8 +70,9 @@ export async function addConsentRecord(input: NewConsentRecord): Promise<void> {
     application_id:  input.applicationId ?? null,
     // カウンセリングシートのときだけ書く（列を足す前の環境でも、ほかの記録は今までどおり残せるように）
     ...(input.counseling ? { counseling: input.counseling.trim().slice(0, 4000) } : {}),
-  });
+  }).select("id").single();
   if (error) throw new Error(error.message);
+  return (data as { id: string }).id;
 }
 
 /** 1件だけ読む（無ければ null） */

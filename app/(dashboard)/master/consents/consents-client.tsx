@@ -55,9 +55,11 @@ export interface LinkableTrial {
   location: string;
 }
 
-export function ConsentsClient({ ready, records, trainers, isAdmin, stores = [], trials = [] }: { ready: boolean; records: ConsentRecord[]; trainers: { id: string; name: string }[]; isAdmin: boolean; stores?: { id: string; name: string }[]; trials?: LinkableTrial[] }) {
+export function ConsentsClient({ ready, records, trainers, isAdmin, stores = [], trials = [], suggest = {}, meId = "", focusId = "" }: { ready: boolean; records: ConsentRecord[]; trainers: { id: string; name: string }[]; isAdmin: boolean; stores?: { id: string; name: string }[]; trials?: LinkableTrial[]; suggest?: Record<string, string>; meId?: string; focusId?: string }) {
   const lang = useLang();
   const tt = makeT(lang);
+  // LINE の知らせから開いたときは、その1件だけ（「すべての記録を見る」で戻る）
+  const [focus, setFocus] = useState(focusId);
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
 
@@ -66,13 +68,14 @@ export function ConsentsClient({ ready, records, trainers, isAdmin, stores = [],
   const shown = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return records.filter((r) => {
+      if (focus) return r.id === focus;
       if (filter === "health" && r.healthAnswer !== "あり") return false;
       if (!needle) return true;
       return [r.fullName, r.email, r.phoneNumber, r.form, r.healthDetail, r.counseling]
         .filter(Boolean)
         .some((v) => v!.toLowerCase().includes(needle));
     });
-  }, [records, filter, q]);
+  }, [records, filter, q, focus]);
 
   return (
     <div className="p-4 md:p-6 max-w-3xl mx-auto">
@@ -91,7 +94,14 @@ export function ConsentsClient({ ready, records, trainers, isAdmin, stores = [],
         }
       />
 
-      <div className="mb-3"><CustomerSendPanel initial="agree" /></div>
+      {focus ? (
+        <div className="mb-3 flex items-center justify-between gap-2 border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-gray-700">
+          <span>{tt("LINE の知らせの記録だけを出しています。", "Showing only the record from the LINE notice.")}</span>
+          <button type="button" onClick={() => setFocus("")} className="font-semibold text-blue-700 hover:underline">{tt("すべての記録を見る", "Show all records")}</button>
+        </div>
+      ) : (
+        <div className="mb-3"><CustomerSendPanel initial="agree" /></div>
+      )}
 
       {!ready ? (
         <div className="bg-white rounded-2xl border border-amber-200 p-6">
@@ -191,7 +201,7 @@ export function ConsentsClient({ ready, records, trainers, isAdmin, stores = [],
                       {r.healthDetail}
                     </p>
                   )}
-                  <TrialFromConsent record={r} trainers={trainers} stores={stores} trials={trials} />
+                  <TrialFromConsent record={r} trainers={trainers} stores={stores} trials={trials} suggest={suggest[r.id]} meId={meId} autoOpen={r.id === focus} />
                   {isAdmin && <DeleteConsent record={r} />}
                 </div>
               ))}

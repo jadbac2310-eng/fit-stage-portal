@@ -2,8 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { getConsentRecord, linkConsentRecordToCustomer, deleteConsentRecord } from "@/lib/consent-records";
-import { addCustomer, getCustomer, updateCustomer } from "@/lib/customers";
-import { addTrialLesson, getTrialLesson, updateTrialLesson } from "@/lib/trial-lessons";
+import { addCustomer } from "@/lib/customers";
+import { linkConsentToTrial } from "@/lib/consent-autolink";
+import { addTrialLesson, getTrialLesson } from "@/lib/trial-lessons";
 import { getStores } from "@/lib/stores";
 import type { DeliveryMode } from "@/lib/lessons-types";
 import { requireReception, getCurrentMember } from "@/lib/members";
@@ -36,7 +37,7 @@ function jstShort(iso: string): string {
  */
 export async function createTrialFromConsentAction(
   recordId: string,
-  input: { scheduledAt: string; trainerMemberId?: string; people?: string; location?: string; mode?: string; email?: string },
+  input: { scheduledAt: string; trainerMemberId?: string; salesMemberId?: string; people?: string; location?: string; mode?: string; email?: string },
 ): Promise<ActionResult> {
   return runAction(async () => {
     // 2026-12-05 からスタッフ全員が登録できる（尚樹「皆が体験を入れられるように」）。金額はここでは決めない（体験の決まった料金のまま）
@@ -103,6 +104,8 @@ export async function createTrialFromConsentAction(
       customerId: customer.id,
       scheduledAt: iso,
       trainerMemberId: (input.trainerMemberId ?? "").trim() || undefined,
+      // 営業担当（2026-12-24 尚樹「登録したあと、編集し直すのがやりにくい」。初めは登録した本人。「なし」も選べる）
+      salesMemberId: (input.salesMemberId ?? "").trim() || undefined,
       location: location || undefined,
       deliveryMode,
       storeId: store?.id ?? null,
@@ -163,38 +166,11 @@ export async function linkConsentToTrialAction(
 
     const trial = await getTrialLesson((input.trialId ?? "").trim());
     if (!trial) throw new ActionError("体験が見つかりません。画面を読み込み直してください");
-    const customerId = input.who === "pair" && trial.pairCustomerId ? trial.pairCustomerId : trial.customerId;
-    const customer = await getCustomer(customerId);
-    if (!customer) throw new ActionError("体験の顧客が見つかりません");
-
-    const m = record.fullName.match(/^(.*?)（ご記入：(.+)）$/);
-    const fullName = (m ? m[1] : record.fullName).trim();
-    const signer = m ? m[2].trim() : "";
-
-    const patch: Parameters<typeof updateCustomer>[1] = {};
-    if (input.rename && fullName && fullName !== customer.fullName) patch.fullName = fullName;
-    if (!customer.phoneNumber && record.phoneNumber) patch.phoneNumber = record.phoneNumber;
-    if (!customer.email && record.email) patch.email = record.email;
-    if (!customer.dateOfBirth && record.dateOfBirth) patch.dateOfBirth = record.dateOfBirth;
-    if (Object.keys(patch).length > 0) await updateCustomer(customerId, patch);
-
-    await linkConsentRecordToCustomer(recordId, customerId);
-
-    const line = `確認事項: 同意済み（同意ボタン・${jstShort(record.agreedAt)}・${fullName}${signer ? `／ご記入：${signer}` : ""}）`;
-    const note = (trial.note ?? "").trim();
-    // カウンセリングシート（2026-12-24〜）の中身も、まだ体験の備考に無い行だけ足す
-    const extra = [
-      ...(record.counseling ?? "").split("\n").map((l) => l.trim()).filter((l) => l && !note.split("\n").some((n) => n.trim() === l)),
-      note.includes(line) ? null : line,
-    ].filter(Boolean).join("\n");
-    if (extra) {
-      await updateTrialLesson(trial.id, { note: note ? `${note}\n${extra}` : extra })
-        .catch((e) => console.error("[consents] 体験の備考に同意を書けません", e));
-    }
+    const r = await linkConsentToTrial(record, trial, input.who === "pair" ? "pair" : "main", !!input.rename);
 
     await logActivity({
       action: "update", entityType: "trial_lesson", entityId: trial.id,
-      summary: `同意の記録を体験につないだ: ${customer.fullName}${patch.fullName ? ` → ${patch.fullName}` : ""}`,
+      summary: `同意の記録を体験につないだ: ${r.before}${r.after !== r.before ? ` → ${r.after}` : ""}`,
     });
 
     revalidatePath("/master/consents");

@@ -2,8 +2,17 @@ import { NextRequest, NextResponse } from "next/server";
 import { getMembers } from "@/lib/members";
 import { pushLineMessage } from "@/lib/line";
 import { canNotifyByLine } from "@/lib/line-notify";
-import { addConsentRecord } from "@/lib/consent-records";
+import { addConsentRecord, getConsentRecord } from "@/lib/consent-records";
+import { findAutoLinkTrial, linkConsentToTrial } from "@/lib/consent-autolink";
+import { logActivity } from "@/lib/activity-logs";
 import { loginLink } from "@/lib/line-login";
+
+/** 日本時間で「1/5(火) 18:30」 */
+function jstWhen(iso: string): string {
+  const d = new Date(new Date(iso).getTime() + 9 * 3600 * 1000);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getUTCMonth() + 1}/${d.getUTCDate()}(${"日月火水木金土"[d.getUTCDay()]}) ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
+}
 
 /**
  * HPの確認事項のページ（/consent/?agree=1・/en/consent/?agree=1）の「同意する」ボタンを受け取る。
@@ -110,8 +119,9 @@ export async function POST(req: NextRequest) {
   const nameForRecord = byProxy ? `${fullName}（ご記入：${signer}）` : fullName;
 
   // 記録に失敗したら 500 を返す（HPはメールが届いていれば、お客様には受付済みと出す）。
+  let recordId = "";
   try {
-    await addConsentRecord({
+    recordId = await addConsentRecord({
       fullName: nameForRecord,
       phoneNumber: phone || undefined,
       email: email || undefined,
@@ -126,6 +136,27 @@ export async function POST(req: NextRequest) {
   } catch (e) {
     console.error("[consent-webhook] 同意の記録を残せません", e);
     return NextResponse.json({ error: "failed to record" }, { status: 500 });
+  }
+
+  // 電話番号かメールが同じ人の体験がちょうど1件あれば、自動でつなぐ（2026-12-24 尚樹「入力してもらってからの流れがやりにくい」）。
+  // 名前だけ同じ人にはつながない。つなげなくても受け付けは止めない（同意の記録の画面でつなぐ）。
+  let auto: { trialId: string; when: string; trainer: string; customerName: string } | null = null;
+  if (recordId && form.includes("同意ボタン")) {
+    try {
+      const record = await getConsentRecord(recordId);
+      const found = record ? await findAutoLinkTrial(record) : null;
+      if (record && found) {
+        const r = await linkConsentToTrial(record, found.trial, found.who, false);
+        auto = { trialId: found.trial.id, when: jstWhen(found.trial.scheduledAt), trainer: found.trial.trainerMemberName ?? "", customerName: r.after };
+        await logActivity({
+          action: "update", entityType: "trial_lesson", entityId: found.trial.id,
+          summary: `同意の記録を体験に自動でつないだ: ${r.after}`,
+          memberName: "HPのフォーム（自動）",
+        }).catch(() => {});
+      }
+    } catch (e) {
+      console.error("[consent-webhook] 体験に自動でつなげません", e);
+    }
   }
 
   if ((process.env.LINE_NOTIFY_CONSENT ?? "").trim().toLowerCase() === "off") {
@@ -150,6 +181,9 @@ export async function POST(req: NextRequest) {
     // 2026-12-02 尚樹OK：前は「顧客・体験は作っていません（手で登録してください）」。
     // 11/30 に「体験レッスンを登録」のボタンを作ったので、その画面へ行けるようにした。
     // カウンセリングシートの中身は、管理者・お客さまの担当への文にそのまま並べる（担当への文は見出しだけ）
+    const autoLines = auto
+      ? ["", `🔗 ${auto.customerName} 様の ${auto.when} の体験${auto.trainer ? `（担当 ${auto.trainer}）` : ""}に自動でつなぎました（電話番号かメールが同じ）。${isSheet ? "中身は体験の備考に入っています。" : ""}もうボタンを押さなくて大丈夫です。`]
+      : [];
     const sheetLines = isSheet ? ["", "■ カウンセリングシート", ...counseling.split("\n")] : [];
     const text = [
       isSheet ? "📝 カウンセリングシートが届きました（確認事項への同意込み）" : "✅ 確認事項への同意が届きました",
@@ -160,9 +194,10 @@ export async function POST(req: NextRequest) {
       email ? `メール: ${email}` : null,
       version ? `確認事項の版: ${version}` : null,
       lang === "en" ? "ページ: 英語" : null,
+      ...autoLines,
       ...sheetLines,
       "",
-      isSheet
+      auto ? null : isSheet
         ? "※ 体験がもう登録してあれば、ポータルの「同意の記録」で、その体験につないでください（中身が体験の備考に入ります）。まだなら「体験レッスンを登録」から。"
         : "※ 顧客・体験はまだできていません。ポータルの「同意の記録」の「体験レッスンを登録」から登録できます。",
     ].filter((l) => l !== null).join("\n");
@@ -171,13 +206,17 @@ export async function POST(req: NextRequest) {
       `お名前: ${fullName}`,
       byProxy ? `ご記入者: ${signer}` : null,
       lang === "en" ? "ページ: 英語" : null,
+      ...autoLines,
       "",
-      isSheet
+      auto ? null : isSheet
         ? "あなたが送ったカウンセリングシートです。ポータルの「同意の記録」で、もう登録してある体験につなぐか、「体験レッスンを登録」で日時と担当を入れてください。"
         : "あなたが送ったリンクからの同意です。ポータルの「同意の記録」の「体験レッスンを登録」で、日時と担当を入れてください。",
     ].filter((l) => l !== null).join("\n");
+    // リンクは、その記録（つないだときは、その体験）をそのまま開く
+    const linkLabel = auto ? "▶ 体験を見る" : isSheet ? "▶ このシートを開く（体験を登録・つなぐ）" : "▶ この同意を開く（体験を登録・つなぐ）";
+    const linkPath = auto ? `/schedule/${auto.trialId}` : `/master/consents?r=${recordId}`;
     const results = await Promise.all(targets.map((m) =>
-      pushLineMessage(m.lineUserId!, `${m.isAdmin || handles(m) ? text : staffText}\n\n▶ 同意の記録を見る\n${loginLink(m, "/master/consents")}`)));
+      pushLineMessage(m.lineUserId!, `${m.isAdmin || handles(m) ? text : staffText}\n\n${linkLabel}\n${loginLink(m, linkPath)}`)));
     return NextResponse.json({ success: true, notified: results.filter((r) => r.ok).length });
   } catch (e) {
     console.error("[consent-webhook] LINE通知に失敗", e);

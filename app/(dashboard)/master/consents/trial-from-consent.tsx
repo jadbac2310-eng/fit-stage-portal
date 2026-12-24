@@ -18,17 +18,22 @@ import { DateTimeSelect } from "@/components/ui/time-select";
  * 顧客とつながっていない記録（＝同意ボタンで届いた分）にだけ「体験レッスンを登録」が出る。
  * つながっている記録には、体験レッスンの画面へのリンクを出す。
  */
-export function TrialFromConsent({ record, trainers, stores = [], trials = [] }: { record: ConsentRecord; trainers: { id: string; name: string }[]; stores?: { id: string; name: string }[]; trials?: LinkableTrial[] }) {
+export function TrialFromConsent({ record, trainers, stores = [], trials = [], suggest, meId = "", autoOpen = false }: { record: ConsentRecord; trainers: { id: string; name: string }[]; stores?: { id: string; name: string }[]; trials?: LinkableTrial[]; suggest?: string; meId?: string; autoOpen?: boolean }) {
   const router = useRouter();
   const lang = useLang();
   const tt = makeT(lang);
-  const [open, setOpen] = useState(false);
+  // 2026-12-24 尚樹「入力してもらってからの流れがやりにくい」：
+  //  ・電話番号かメールが同じ体験があれば（suggest）、最初から「つなぐ」の欄を開いて、その体験を選んでおく
+  //  ・LINE の知らせから開いたとき（autoOpen）で当てはまる体験が無ければ、「体験レッスンを登録」の欄を開いておく
+  const [open, setOpen] = useState(autoOpen && !suggest);
   // 「登録ずみの体験につなぐ」の欄（2026-12-22）
-  const [linkOpen, setLinkOpen] = useState(false);
-  const [linkTarget, setLinkTarget] = useState(""); // "<体験のid>|main" か "<体験のid>|pair"
+  const [linkOpen, setLinkOpen] = useState(!!suggest);
+  const [linkTarget, setLinkTarget] = useState(suggest ?? ""); // "<体験のid>|main" か "<体験のid>|pair"
   const [rename, setRename] = useState(true);
   const [when, setWhen] = useState("");
   const [trainerId, setTrainerId] = useState("");
+  // 営業担当は、初めは登録する本人（2026-12-24。前は欄が無く、登録のあとに体験の編集で入れ直していた）
+  const [salesId, setSalesId] = useState(meId);
   const [people, setPeople] = useState("1名");
   const [location, setLocation] = useState("");
   // 実施形態："onsite"・"online"・"store:<店舗のid>"
@@ -51,7 +56,7 @@ export function TrialFromConsent({ record, trainers, stores = [], trials = [] }:
     return (
       <p className="mt-3 flex items-center gap-2 flex-wrap text-xs text-emerald-700">
         <span className="inline-flex items-center gap-1"><Check size={13} /> {tt("顧客・体験とつながっています", "Linked to the client and trial")}</span>
-        <Link href={trialHref} className={linkClass}>{tt("体験レッスンを見る", "View trial")}</Link>
+        <Link href={trialHref} className={linkClass}>{done ? tt("次は体験レッスンの画面で確定メールを送る →", "Next: send the confirmation email on the trial page →") : tt("体験レッスンを見る", "View trial")}</Link>
       </p>
     );
   }
@@ -86,6 +91,11 @@ export function TrialFromConsent({ record, trainers, stores = [], trials = [] }:
           });
         }}
       >
+        {suggest && linkTarget === suggest && (
+          <p className="text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-2">
+            {tt("電話番号かメールが同じ体験が見つかりました。合っていれば、そのまま「この体験につなぐ」を押してください。", "Found a trial with the same phone or email. If it's right, just press “Link to this trial”.")}
+          </p>
+        )}
         <p className="text-xs text-gray-600 leading-relaxed">
           {tt("LINE などで先に登録した体験に、この同意をつなぎます。新しい顧客は作りません。電話・メール・生年月日は、顧客の欄が空のときだけ入ります。",
               "Links this consent to a trial you already added (e.g. from LINE). No new client is created. Phone, email and date of birth are filled in only where the client's fields are empty.")}
@@ -110,7 +120,7 @@ export function TrialFromConsent({ record, trainers, stores = [], trials = [] }:
             {pending ? tt("つないでいます...", "Linking...") : tt("この体験につなぐ", "Link to this trial")}
           </button>
           <button type="button" disabled={pending} onClick={() => { setLinkOpen(false); setError(""); }} className="px-3 py-2 rounded-xl text-xs font-medium text-gray-600 hover:text-gray-900">
-            {tt("やめる", "Cancel")}
+            {suggest ? tt("違う（新しいお客さまとして登録する）", "Not this one (add as a new client)") : tt("やめる", "Cancel")}
           </button>
         </div>
       </form>
@@ -151,7 +161,7 @@ export function TrialFromConsent({ record, trainers, stores = [], trials = [] }:
         setError("");
         start(async () => {
           const r = await createTrialFromConsentAction(record.id, {
-            scheduledAt: when, trainerMemberId: trainerId || undefined, people, location, mode, email,
+            scheduledAt: when, trainerMemberId: trainerId || undefined, salesMemberId: salesId || undefined, people, location, mode, email,
           });
           if (!r.ok) { setError(r.error); return; }
           setDone(true);
@@ -173,6 +183,13 @@ export function TrialFromConsent({ record, trainers, stores = [], trials = [] }:
           <label className={label} htmlFor={`trainer-${record.id}`}>{tt("担当トレーナー", "Trainer")}</label>
           <select id={`trainer-${record.id}`} value={trainerId} onChange={(e) => setTrainerId(e.target.value)} className={field}>
             <option value="">{tt("あとで決める", "Decide later")}</option>
+            {trainers.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          </select>
+        </div>
+        <div>
+          <label className={label} htmlFor={`sales-${record.id}`}>{tt("営業担当", "Sales")}</label>
+          <select id={`sales-${record.id}`} value={salesId} onChange={(e) => setSalesId(e.target.value)} className={field}>
+            <option value="">{tt("なし", "None")}</option>
             {trainers.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select>
         </div>
