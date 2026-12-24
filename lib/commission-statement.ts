@@ -67,7 +67,7 @@ export function buildTrainerStatements(
   adjustments: CommissionAdjustment[] = [],
 ): TrainerStatement[] {
   const trainerEntries = buildTrainerEntries(lessons, completedTrialLessons, month, ctx);
-  const salesEntries   = buildSalesEntries(lessons, contractedTrialLessons, month, ctx);
+  const salesEntries   = buildSalesEntries(lessons, contractedTrialLessons, month, ctx, completedTrialLessons);
   const hourlyInMonth  = hourlyTasks.filter((t) => t.status === "completed" && isoToMonth(t.scheduledAt) === month);
   const adjustInMonth  = adjustments.filter((a) => a.month === month);
 

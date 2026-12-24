@@ -530,6 +530,8 @@ export function buildSalesEntries(
   trialLessons: TrialLesson[],
   month: string,
   ctx: CommissionContext,
+  /** 完了した体験レッスン（成約の有無を問わない）。統括の5%を体験にも付けるために使う（2026-12-24 尚樹「体験レッスンも 5% つける」） */
+  completedTrials: TrialLesson[] = [],
 ): SalesEntry[] {
   const customerTypeMap: Record<string, CustomerType> = {};
   for (const c of ctx.customers) customerTypeMap[c.id] = c.customerType;
@@ -616,6 +618,27 @@ export function buildSalesEntries(
       entry.lessons.push({
         lessonId: `lead-${l.id}`, customerName: l.customerName, customerType: customerTypeMap[l.customerId] ?? "individual",
         course: l.course ?? "", scheduledAt: l.scheduledAt, fee, commission: comm, kind: "lead",
+      });
+      entry.lessonTotal += comm;
+      entry.total       += comm;
+    }
+  }
+
+  // 統括の5%は体験レッスンにも付ける（2027年1月から。決まりは通常レッスンと同じ。2026-12-24 尚樹「体験レッスンも 5% つける」）
+  if (leadId && !isOwnerMember(leadId, ctx) && ctx.members.some((m) => m.id === leadId)) {
+    const englishIds = new Set(ctx.customers.filter((c) => c.englishPriceFrom && !isFctCustomer(c)).map((c) => c.id));
+    for (const tl of completedTrials.filter((t) => isoToMonth(t.scheduledAt) === month && isNewRulesDate(t.scheduledAt))) {
+      if (fctCustomerIds.has(tl.customerId)) continue;
+      const byTeam = !!tl.trainerMemberId && GLOBAL_TEAM_TRAINER_IDS.includes(tl.trainerMemberId);
+      if (!(byTeam || englishIds.has(tl.customerId))) continue;
+      if (ctx.roles && coordinatorFor(tl.customerId, month, ctx.roles) === leadId) continue;
+      const fee = resolveTrialFee(tl, ctx);
+      const comm = pct(newRulesBase({ ...tl, endAt: null }, fee, ctx), GLOBAL_LEAD_RATE * 100);
+      if (comm <= 0) continue;
+      const entry = ensureEntry(leadId, memberName.get(leadId) ?? leadId);
+      entry.lessons.push({
+        lessonId: `lead-trial-${tl.id}`, customerName: tl.customerName, customerType: customerTypeMap[tl.customerId] ?? "individual",
+        course: trialCourseLabel(tl.course), scheduledAt: tl.scheduledAt, fee, commission: comm, kind: "lead",
       });
       entry.lessonTotal += comm;
       entry.total       += comm;

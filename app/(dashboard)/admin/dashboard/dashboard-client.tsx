@@ -88,7 +88,7 @@ export function computeMonth(
   const rentalCost = inMonth.reduce((s, l) => s + (l.rentalGymFee ?? 0) + (l.fctStoreFee ?? 0) + (l.avenirStoreFee ?? 0) + (l.storeFee ?? 0), 0)
     + trialsInMonth.reduce((s, t) => s + (t.rentalGymFee ?? 0) + (t.fctStoreFee ?? 0) + (t.avenirStoreFee ?? 0) + (t.storeFee ?? 0), 0);
   const trainerPayout = buildTrainerEntries(lessons, completedTrialLessons, month, ctx).reduce((s, e) => s + e.total, 0);
-  const salesPayout = buildSalesEntries(lessons, trialLessons, month, ctx).reduce((s, e) => s + e.total, 0);
+  const salesPayout = buildSalesEntries(lessons, trialLessons, month, ctx, completedTrialLessons).reduce((s, e) => s + e.total, 0);
   // 業務（時給）は完了したぶんだけ支払う。予定のままのものは含めない
   const hourlyPayout = buildHourlyEntries(hourlyTasks, month).reduce((s, e) => s + e.total, 0);
   const expenses_ = expenseTotal(expenses, month);
@@ -315,7 +315,7 @@ function computeBreakdown(
     revenueByCourse: sorted(byCourse),
     revenueByCustomer: sorted(byCustomer),
     trainers:        buildTrainerEntries(lessons, completedTrialLessons, month, ctx),
-    sales:           buildSalesEntries(lessons, trialLessons, month, ctx),
+    sales:           buildSalesEntries(lessons, trialLessons, month, ctx, completedTrialLessons),
     rentalByGym:     sorted(byGym),
     hourly:          buildHourlyEntries(hourlyTasks, month),
     expenses:        expensesInMonth(expenses, month),

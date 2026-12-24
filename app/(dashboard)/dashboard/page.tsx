@@ -131,7 +131,7 @@ export default async function DashboardPage({
   const contractedTrials = trialLessons.filter((tl) => tl.contracted === true);
   const myTrainerCommission = buildTrainerEntries(completedThisMonth, completedTrialsThisMonth, mon, ctx)
     .find((e) => e.memberId === myId)?.total ?? 0;
-  const mySalesCommission = buildSalesEntries(completedThisMonth, contractedTrials, mon, ctx)
+  const mySalesCommission = buildSalesEntries(completedThisMonth, contractedTrials, mon, ctx, completedTrialsThisMonth)
     .find((e) => e.memberId === myId)?.total ?? 0;
   const myCommissionThisMonth = myTrainerCommission + mySalesCommission;
 

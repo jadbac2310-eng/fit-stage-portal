@@ -508,7 +508,7 @@ export function CommissionsClient({
 
   // 選択月の営業集計（管理者は全員、それ以外は自分の分のみ）
   const salesEntries = useMemo((): SalesEntry[] => {
-    const all = buildSalesEntries(lessons, trialLessons, month, ctx);
+    const all = buildSalesEntries(lessons, trialLessons, month, ctx, completedTrialLessons ?? []);
     return isAdmin ? all : all.filter((e) => e.memberId === currentMemberId);
   }, [lessons, trialLessons, month, ctx, isAdmin, currentMemberId]);
 

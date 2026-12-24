@@ -280,7 +280,7 @@ function monthFigures(month: string, c: Ctx, extras: MoneyExtras) {
   const venueCost = inMonth.reduce((s, l) => s + venueFeeOf(l), 0) + trialsInMonth.reduce((s, t) => s + venueFeeOf(t), 0);
   const trainerPayout = buildTrainerEntries(completed, completedTrials, month, ctx).reduce((s, e) => s + e.total, 0);
   const contractedTrials = trialLessons.filter((t) => t.contracted === true);
-  const salesPayout = buildSalesEntries(completed, contractedTrials, month, ctx).reduce((s, e) => s + e.total, 0);
+  const salesPayout = buildSalesEntries(completed, contractedTrials, month, ctx, completedTrials).reduce((s, e) => s + e.total, 0);
   const hourlyPayout = buildHourlyEntries(extras.hourlyTasks, month).reduce((s, e) => s + e.total, 0);
   const expenses = expenseTotal(extras.expenses, month);
   const paymentFee = feeTotal(extras.payments, month);
@@ -928,7 +928,7 @@ async function run(name: string, input: ToolInput, scope: AssistantScope): Promi
       const completedTrials = trialLessons.filter((t) => t.status === "completed");
       const contractedTrials = trialLessons.filter((t) => t.contracted === true);
       const trainerEntries = buildTrainerEntries(completed, completedTrials, month, ctx);
-      const salesEntries = buildSalesEntries(completed, contractedTrials, month, ctx);
+      const salesEntries = buildSalesEntries(completed, contractedTrials, month, ctx, completedTrials);
       const trainer = trainerEntries.filter((e) => !member || e.memberId === member.id).map((e) => ({
         name: e.memberName, total: yen(e.total), lessons: e.lessons.length,
         ...(member ? { detail: groupLines(e.lessons.map((r) => ({ customer: r.customerName, pay: r.commission }))) } : {}),
@@ -967,7 +967,7 @@ async function run(name: string, input: ToolInput, scope: AssistantScope): Promi
       const completedTrials = trialLessons.filter((t) => t.status === "completed");
       const contractedTrials = trialLessons.filter((t) => t.contracted === true);
       const trainerComm = buildTrainerEntries(completed, completedTrials, month, ctx).find((e) => e.memberId === member.id);
-      const salesComm = buildSalesEntries(completed, contractedTrials, month, ctx).find((e) => e.memberId === member.id);
+      const salesComm = buildSalesEntries(completed, contractedTrials, month, ctx, completedTrials).find((e) => e.memberId === member.id);
       const myTrials = trialLessons.filter((t) => (t.trainerMemberId === member.id || t.salesMemberId === member.id) && inPeriod(t.scheduledAt, p));
       const heldTrials = myTrials.filter((t) => t.status === "completed");
       const myLogs = logs.filter((l) => l.memberId === member.id);
