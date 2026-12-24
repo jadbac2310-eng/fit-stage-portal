@@ -234,6 +234,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 - **明細のPDFは1枚に収める**（2026-11-10、`lib/commission-statement-pdf.tsx`）。16行の月に、最後の消費税の箱だけが2枚目にこぼれていた。
   行数に合わせて字と行の間を4段階で詰める（`pickDensity`・`MAX_ROWS`。12行まではゆったり、35行までは1枚）。それを超えると2枚になるが、消費税の箱は途中で切らない。
   上限は実際にPDFを作って数えた値（scratchpad の `commtest/pdf-fit.mts`）。字や余白を変えたら数え直す。
+- **明細の消費税の内訳（10%対象・消費税）は、インボイスの登録番号がある人だけに出す**（2026-12-24 尚樹「1行つけといて」）。画面 `commissions/statement/print/page.tsx` と PDF `lib/commission-statement-pdf.tsx` の両方。登録している人は、この明細を請求書の代わりに使う（契約書 第9条の4項。国税庁の決まりで、税率ごとの対象額と消費税の額が要る）。登録していない人の明細には出さない（報酬は税込みで、登録の有無で金額は同じ）。担当者マスタの「インボイス登録番号」が空かどうかで決まる。
 
 ## 顧客をえらぶ欄・回数券ページ（2026-11-08）
 

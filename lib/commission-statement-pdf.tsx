@@ -301,8 +301,10 @@ export function CommissionStatementDocument({
         <HourlyLineSection s={s} lines={hourlyLines} subtotal={hourlyTotal} />
         <AdjustmentSection s={s} lines={adjustmentLines} subtotal={adjustmentTotal} rewardTotal={total} payable={paid} />
 
-        {/* 消費税の内訳。割り戻す元は総支給額（前払いの差し引きは報酬ではないので含めない） */}
-        {total > 0 ? (
+        {/* 消費税の内訳。インボイスに登録している人（登録番号あり）だけに出す（2026-12-24 尚樹「1行つけといて」）。
+            この明細を請求書の代わりにするのに要る行。登録していない人には出さない。
+            割り戻す元は総支給額（前払いの差し引きは報酬ではないので含めない） */}
+        {total > 0 && trainerInvoiceNumber ? (
           <View style={s.taxBox} wrap={false}>
             <Text style={s.taxCaption}>総支給額の内訳</Text>
             <View style={s.taxRow}>

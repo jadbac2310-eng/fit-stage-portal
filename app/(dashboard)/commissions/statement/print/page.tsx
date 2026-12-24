@@ -295,8 +295,9 @@ export default async function CommissionStatementPrintPage({
         <HourlyLineTable lines={hourlyLines} total={statement?.hourlyTotal ?? 0} />
         <AdjustmentTable lines={adjustmentLines} total={adjustmentTotal} rewardTotal={total} payable={payable} />
 
-        {/* 消費税の内訳。割り戻す元は総支給額（前払いの差し引きは報酬ではないので含めない） */}
-        {total > 0 && (
+        {/* 消費税の内訳。インボイスに登録している人（登録番号あり）だけに出す（2026-12-24 尚樹）。
+            割り戻す元は総支給額（前払いの差し引きは報酬ではないので含めない） */}
+        {total > 0 && trainer.invoiceNumber && (
           <div className="ml-auto w-full sm:w-1/2 border border-gray-300 rounded-xl px-4 py-3 text-sm">
             <p className="text-xs text-gray-400 mb-1">総支給額の内訳</p>
             <div className="flex justify-between text-gray-600 py-0.5">
