@@ -208,6 +208,19 @@ export const GLOBAL_LEAD_OWN_NO_VENUE_RATE = 0.65;
 export const GLOBAL_LEAD_65_CUSTOMER_IDS: readonly string[] = [
   "305aa9f7-c9a8-4b14-92d9-73048f6bf888", // Dakin Ferris
 ];
+/**
+ * 2027年1月からの統括の5%（2026-12-24 尚樹「ルークとかカラムとか完全に外国人スタッフとして担当しているトレーナーたちのセッションは全部 5% サムに」
+ * 「藤島は東京で日本人のお客さんもやる予定。その場合は 5% つかない。サムが藤島にお客さんを渡してセッションさせたらサムにも 5%」「日本語のお客さんの場合はつかない」）。
+ * - ここに並べたトレーナー（外国人スタッフ）が担当した通常レッスンは、お客さまが日本語でも英語でも、サムに 5%。
+ * - ほかのトレーナー（藤島さん・サム本人など）の回は、英語のお客さま（顧客の「英語の料金を使い始める日」が入っている人）の回だけ 5%。
+ * - サム本人の Dakin さんの回（65%）には付けない。サムがそのお客さまの調整担当なら、二重には付けない。体験・FCT のお客さまには付かない。
+ * - 計算のもとは、ほかの役割と同じ（料金 − 場所代が基準を超えた分）。
+ */
+export const GLOBAL_TEAM_TRAINER_IDS: readonly string[] = [
+  "14b4e105-7051-4efb-bcb4-d092b7a933b3", // ルーク
+  "2fbab5ad-8c56-4ea2-ac77-dba512aa7ed3", // カラム
+  "4b4971b5-34b6-4e87-9691-d2e55f966400", // カール
+];
 export const GLOBAL_LEAD_ALLOWANCE = 10_000;
 export const GLOBAL_LEAD_ALLOWANCE_FROM_MONTH = "2027-01";
 

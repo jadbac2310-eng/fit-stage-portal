@@ -16,12 +16,13 @@ import {
   STORE_PAIR_TRIAL_COURSE_NAME, isStorePairTrialPeriod,
   ONLINE_TRAINER_RATE, ONLINE_TRAINING_PAY, ONLINE_TRAINING_PAY_FROM, NEW_ONLINE_TRAINER_RATE, isOnlineTrainerRateLesson,
   NEW_CUSTOMER_TRAINER_RATE, NEW_CUSTOMER_ONLINE_RATE, isNewTermsCustomer, isAllNewRateDate,
-  GLOBAL_LEAD_RATE, GLOBAL_LEAD_MEMBER_ID, GLOBAL_LEAD_OWN_NO_VENUE_RATE, GLOBAL_LEAD_65_CUSTOMER_IDS, GLOBAL_LEAD_ALLOWANCE, GLOBAL_LEAD_ALLOWANCE_FROM_MONTH,
+  GLOBAL_LEAD_RATE, GLOBAL_LEAD_MEMBER_ID, GLOBAL_LEAD_OWN_NO_VENUE_RATE, GLOBAL_LEAD_65_CUSTOMER_IDS, GLOBAL_TEAM_TRAINER_IDS, GLOBAL_LEAD_ALLOWANCE, GLOBAL_LEAD_ALLOWANCE_FROM_MONTH,
 } from "./commissions-types";
 import { isPairTrial } from "./trial-note";
 import {
   type RoleContext, type Place, DEFAULT_ROLE_SETTINGS, isNewRulesDate, computeBase, venueFeeOf, lessonMinutes, pct,
   rolePaysForLesson, jstMonth,
+  coordinatorFor,
 } from "./commission-roles";
 
 // ─── 表示行・集計の型 ────────────────────────────────────
@@ -54,7 +55,7 @@ export interface SalesLessonRow {
   fee:          number;
   commission:   number;
   /**
-   * "lead" ＝グローバルチーム統括の手当（英語のお客さまの5%。12月までの決まり。実際には付かない）。
+   * "lead" ＝グローバルチーム統括の5%（12月までは英語のお客さまの回。2027年1月からは外国人スタッフの回は全部＋ほかの人は英語のお客さまの回。GLOBAL_TEAM_TRAINER_IDS）。
    * "acquirer" ＝獲得者、"coordinator" ＝調整担当（2027年1月からの回）。無ければ営業の10%（法人12%。12月までの回）。
    * "allowance" ＝グローバルチーム統括の月の手当（2027年1月から。GLOBAL_LEAD_ALLOWANCE）。
    */
@@ -596,11 +597,20 @@ export function buildSalesEntries(
   if (leadId && !isOwnerMember(leadId, ctx) && ctx.members.some((m) => m.id === leadId)) {
     const englishIds = new Set(ctx.customers.filter((c) => c.englishPriceFrom && !isFctCustomer(c)).map((c) => c.id));
     for (const l of lessons.filter((l) => isoToMonth(l.scheduledAt) === month)) {
-      if (!englishIds.has(l.customerId) || !isAllNewRateDate(l.scheduledAt)) continue;
-      // 2027年1月からは獲得者・調整担当に置きかえたので、この手当は付けない（2026-12-21 尚樹「止めて置き換える」）
-      if (isNewRulesDate(l.scheduledAt)) continue;
       const fee = resolveLessonFee(l, ctx);
-      const comm = Math.round(fee * GLOBAL_LEAD_RATE);
+      let comm: number;
+      if (isNewRulesDate(l.scheduledAt)) {
+        // 2027年1月から：外国人スタッフの回は全部、ほかの人は英語のお客さまの回だけ（GLOBAL_TEAM_TRAINER_IDS。2026-12-24 尚樹）
+        const fctCustomer = ctx.customers.some((c) => c.id === l.customerId && isFctCustomer(c));
+        const byTeam = !!l.trainerMemberId && GLOBAL_TEAM_TRAINER_IDS.includes(l.trainerMemberId);
+        if (fctCustomer || !(byTeam || englishIds.has(l.customerId))) continue;
+        if (l.trainerMemberId === leadId && isLeadOwnNoVenueLesson(leadId, l, ctx)) continue; // Dakin さんの 65% に込み
+        if (ctx.roles && coordinatorFor(l.customerId, month, ctx.roles) === leadId) continue; // 調整担当の5%と二重にしない
+        comm = pct(newRulesBase(l, fee, ctx), GLOBAL_LEAD_RATE * 100);
+      } else {
+        if (!englishIds.has(l.customerId) || !isAllNewRateDate(l.scheduledAt)) continue;
+        comm = Math.round(fee * GLOBAL_LEAD_RATE);
+      }
       if (comm <= 0) continue;
       const entry = ensureEntry(leadId, memberName.get(leadId) ?? leadId);
       entry.lessons.push({
