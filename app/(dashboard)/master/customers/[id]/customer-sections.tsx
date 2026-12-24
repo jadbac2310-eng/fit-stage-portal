@@ -86,13 +86,15 @@ export function InfoSection({
 
 // ─── 回数券 ───────────────────────────────────────────
 export function PassesSection({
-  customerId, passes, isAdmin, sessionPassPriceMap, memberNames,
+  customerId, passes, isAdmin, canAddPass = false, sessionPassPriceMap, memberNames,
 }: {
   customerId: string;
   /** 管理者でない人には金額を抜いたもの（passesForStaff） */
   passes: SessionPass[];
   /** 管理者か。足すのはだれでも（管理者でない人はメニューから選ぶだけ）、直す・消すは管理者だけ */
   isAdmin: boolean;
+  /** 回数券を足せるか（管理者と野口さん。2026-12-23） */
+  canAddPass?: boolean;
   sessionPassPriceMap: Record<number, Record<number, number>>;
   memberNames: Record<string, string>;
 }) {
@@ -101,7 +103,7 @@ export function PassesSection({
   return (
     <div className="space-y-2">
       <SessionPassList passes={passes} sessionPassPriceMap={sessionPassPriceMap} isAdmin={isAdmin} memberNames={memberNames} />
-      {adding
+      {!canAddPass ? null : adding
         ? <SessionPassForm customerId={customerId} isAdmin={isAdmin} onClose={() => setAdding(false)} />
         : (
           <button type="button" onClick={() => setAdding(true)}

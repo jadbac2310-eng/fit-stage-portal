@@ -407,9 +407,9 @@ function byPurchasedDesc(a: SessionPass, b: SessionPass) {
 }
 
 // ─── 顧客1人分 ────────────────────────────────────────
-function CustomerGroup({ customer, plans, passes, planDefaults, sessionPassPriceMap, isAdmin, memberNames, defaultOpen }: {
+function CustomerGroup({ customer, plans, passes, planDefaults, sessionPassPriceMap, isAdmin, canAddPass, memberNames, defaultOpen }: {
   customer: Customer; plans: CustomerPlanRecord[]; passes: SessionPass[];
-  planDefaults: PlanDefault[]; sessionPassPriceMap: SessionPassPriceMap; isAdmin: boolean; memberNames: MemberNames;
+  planDefaults: PlanDefault[]; sessionPassPriceMap: SessionPassPriceMap; isAdmin: boolean; canAddPass: boolean; memberNames: MemberNames;
   defaultOpen?: boolean;
 }) {
   const tt = makeT(useLang());
@@ -460,8 +460,8 @@ function CustomerGroup({ customer, plans, passes, planDefaults, sessionPassPrice
             <div className="mt-2">
               <SessionPassForm customerId={customer.id} isAdmin={isAdmin} onClose={() => setShowAddPass(false)} />
             </div>
-          ) : (
-            // 回数券を足すのはだれでも（2026-12-23 尚樹「回数券の登録はトレーナー」）。直す・消すは管理者だけ
+          ) : canAddPass && (
+            // 回数券を足せるのは管理者と野口さん（2026-12-23 尚樹「あいみかおれ」）。直す・消すは管理者だけ
             <button onClick={() => setShowAddPass(true)}
               className="mt-2 flex items-center gap-1.5 text-xs text-amber-600 hover:text-amber-700 font-medium">
               <Plus size={13} /> {tt("回数券を追加", "Add session pass")}
@@ -510,9 +510,9 @@ function AddPassPanel({ customers, onClose, isAdmin }: {
 type Filter = "live" | "all";
 
 // ─── メインコンポーネント ─────────────────────────────
-export function PlansClient({ customers, plans, sessionPasses, planDefaults, sessionPassPriceMap, isAdmin, memberNames = {} }: {
+export function PlansClient({ customers, plans, sessionPasses, planDefaults, sessionPassPriceMap, isAdmin, canAddPass = false, memberNames = {} }: {
   customers: Customer[]; plans: CustomerPlanRecord[]; sessionPasses: SessionPass[];
-  planDefaults: PlanDefault[]; sessionPassPriceMap: SessionPassPriceMap; isAdmin: boolean; memberNames?: MemberNames;
+  planDefaults: PlanDefault[]; sessionPassPriceMap: SessionPassPriceMap; isAdmin: boolean; canAddPass?: boolean; memberNames?: MemberNames;
 }) {
   const tt = makeT(useLang());
   const [showAdd, setShowAdd] = useState(false);
@@ -567,7 +567,7 @@ export function PlansClient({ customers, plans, sessionPasses, planDefaults, ses
       <PageTitle
         title={tt("回数券", "Session passes")}
         sub={tt(`残っている人 ${liveCount}名`, `${liveCount} clients with sessions left`)}
-        right={!showAdd ? (
+        right={canAddPass && !showAdd ? (
           <button onClick={() => setShowAdd(true)}
             className="hidden md:flex items-center gap-2 bg-gold-500 hover:bg-gold-600 text-white font-semibold px-4 py-2 rounded-xl text-sm transition">
             <Plus size={16} /> {tt("回数券を追加", "Add session pass")}
@@ -603,14 +603,14 @@ export function PlansClient({ customers, plans, sessionPasses, planDefaults, ses
       ) : (
         <div className="space-y-2">
           {filtered.map(({ customer, plans: ps, passes }) => (
-            <CustomerGroup key={customer.id} customer={customer} plans={ps} passes={passes}
+            <CustomerGroup key={customer.id} canAddPass={canAddPass} customer={customer} plans={ps} passes={passes}
               planDefaults={planDefaults} sessionPassPriceMap={sessionPassPriceMap}
               isAdmin={isAdmin} memberNames={memberNames} defaultOpen={filtered.length === 1} />
           ))}
         </div>
       )}
 
-      {!showAdd && (
+      {canAddPass && !showAdd && (
         <button onClick={() => { setShowAdd(true); window.scrollTo({ top: 0, behavior: "smooth" }); }}
           className="md:hidden fixed bottom-6 right-4 w-14 h-14 bg-amber-500 hover:bg-amber-600 active:scale-95 text-white rounded-full shadow-lg shadow-amber-200 flex items-center justify-center transition z-30"
           aria-label={tt("回数券を追加", "Add session pass")}>

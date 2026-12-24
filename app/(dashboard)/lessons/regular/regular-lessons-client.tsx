@@ -262,6 +262,9 @@ function VenueFeeField({
 }
 
 // ─── レッスンフォーム ─────────────────────────────────
+/** 回数券を足せるか（管理者と野口さん。2026-12-23 尚樹「回数券トレーナーはたせない。あいみかおれ」）。無いときは管理者かどうかで決める */
+export const CanAddPassContext = createContext<boolean | undefined>(undefined);
+
 export function LessonForm({
   defaultValues, customers, members, sessionPasses, customerPlans, allLessons,
   rentalGyms = [], stores = [], fctStores = [], avenirStores = [], venueFees = [], fixedCustomerId, isAdmin = false, onClose, action, multiAction, onDelete, submitLabel,
@@ -651,8 +654,9 @@ export function LessonForm({
   /** このお客様に、残りのある回数券があるか */
   const hasUsablePass = sessionPasses.some((p) => p.customerId === selectedCustomerId && p.remainingCount > 0);
   /** その場で回数券を足せるか（管理者で、お客様を選んでいるとき） */
-  // 回数券を足すのはだれでも（2026-12-23 尚樹「回数券の登録はトレーナー」）。管理者でない人はメニューから選ぶだけ（金額はサーバーが決める）
-  const canAddPass = selectedCustomerId !== "";
+  // 回数券を足せるのは管理者と野口さん（2026-12-23 尚樹「あいみかおれ」。前は「回数券の登録はトレーナー」）。管理者でない人はメニューから選ぶだけ（金額はサーバーが決める）
+  const canAddPassCtx = useContext(CanAddPassContext);
+  const canAddPass = (canAddPassCtx ?? isAdmin) && selectedCustomerId !== "";
   // このお客様のレッスンがすでに入っている日（複数日時のカレンダーに点を付ける）
   const busyDates = useMemo(() => {
     const set = new Set<string>();
@@ -1174,7 +1178,7 @@ export function LessonForm({
               <span>
                 {tt(`回数券が足りません（残り${selectedPass.remainingCount}回・登録する件数 ${plannedCount}件）。日付の早い${selectedPass.remainingCount}件に回数券を使い、残りの${passShortage}件は「仮押さえ」になります（回数券はまだ使われません）。`,
                   `Not enough sessions (${selectedPass.remainingCount} left, adding ${plannedCount}). The earliest ${selectedPass.remainingCount} use the pass; the other ${passShortage} are saved as holds.`)}
-                {!canAddPass && tt("管理者に回数券の追加を頼んでください。", " Ask an admin to add a pass.")}
+                {!canAddPass && tt("あいみさんか尚樹さんに回数券の追加を頼んでください。", " Ask Aimi or Naoki to add a pass.")}
               </span>
             </p>
           )}
@@ -1600,7 +1604,7 @@ function CustomerGroup({ customer, lessons, trialLessons, sessionPasses, custome
 }
 
 // ─── メインコンポーネント ─────────────────────────────
-export function RegularLessonsClient({ lessons, trialLessons = [], customers, members, sessionPasses, customerPlans, rentalGyms = [], stores = [], fctStores = [], avenirStores = [], venueFees = [], isAdmin, currentMemberId, initialSearch = "", unpaidPassIds = [], initialAddCustomerId }: {
+export function RegularLessonsClient({ lessons, trialLessons = [], customers, members, sessionPasses, customerPlans, rentalGyms = [], stores = [], fctStores = [], avenirStores = [], venueFees = [], isAdmin, canAddPass = false, currentMemberId, initialSearch = "", unpaidPassIds = [], initialAddCustomerId }: {
   lessons: Lesson[]; trialLessons?: TrialLesson[]; customers: Customer[]; members: Member[];
   sessionPasses: SessionPass[]; customerPlans: CustomerPlanRecord[]; rentalGyms?: RentalGym[]; stores?: Store[]; fctStores?: FctStore[];
   avenirStores?: AvenirStore[];
@@ -1609,6 +1613,7 @@ export function RegularLessonsClient({ lessons, trialLessons = [], customers, me
   unpaidPassIds?: string[];
   /** 顧客の画面の「レッスンを追加」（?customer=…）から来たとき。追加の画面を開いて、そのお客さまを選んでおく */
   initialAddCustomerId?: string;
+  canAddPass?: boolean;
 }) {
   const lang = useLang();
   const tt = makeT(lang);
@@ -1656,6 +1661,7 @@ export function RegularLessonsClient({ lessons, trialLessons = [], customers, me
   );
 
   return (
+    <CanAddPassContext.Provider value={canAddPass}>
     <UnpaidPassContext.Provider value={unpaidSet}>
     <div className="p-4 md:p-6 max-w-4xl mx-auto">
       <PageTitle
@@ -1737,5 +1743,6 @@ export function RegularLessonsClient({ lessons, trialLessons = [], customers, me
       )}
     </div>
     </UnpaidPassContext.Provider>
+    </CanAddPassContext.Provider>
   );
 }

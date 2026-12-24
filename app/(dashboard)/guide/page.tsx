@@ -83,7 +83,7 @@ const MASTER: { ja: string; en: string; desc: string; descEn: string; href: stri
 /**
  * 使い方マニュアル（2026-12-23 尚樹「ポータルの地図みたいなのを、みんな向けに体験とか入力とかのマニュアルにしてほしい」）。
  * 決まりは同日に尚樹に確かめた：確定メールは体験を入れた人がその場で／体験が終わったら「入会したか」を選ぶだけで完了にもなる
- * （別に「実施済み」にしなくてよい）／回数券の登録はトレーナー、入金の記録は尚樹さん／レッスンは当日までにポータルに登録。
+ * （別に「実施済み」にしなくてよい）／回数券の登録はあいみさんか尚樹さん（トレーナーは足せない）、入金の記録は尚樹さん／レッスンは当日までにポータルに登録。
  * 決まりや画面が変わったら、ここを直す。
  */
 type Step = { ja: string; en: string; dja: string; den: string; href?: string; link?: string; linkEn?: string };
@@ -103,9 +103,9 @@ const MANUAL: { id: string; ja: string; en: string; steps: Step[] }[] = [
       dja: "担当トレーナーが、体験の「契約結果」で 契約成功／見送り を選び、体の状態・目標・次にやることをメモに書く。これを選ぶと体験は完了にもなります（別に「実施済み」にしなくて大丈夫）。ダッシュボードの「完了にしていないレッスン」にも体験が一緒に出ます。入会フォームが届いた人は、自動で契約成功になります。",
       den: "The trainer opens the trial's result, chooses Signed up / Not signed, and notes their condition, goals and next steps. That also marks the trial done — no separate step. Trials also show in \"unfinished sessions\" on the dashboard. If the membership form arrives, it's marked signed up automatically.",
       href: "/dashboard", link: "ダッシュボードへ", linkEn: "Dashboard" },
-    { ja: "入会したら：回数券を登録する（トレーナー）", en: "If they join: add the session pass (trainer)",
-      dja: "お客様のページか「回数券」の画面で、買った回数券を登録する。金額は料金表のとおり自動で入ります。お金を受け取ったことの記録（入金）は尚樹さんがします。",
-      den: "Add the pass they bought on the customer's page or the Session passes screen. The price comes from the price list automatically. Naoki records the payment.",
+    { ja: "入会したら：あいみさんか尚樹さんに回数券を登録してもらう", en: "If they join: Aimi or Naoki adds the session pass",
+      dja: "トレーナーは、何回券を買ったかをあいみさんか尚樹さんに伝えてください。登録はお客様のページか「回数券」の画面で、金額は料金表のとおり自動で入ります。お金を受け取ったことの記録（入金）は尚樹さんがします。",
+      den: "Trainers tell Aimi or Naoki which pass they bought. It is added on the customer's page or the Session passes screen, and the price comes from the price list. Naoki records the payment.",
       href: "/plans", link: "回数券へ", linkEn: "Session passes" },
   ] },
   { id: "lesson", ja: "通常レッスン", en: "Regular sessions", steps: [

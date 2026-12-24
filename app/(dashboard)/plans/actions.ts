@@ -8,6 +8,7 @@ import {
 import { plansOverlap } from "@/lib/customer-plans-types";
 import { requireAdmin, getCurrentMember } from "@/lib/members";
 import { PASS_MENUS } from "@/lib/session-pass-menus";
+import { canAddSessionPass } from "@/lib/receipt-access";
 import { addSessionPass, updateSessionPass, deleteSessionPass } from "@/lib/session-passes";
 import { attachPendingLessonsToPass } from "@/lib/pass-pending";
 import type { ContractPlan } from "@/lib/customer-plans-types";
@@ -92,13 +93,14 @@ export async function createSessionPassAction(formData: FormData): Promise<Actio
   /** 仮押さえに付けた件数 */
   let attached = 0;
   const result = await runAction(async () => {
-    // 2026-12-23 尚樹「回数券の登録はトレーナー、入金は尚樹」→ ログインしている人ならだれでも足せる。
+    // 2026-12-23 尚樹「回数券トレーナーはたせない。あいみかおれ」→ 足せるのは管理者と野口さんだけ。
     // 管理者は今までどおり回数・金額を手で入れられる。
     // 管理者でない人は、メニュー（店舗／出張／英語の出張 → 人数・時間 → 回数）から選ぶだけ。
     // 金額と人数は、送られてきた値を使わず、サーバーが PASS_MENUS（HPの料金表と同じ）から決める。
     // 表に無い組み合わせ（「その他」・6回券など）は断る（管理者に頼んでもらう）。
     const me = await getCurrentMember();
     if (!me) throw new ActionError("ログインが必要です");
+    if (!canAddSessionPass(me)) throw new ActionError("回数券を足せるのは、あいみさんと管理者だけです。");
     const customerId  = (formData.get("customerId")  as string)?.trim();
     let   totalCount  = parseInt((formData.get("totalCount") as string)?.trim(), 10);
     let   personCount = parseInt((formData.get("personCount") as string)?.trim(), 10) || 1;

@@ -11,6 +11,7 @@ const EXACT: Record<string, string> = {
   // ログイン・権限
   "ログインが必要です": "Please log in.",
   "ログインし直してください": "Please log in again.",
+  "回数券を足せるのは、あいみさんと管理者だけです。": "Only Aimi and admins can add session passes.",
   "メニューと回数をボタンで選んでください。表に無い回数券は、管理者に追加を頼んでください。": "Please choose the menu and the number of sessions with the buttons. For any other pass, ask an admin.",
   "見るだけの権限です（直せるのは、サム・野口・管理者です）": "View only. Sam, Aimi and admins can make changes here.",
   "見るだけの権限です（登録できるのは、サム・野口・管理者です）": "View only. Sam, Aimi and admins can add clients here.",

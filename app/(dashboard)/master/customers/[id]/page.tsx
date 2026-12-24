@@ -236,7 +236,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
 
       <SectionBox id="passes" className={box} title={t("回数券", "Session passes")} action={{ label: t("全員の回数券", "All passes"), href: "/plans" }} padded>
         <PassesSection
-          customerId={id} passes={myPasses} isAdmin={isAdmin}
+          customerId={id} passes={myPasses} isAdmin={isAdmin} canAddPass={canSeePayments}
           sessionPassPriceMap={buildSessionPassPriceMap(sppPrices)} memberNames={memberNames}
         />
       </SectionBox>

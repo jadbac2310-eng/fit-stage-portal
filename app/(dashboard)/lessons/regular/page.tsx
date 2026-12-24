@@ -11,6 +11,7 @@ import { getAvenirStores } from "@/lib/avenir-stores";
 import { getCustomerVenueFees } from "@/lib/customer-venue-fees";
 import { getTrialLessons } from "@/lib/trial-lessons";
 import { RegularLessonsClient } from "./regular-lessons-client";
+import { canAddSessionPass } from "@/lib/receipt-access";
 import { PASS_UNPAID_FROM } from "@/lib/session-passes-types";
 import { getPaidSourceIds } from "@/lib/payments";
 
@@ -56,6 +57,7 @@ export default async function RegularLessonsPage({
       venueFees={asStaff ? [] : venueFees}
       trialLessons={asStaff ? lessonsForStaff(trialLessons) : trialLessons}
       isAdmin={member?.isAdmin ?? false}
+      canAddPass={canAddSessionPass(member)}
       currentMemberId={member?.id}
       initialSearch={q ?? (addFor ? customers.find((c) => c.id === addFor)?.fullName ?? "" : "")}
       initialAddCustomerId={addFor && customers.some((c) => c.id === addFor) ? addFor : undefined}
