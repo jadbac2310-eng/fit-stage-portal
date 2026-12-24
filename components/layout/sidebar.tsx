@@ -8,6 +8,7 @@ import { visibleNavGroups, getActiveHref, navLabel, navGroupTitle, navDesc } fro
 import { useLang, useT } from "@/components/i18n/lang-provider";
 import { LangSwitch } from "./lang-switch";
 import { Avatar } from "@/components/ui/avatar";
+import { ViewAsPicker, type ViewAsInfo } from "./view-as";
 
 export function Sidebar({
   userName,
@@ -15,6 +16,7 @@ export function Sidebar({
   isAdmin = false,
   isOwner = false,
   canReceipt = false,
+  viewAs,
   mobile = false,
   onClose,
 }: {
@@ -23,6 +25,7 @@ export function Sidebar({
   isAdmin?:  boolean;
   isOwner?:  boolean;
   canReceipt?: boolean;
+  viewAs?:   ViewAsInfo;
   mobile?:   boolean;
   onClose?:  () => void;
 }) {
@@ -135,6 +138,8 @@ export function Sidebar({
             <span className="text-sm font-medium text-white truncate">{userName}</span>
           </div>
         )}
+        {/* トレーナーの見え方を確かめる（代表だけ。2026-12-24） */}
+        {viewAs && <ViewAsPicker info={viewAs} />}
         {/* 自分のパスワードを変える（2026-12-18〜） */}
         <Link href="/account" className="flex items-center gap-3 px-3 py-2 text-sm font-medium text-white/80 hover:bg-white/10 hover:text-white transition-colors w-full">
           <KeyRound size={18} />

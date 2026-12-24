@@ -400,7 +400,27 @@ export const getMembers = cache(getMembersUncached);
  * それぞれ同じ表を取りに行っていた。中身は同じなので、最初の1回を使い回す。
  * 次のリクエストでは必ず読み直すので、画面が古くなることはない。
  */
-export const getCurrentMember = cache(getCurrentMemberUncached);
+export const getRealMember = cache(getCurrentMemberUncached);
+
+/**
+ * 「トレーナーの見え方で見る」（lib/view-as.ts）。本当にログインしているのが代表で、見え方のクッキーがあるときだけ、
+ * その人として返す。保存はデータベースの入口で止まる（lib/supabase.ts）。
+ */
+export const getViewAs = cache(async (): Promise<{ real: Member; target: Member } | null> => {
+  const real = await getRealMember();
+  if (!real?.isOwner) return null;
+  const { cookies } = await import("next/headers");
+  const { VIEW_AS_COOKIE } = await import("./view-as");
+  const id = (await cookies()).get(VIEW_AS_COOKIE)?.value;
+  if (!id || id === real.id) return null;
+  const target = await getMember(id).catch(() => null);
+  return target ? { real, target } : null;
+});
+
+export const getCurrentMember = cache(async (): Promise<Member | null> => {
+  const va = await getViewAs();
+  return va ? va.target : getRealMember();
+});
 
 /**
  * 画面に渡す担当者の一覧（2026-12-23 尚樹「他のトレーナーが見てもしゃあない表示が多すぎる」）。

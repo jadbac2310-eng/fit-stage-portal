@@ -6,6 +6,7 @@ import { Sidebar } from "./sidebar";
 import { Header } from "./header";
 import { TopProgress } from "./top-progress";
 import { cn } from "@/lib/cn";
+import type { ViewAsInfo } from "./view-as";
 
 export function DrawerLayout({
   userName,
@@ -14,6 +15,7 @@ export function DrawerLayout({
   isOwner = false,
   canReceipt = false,
   todayLabel,
+  viewAs,
   children,
 }: {
   userName?: string;
@@ -22,6 +24,7 @@ export function DrawerLayout({
   isOwner?:  boolean;
   canReceipt?: boolean;
   todayLabel?: string;
+  viewAs?: ViewAsInfo;
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -39,7 +42,7 @@ export function DrawerLayout({
       </Suspense>
 
       {/* デスクトップ: 常時表示サイドバー */}
-      <Sidebar userName={userName} avatarUrl={avatarUrl} isAdmin={isAdmin} isOwner={isOwner} canReceipt={canReceipt} />
+      <Sidebar userName={userName} avatarUrl={avatarUrl} isAdmin={isAdmin} isOwner={isOwner} canReceipt={canReceipt} viewAs={viewAs} />
 
       {/* モバイル: ドロワー背景 */}
       <div
@@ -63,6 +66,7 @@ export function DrawerLayout({
           isAdmin={isAdmin}
           isOwner={isOwner}
           canReceipt={canReceipt}
+          viewAs={viewAs}
           mobile
           onClose={() => setOpen(false)}
         />

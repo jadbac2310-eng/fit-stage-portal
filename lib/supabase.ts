@@ -1,6 +1,7 @@
 import { createClient, type PostgrestError } from "@supabase/supabase-js";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { VIEW_AS_COOKIE, VIEW_AS_BLOCK_MESSAGE } from "./view-as";
 
 // Session-aware client for server components, route handlers, server actions
 export async function createAuthClient() {
@@ -25,12 +26,31 @@ export async function createAuthClient() {
   );
 }
 
+/**
+ * 代表が「トレーナーの見え方」で見ているあいだは、書き込み（GET・HEAD 以外）を送らない（lib/view-as.ts）。
+ * データベースの書き込みは全部この入口を通るので、ボタンごとに止めなくても、見え方の確認中に何かが変わることはない。
+ * cron・Webhook など、リクエストのクッキーが無いところでは今までどおり。
+ */
+const guardedFetch: typeof fetch = async (input, init) => {
+  const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
+  if (method !== "GET" && method !== "HEAD") {
+    let viewing = false;
+    try { viewing = !!(await cookies()).get(VIEW_AS_COOKIE)?.value; } catch { /* リクエストの外（cron など） */ }
+    if (viewing) {
+      return new Response(JSON.stringify({ message: VIEW_AS_BLOCK_MESSAGE, code: "VIEW_AS", msg: VIEW_AS_BLOCK_MESSAGE }), {
+        status: 403, headers: { "content-type": "application/json" },
+      });
+    }
+  }
+  return fetch(input, init);
+};
+
 // Admin client for DB + Auth Admin API (service role, bypasses RLS)
 export function createAdminClient() {
   return createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    { auth: { persistSession: false, autoRefreshToken: false } }
+    { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: guardedFetch } }
   );
 }
 
