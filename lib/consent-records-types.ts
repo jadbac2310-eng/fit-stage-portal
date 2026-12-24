@@ -18,6 +18,11 @@ export type ConsentRecord = {
   healthAnswer?: string;
   healthDetail?: string;
   applicationId?: string;
+  /**
+   * カウンセリングシートの中身（2026-12-24〜）。「見出し: 中身」を1行ずつ（体験の備考と同じ形）。
+   * 体験を登録・つなぐときに、そのまま体験の備考へ入る。
+   */
+  counseling?: string;
 };
 
 export type NewConsentRecord = Omit<ConsentRecord, "id" | "agreedAt"> & { agreedAt?: string };

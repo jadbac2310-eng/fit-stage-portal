@@ -17,21 +17,23 @@ import { makeT } from "@/lib/i18n";
  * 体験レッスン・同意の記録・入会申し込みの3画面に同じものを置く（ダッシュボードにも置いたが、同日 尚樹「トップにはいらん」で外した）。
  * 左のメニュー「お客さま」のいちばん上にも、これだけの画面「お客様に送る」（/send）がある（同日 尚樹「メニューに入れた方がわかりやすくない？」）。
  *
- * ① LINE・WhatsAppで日程が決まっている → 確認事項の同意のリンク（trial-send.tsx）
- * ② まだ何も決まっていない → HPの体験予約フォーム（trial-send.tsx）
- * ③ 体験のあと、入会する → 入会フォーム4枚のQR・リンク（join-handout.tsx）
- * ④ 店舗のLINEを友だち追加してもらう → QR・リンク（store-line.tsx。2026-12-09）
+ * ① 日程が決まっていて、目的・体の状態も聞いた → 確認事項の同意のリンク（trial-send.tsx）
+ * ② 日程は決まったが、目的などはまだ聞いていない → カウンセリングシート（同意込み。trial-send.tsx。2026-12-24）
+ * ③ まだ何も決まっていない → HPの体験予約フォーム（trial-send.tsx）
+ * ④ 体験のあと、入会する → 入会フォーム4枚のQR・リンク（join-handout.tsx）
+ * ⑤ 店舗のLINEを友だち追加してもらう → QR・リンク（store-line.tsx。2026-12-09）
  * HPのURLを変えたら、trial-send.tsx・join-handout.tsx を直す。
  */
 
-export type SendChoice = "agree" | "reserve" | "join" | "line";
+export type SendChoice = "agree" | "sheet" | "reserve" | "join" | "line";
 
 // 英語に切り替えている人には英語で出す（2026-12-05 尚樹「ここも英語の時は英語にできない？」）
 const CHOICES: { id: SendChoice; title: string; titleEn: string; sub: string; subEn: string }[] = [
-  { id: "agree",   title: "① 日程が決まっている人",     titleEn: "① Date already decided",  sub: "LINE・WhatsAppで決まった → 同意のリンク", subEn: "Decided on LINE / WhatsApp → consent link" },
-  { id: "reserve", title: "② まだ何も決まっていない人", titleEn: "② Nothing decided yet",   sub: "→ 体験予約フォーム",                      subEn: "→ Trial booking form" },
-  { id: "join",    title: "③ 体験のあと、入会する人",   titleEn: "③ Joining after the trial", sub: "→ 入会フォーム（QR・リンク）",          subEn: "→ Membership form (QR / link)" },
-  { id: "line",    title: "④ 店舗のLINEを追加してもらう", titleEn: "④ Add the studio LINE",   sub: "→ 友だち追加のQR・リンク",               subEn: "→ Add-friend QR / link" },
+  { id: "agree",   title: "① 日程も目的も聞いた人",     titleEn: "① Date and goals already heard", sub: "→ 同意のリンク",                          subEn: "→ Consent link" },
+  { id: "sheet",   title: "② 日程だけ決まった人",       titleEn: "② Only the date is decided",     sub: "目的はまだ → カウンセリングシート（同意込み）", subEn: "Goals not heard yet → counseling sheet (with consent)" },
+  { id: "reserve", title: "③ まだ何も決まっていない人", titleEn: "③ Nothing decided yet",   sub: "→ 体験予約フォーム",                      subEn: "→ Trial booking form" },
+  { id: "join",    title: "④ 体験のあと、入会する人",   titleEn: "④ Joining after the trial", sub: "→ 入会フォーム（QR・リンク）",          subEn: "→ Membership form (QR / link)" },
+  { id: "line",    title: "⑤ 店舗のLINEを追加してもらう", titleEn: "⑤ Add the studio LINE",   sub: "→ 友だち追加のQR・リンク",               subEn: "→ Add-friend QR / link" },
 ];
 
 export function CustomerSendPanel({
@@ -58,7 +60,7 @@ export function CustomerSendPanel({
   const body = (
     <>
       <p className="text-[11px] font-semibold text-gray-400 tracking-wide mb-1.5">{t("どのお客様ですか？", "Which customer?")}</p>
-      <div className="grid gap-2 grid-cols-2 lg:grid-cols-4 mb-4" role="group" aria-label={t("お客様の状況", "Customer situation")}>
+      <div className="grid gap-2 grid-cols-2 lg:grid-cols-5 mb-4" role="group" aria-label={t("お客様の状況", "Customer situation")}>
         {CHOICES.map((c) => (
           <button key={c.id} type="button" onClick={() => setChoice(c.id)} aria-pressed={choice === c.id} className={choiceBtn(choice === c.id)}>
             <span className="block text-xs font-semibold text-gray-900">{en ? c.titleEn : c.title}</span>
@@ -68,6 +70,7 @@ export function CustomerSendPanel({
       </div>
 
       {choice === "agree" && <TrialSendBody key="agree" kind="agree" />}
+      {choice === "sheet" && <TrialSendBody key="sheet" kind="sheet" />}
       {choice === "reserve" && <TrialSendBody key="reserve" kind="reserve" />}
       {choice === "join" && <JoinHandoutBody />}
       {choice === "line" && <StoreLineBody />}

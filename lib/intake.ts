@@ -145,12 +145,15 @@ export function buildIntakeEntries(
     push(items, L(lang, "フォーム", "Form"), c.form);
     push(items, L(lang, "電話", "Phone"), c.phoneNumber);
     push(items, L(lang, "メール", "Email"), c.email);
+    push(items, L(lang, "生年月日", "Date of birth"), c.dateOfBirth);
+    // カウンセリングシート（2026-12-24〜）の中身。「見出し: 中身」をそのまま項目にする
+    for (const it of parseTrialNote(c.counseling).items) push(items, it.label, it.value);
     push(items, L(lang, "持病・ケガなどの申告", "Health declared"), [c.healthAnswer, c.healthDetail].filter(Boolean).join("：") || L(lang, "（記入なし）", "(none)"));
     push(items, L(lang, "言語", "Language"), c.language === "en" ? "English" : c.language === "ja" ? "日本語" : c.language);
     push(items, L(lang, "確認事項の版", "Notice version"), c.consentVersion);
     out.push({
       kind: "consent", id: c.id, at: c.agreedAt, customerId: c.customerId, name: c.fullName,
-      summary: c.form,
+      summary: c.counseling ? (parseTrialNote(c.counseling).items.find((i) => i.label === "お悩み・目的")?.value ?? c.form) : c.form,
       items, health: c.healthAnswer === "あり" || healthYes(c.healthDetail),
       todo: isButtonConsent(c) && !c.customerId ? L(lang, "体験がまだ", "No trial yet") : undefined,
       consentAt: c.agreedAt,

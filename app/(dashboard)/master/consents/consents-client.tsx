@@ -1,5 +1,6 @@
 "use client";
 
+import { parseTrialNote } from "@/lib/trial-note";
 import { useMemo, useState } from "react";
 import { Search, AlertTriangle, ExternalLink } from "lucide-react";
 import type { ConsentRecord } from "@/lib/consent-records-types";
@@ -31,6 +32,7 @@ const FILTERS: { key: Filter; label: string; labelEn: string }[] = [
 /** フォームの名前（データとして届く日本語）を英語の画面で見せる名前。知らないものはそのまま */
 const FORM_EN: Record<string, string> = {
   "確認事項のページ（同意ボタン）": "Consent page (agree button)",
+  "カウンセリングシート（同意ボタン）": "Counseling sheet (with consent)",
   "体験予約": "Trial booking",
   "体験予約（店舗）": "Trial booking (studio)",
   "体験予約（出張）": "Trial booking (on-site)",
@@ -66,7 +68,7 @@ export function ConsentsClient({ ready, records, trainers, isAdmin, stores = [],
     return records.filter((r) => {
       if (filter === "health" && r.healthAnswer !== "あり") return false;
       if (!needle) return true;
-      return [r.fullName, r.email, r.phoneNumber, r.form, r.healthDetail]
+      return [r.fullName, r.email, r.phoneNumber, r.form, r.healthDetail, r.counseling]
         .filter(Boolean)
         .some((v) => v!.toLowerCase().includes(needle));
     });
@@ -167,6 +169,17 @@ export function ConsentsClient({ ready, records, trainers, isAdmin, stores = [],
                     <p className="text-xs text-gray-500 mt-0.5 break-all">
                       {[r.dateOfBirth ? tt(`生年月日 ${r.dateOfBirth}`, `Born ${r.dateOfBirth}`) : null, r.email, r.phoneNumber].filter(Boolean).join(tt("／", " / "))}
                     </p>
+                  )}
+                  {r.counseling && (
+                    <dl className="mt-2 rounded-xl border border-sky-100 bg-sky-50/60 px-3 py-2 text-xs space-y-1" data-counseling>
+                      <p className="text-[10px] font-semibold text-sky-700 tracking-wide">{tt("カウンセリングシート", "Counseling sheet")}</p>
+                      {parseTrialNote(r.counseling).items.map((it, i) => (
+                        <div key={i} className="flex gap-2">
+                          <dt className="text-gray-500 flex-shrink-0 w-28">{it.label}</dt>
+                          <dd className="text-gray-800 whitespace-pre-wrap break-words min-w-0">{it.value}</dd>
+                        </div>
+                      ))}
+                    </dl>
                   )}
                   {r.healthDetail && (
                     <p

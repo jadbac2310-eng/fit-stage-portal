@@ -18,6 +18,11 @@ import { loginLink } from "@/lib/line-login";
  * 顧客と体験は、「同意の記録」の画面の「体験レッスンを登録」から作る（通知にその画面へのリンクを付ける）。
  *
  * 呼び出し元は fit-stage サイトの Vercel Function（api/consent.js）。合言葉はほかの受け口と同じ。
+ *
+ * 2026-12-24〜 HPのカウンセリングシート（/counseling/・/en/counseling/。確認事項への同意込み）もここに届く
+ * （尚樹「日時は確定してるけど、目的とかを聞くフォームがない」）。そのときは `counseling`（「見出し: 中身」の行）と
+ * 持病の申告（health_answer・health_detail）も付いてくる。フォームの名前は「カウンセリングシート（同意ボタン）」で、
+ * 同意ボタンと同じく「体験レッスンを登録」「もうある体験につなぐ」が使え、そのとき中身が体験の備考に入る。
  */
 
 export const runtime = "nodejs";
@@ -36,6 +41,11 @@ type Body = {
   consent_form?: string;
   /** リンクを送ったスタッフの印（担当者 id の先頭8文字） */
   staff_code?: string;
+  /** カウンセリングシートの中身（「見出し: 中身」を改行で。2026-12-24〜） */
+  counseling?: string;
+  /** 持病・ケガなどの申告（あり／なし）と中身（カウンセリングシートのとき） */
+  health_answer?: string;
+  health_detail?: string;
 };
 
 function clip(value: string | undefined, max: number): string {
@@ -82,6 +92,16 @@ export async function POST(req: NextRequest) {
   const lang = clip(body.consent_lang, 10);
   // リンクを送ったスタッフの印（担当者 id の先頭8文字。ポータルの「お客様に送る」が付ける）
   const staffCode = clip(body.staff_code, 16).toLowerCase().replace(/[^a-z0-9]/g, "");
+  // カウンセリングシートの中身。1行ずつ「見出し: 中身」の形だけ残す（体験の備考と同じ形。見出しは20字まで）
+  const counseling = (body.counseling ?? "").toString().split("\n")
+    .map((l) => l.trim().replace(/\s+/g, " ").slice(0, 600))
+    .filter((l) => /^[^:：]{1,20}[:：]\s*\S/.test(l))
+    .slice(0, 20)
+    .join("\n");
+  const healthAnswerRaw = clip(body.health_answer, 10);
+  const healthAnswer = healthAnswerRaw === "あり" || healthAnswerRaw === "なし" ? healthAnswerRaw : "";
+  const healthDetail = healthAnswer === "あり" ? clip(body.health_detail, 1000) : "";
+  const isSheet = counseling !== "";
 
   // 一覧の「お名前」には、受ける方の名前を出す。代わりに書いた方がいれば、かっこで添える（表の列は増やさない）。
   // 空白の有無だけが違う同じ名前（自動入力などで本人の名前が両方に入ったとき）は、代わりの記入とは見ない。
@@ -99,6 +119,9 @@ export async function POST(req: NextRequest) {
       form,
       language: lang || undefined,
       consentVersion: version || undefined,
+      healthAnswer: healthAnswer || undefined,
+      healthDetail: healthDetail || undefined,
+      counseling: counseling || undefined,
     });
   } catch (e) {
     console.error("[consent-webhook] 同意の記録を残せません", e);
@@ -126,8 +149,10 @@ export async function POST(req: NextRequest) {
     }
     // 2026-12-02 尚樹OK：前は「顧客・体験は作っていません（手で登録してください）」。
     // 11/30 に「体験レッスンを登録」のボタンを作ったので、その画面へ行けるようにした。
+    // カウンセリングシートの中身は、管理者・お客さまの担当への文にそのまま並べる（担当への文は見出しだけ）
+    const sheetLines = isSheet ? ["", "■ カウンセリングシート", ...counseling.split("\n")] : [];
     const text = [
-      "✅ 確認事項への同意が届きました",
+      isSheet ? "📝 カウンセリングシートが届きました（確認事項への同意込み）" : "✅ 確認事項への同意が届きました",
       `お名前: ${fullName}`,
       dateOfBirth ? `生年月日: ${dateOfBirth}` : null,
       byProxy ? `ご記入者: ${signer}` : null,
@@ -135,16 +160,21 @@ export async function POST(req: NextRequest) {
       email ? `メール: ${email}` : null,
       version ? `確認事項の版: ${version}` : null,
       lang === "en" ? "ページ: 英語" : null,
+      ...sheetLines,
       "",
-      "※ 顧客・体験はまだできていません。ポータルの「同意の記録」の「体験レッスンを登録」から登録できます。",
+      isSheet
+        ? "※ 体験がもう登録してあれば、ポータルの「同意の記録」で、その体験につないでください（中身が体験の備考に入ります）。まだなら「体験レッスンを登録」から。"
+        : "※ 顧客・体験はまだできていません。ポータルの「同意の記録」の「体験レッスンを登録」から登録できます。",
     ].filter((l) => l !== null).join("\n");
     const staffText = [
-      "✅ 確認事項への同意が届きました（体験レッスンを登録できます）",
+      isSheet ? "📝 カウンセリングシートが届きました（同意込み）" : "✅ 確認事項への同意が届きました（体験レッスンを登録できます）",
       `お名前: ${fullName}`,
       byProxy ? `ご記入者: ${signer}` : null,
       lang === "en" ? "ページ: 英語" : null,
       "",
-      "あなたが送ったリンクからの同意です。ポータルの「同意の記録」の「体験レッスンを登録」で、日時と担当を入れてください。",
+      isSheet
+        ? "あなたが送ったカウンセリングシートです。ポータルの「同意の記録」で、もう登録してある体験につなぐか、「体験レッスンを登録」で日時と担当を入れてください。"
+        : "あなたが送ったリンクからの同意です。ポータルの「同意の記録」の「体験レッスンを登録」で、日時と担当を入れてください。",
     ].filter((l) => l !== null).join("\n");
     const results = await Promise.all(targets.map((m) =>
       pushLineMessage(m.lineUserId!, `${m.isAdmin || handles(m) ? text : staffText}\n\n▶ 同意の記録を見る\n${loginLink(m, "/master/consents")}`)));

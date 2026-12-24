@@ -32,6 +32,7 @@ const TASKS: { group: string; groupEn: string; items: Task[] }[] = [
   ] },
   { group: "体験・入会", groupEn: "Trials and joining", items: [
     { ja: "体験の前に、お客様にリンクを送る（日程が決まっている人／まだの人）", en: "Send a link to a customer before the trial (date decided / not decided)", where: "お客様に送る（左のメニュー「お客さま」）", whereEn: "Send to customer (menu: Customers)", href: "/send?type=agree", send: true },
+    { ja: "日程は決まったけど目的をまだ聞いていない人に、カウンセリングシート（同意込み）を送る", en: "Send the counseling sheet (with consent) to a customer whose date is decided but whose goals you haven't heard", where: "お客様に送る（左のメニュー「お客さま」）", whereEn: "Send to customer (menu: Customers)", href: "/send?type=sheet", send: true },
     { ja: "体験レッスンを入れる", en: "Add a trial session", where: "レッスン ＞ 体験レッスン", whereEn: "Lessons > Trial lessons", href: "/lessons/trial" },
     { ja: "お客様が書いたもの（体験予約・同意・入会申込）を見る", en: "See what customers sent (trial bookings, consents, applications)", where: "お客様の記入", whereEn: "Customer forms", href: "/intake" },
     { ja: "同意から体験を登録する", en: "Register a trial from a consent", where: "お客様の記入 ＞ 同意の記録", whereEn: "Customer forms > Consent records", href: "/master/consents" },

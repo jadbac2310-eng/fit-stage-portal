@@ -24,6 +24,7 @@ type DbRow = {
   health_answer: string | null;
   health_detail: string | null;
   application_id: string | null;
+  counseling?: string | null;
 };
 
 function fromDb(row: DbRow): ConsentRecord {
@@ -41,6 +42,7 @@ function fromDb(row: DbRow): ConsentRecord {
     healthAnswer:   row.health_answer ?? undefined,
     healthDetail:   row.health_detail ?? undefined,
     applicationId:  row.application_id ?? undefined,
+    counseling:     row.counseling ?? undefined,
   };
 }
 
@@ -65,6 +67,8 @@ export async function addConsentRecord(input: NewConsentRecord): Promise<void> {
     health_answer:   clip(input.healthAnswer, 20),
     health_detail:   clip(input.healthDetail, 2000),
     application_id:  input.applicationId ?? null,
+    // カウンセリングシートのときだけ書く（列を足す前の環境でも、ほかの記録は今までどおり残せるように）
+    ...(input.counseling ? { counseling: input.counseling.trim().slice(0, 4000) } : {}),
   });
   if (error) throw new Error(error.message);
 }

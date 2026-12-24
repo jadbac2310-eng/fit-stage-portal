@@ -94,7 +94,9 @@ export async function createTrialFromConsentAction(
       !store && location ? `場所: ${location}` : null,
       `確認事項: 同意済み（同意ボタン・${jstShort(record.agreedAt)}）`,
       signer ? `ご記入者: ${signer}` : null,
-      "経路: 確認事項の同意ボタン",
+      // カウンセリングシート（2026-12-24〜）の中身。体験の画面と引き継ぎの箱に、目的・運動習慣などとして出る
+      record.counseling?.trim() || null,
+      record.counseling?.trim() ? "経路: カウンセリングシート" : "経路: 確認事項の同意ボタン",
     ].filter(Boolean).join("\n");
 
     const trial = await addTrialLesson({
@@ -180,8 +182,13 @@ export async function linkConsentToTrialAction(
 
     const line = `確認事項: 同意済み（同意ボタン・${jstShort(record.agreedAt)}・${fullName}${signer ? `／ご記入：${signer}` : ""}）`;
     const note = (trial.note ?? "").trim();
-    if (!note.includes(line)) {
-      await updateTrialLesson(trial.id, { note: note ? `${note}\n${line}` : line })
+    // カウンセリングシート（2026-12-24〜）の中身も、まだ体験の備考に無い行だけ足す
+    const extra = [
+      ...(record.counseling ?? "").split("\n").map((l) => l.trim()).filter((l) => l && !note.split("\n").some((n) => n.trim() === l)),
+      note.includes(line) ? null : line,
+    ].filter(Boolean).join("\n");
+    if (extra) {
+      await updateTrialLesson(trial.id, { note: note ? `${note}\n${extra}` : extra })
         .catch((e) => console.error("[consents] 体験の備考に同意を書けません", e));
     }
 

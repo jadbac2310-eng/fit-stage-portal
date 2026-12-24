@@ -23,7 +23,7 @@ import { makeT } from "@/lib/i18n";
  * HPのURL（/consent/?agree=1・/en/consent/?agree=1・/store/reserve/・/en/reserve/・?store=onsite）を変えたら、ここも直す。
  */
 
-export type TrialCase = "agree" | "reserve";
+export type TrialCase = "agree" | "sheet" | "reserve";
 type Case = TrialCase;
 type Lang = "ja" | "en";
 type Place = "store" | "onsite";
@@ -31,6 +31,11 @@ type Place = "store" | "onsite";
 const CONSENT: Record<Lang, string> = {
   ja: "https://www.fitstage.jp/consent/?agree=1",
   en: "https://www.fitstage.jp/en/consent/?agree=1",
+};
+// カウンセリングシート（確認事項への同意込み。2026-12-24 尚樹「日時は確定してるけど、目的とかを聞くフォームがない」）
+const SHEET: Record<Lang, string> = {
+  ja: "https://www.fitstage.jp/counseling/",
+  en: "https://www.fitstage.jp/en/counseling/",
 };
 const RESERVE: Record<Lang, Record<Place, string>> = {
   ja: {
@@ -55,6 +60,26 @@ function consentMessage(lang: Lang, url: string) {
     : [
         "初回の前に、下のページのご確認をお願いいたします。",
         "お読みいただき、いちばん下の欄にご記入のうえ「同意する」を押してください（1分ほどで終わります）。",
+        url,
+        "",
+        "ご不明な点があれば、こちらにご返信ください。",
+      ].join("\n");
+}
+
+function sheetMessage(lang: Lang, url: string) {
+  return lang === "en"
+    ? [
+        "Thank you for booking your trial session.",
+        "So that your trainer can prepare a session that suits you, please fill in the short counseling sheet below (about 3 minutes).",
+        "It includes your goals, your exercise habits, any health conditions, and your agreement to our health and privacy notice.",
+        url,
+        "",
+        "If you have any questions, just reply to this message.",
+      ].join("\n")
+    : [
+        "体験レッスンのご予約、ありがとうございます。",
+        "当日、お客様に合った内容をご用意できるよう、下のカウンセリングシートのご記入をお願いいたします（3分ほどで終わります）。",
+        "目的やお体の状態、確認事項への同意まで、こちらでまとめてお伺いします。",
         url,
         "",
         "ご不明な点があれば、こちらにご返信ください。",
@@ -111,14 +136,16 @@ export function TrialSendBody({ kind }: { kind: Case }) {
   // 同意のリンクには、送った人の印（&s=…）を付ける。届いたら、その人と管理者にだけ LINE が行く（2026-12-05）
   const [code, setCode] = useState<string | null>(null);
   useEffect(() => {
-    if (kind !== "agree") return;
+    if (kind === "reserve") return;
     let alive = true;
     getMySendCode().then((c) => { if (alive) setCode(c); }).catch(() => {});
     return () => { alive = false; };
   }, [kind]);
 
-  const url = kind === "agree" ? (code ? `${CONSENT[lang]}&s=${code}` : CONSENT[lang]) : RESERVE[lang][place];
-  const text = kind === "agree" ? consentMessage(lang, url) : reserveMessage(lang, url);
+  const url = kind === "agree" ? (code ? `${CONSENT[lang]}&s=${code}` : CONSENT[lang])
+    : kind === "sheet" ? (code ? `${SHEET[lang]}?s=${code}` : SHEET[lang])
+    : RESERVE[lang][place];
+  const text = kind === "agree" ? consentMessage(lang, url) : kind === "sheet" ? sheetMessage(lang, url) : reserveMessage(lang, url);
   const useWhatsApp = lang === "en";
 
   const seg = (on: boolean) => cn(
@@ -140,6 +167,11 @@ export function TrialSendBody({ kind }: { kind: Case }) {
               "A page about health, injuries and personal data. The customer just writes their name and phone number and taps \"I agree\" (about a minute). It then appears in Consent records and you and the admins get a LINE message. Press \"Register trial\" on that record to create the client and the trial.")}
           </p>
         </>
+      ) : kind === "sheet" ? (
+        <p className="text-[11px] text-gray-600 leading-relaxed mb-3">
+          {t("日程は決まったけれど、目的やお体の状態をまだ聞いていない方に送ります。お名前・連絡先・目的・運動習慣・持病やケガ・確認事項への同意まで、これ1つで入ります（①の同意のリンクはいりません）。届くと「同意の記録」に1件入り、あなたと管理者のLINEに中身が届きます。体験をもう登録してあれば、その記録から体験につなぐと、目的などが体験の備考と引き継ぎに入ります。まだなら「体験レッスンを登録」から。",
+            "For customers whose date is decided but whose goals and health you haven't asked about yet. Name, contact, goals, exercise habits, health conditions and consent all go in this one form (no need for ①). It appears in Consent records and you and the admins get the contents on LINE. If the trial is already registered, link the record to it so the goals go into the trial notes and handover; if not, press \"Register trial\".")}
+        </p>
       ) : (
         <>
           <div className="flex gap-1.5 mb-3 max-w-xs" role="group" aria-label={t("受け方", "Where")}>
