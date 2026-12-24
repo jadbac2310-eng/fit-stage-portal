@@ -6,7 +6,8 @@ import { DeleteFolderButton } from "./delete-folder-button";
 import { MemberBadge } from "@/components/ui/member-badge";
 import { wikiAgent, wikiPage } from "@/lib/paths";
 import { cn } from "@/lib/cn";
-import { CHAPTERS, chapterOf } from "../handbook";
+import { CHAPTERS, chapterOf, folderTitle } from "../handbook";
+import { englishTitles } from "@/lib/wiki-en";
 import { serif } from "../fonts";
 import { getLang } from "@/lib/i18n-server";
 import { makeT, dateLocale } from "@/lib/i18n";
@@ -45,6 +46,8 @@ export default async function WikiFolderPage({
     getLang(),
   ]);
   const t = makeT(lang);
+  const en = lang === "en";
+  const titleEn = en ? await englishTitles(pages.map((p) => p.title)) : null;
   const ch = chapterOf(decodedFolder);
   const Icon = ch.icon;
   const idx = CHAPTERS.findIndex((c) => c.folder === decodedFolder);
@@ -70,7 +73,7 @@ export default async function WikiFolderPage({
                 {no ? `${no} — ` : ""}{ch.label}
               </p>
               <h1 className="text-2xl font-semibold text-gray-900 leading-tight mt-0.5" style={SERIF}>
-                {decodedFolder}
+                {folderTitle(decodedFolder, lang)}
               </h1>
               {ch.lead && <p className="text-xs text-gray-500 mt-1">{lang === "en" ? ch.leadEn ?? ch.lead : ch.lead}</p>}
             </div>
@@ -113,7 +116,8 @@ export default async function WikiFolderPage({
       ) : (
         <ol className="space-y-2">
           {pages.map((page, i) => {
-            const excerpt = toExcerpt(page.content);
+            // 英語の画面では抜き出しを出さない（本文を全部訳すと、ここを開くのが遅くなるため）
+            const excerpt = en ? "" : toExcerpt(page.content);
             return (
               <li key={page.slug}>
                 <Link
@@ -128,7 +132,7 @@ export default async function WikiFolderPage({
                   </span>
                   <div className="flex-1 min-w-0">
                     <p className="text-[15px] font-semibold text-gray-900 mb-1 leading-snug" style={SERIF}>
-                      {page.title}
+                      {titleEn?.get(page.title) ?? page.title}
                     </p>
                     {excerpt && (
                       <p className="text-xs text-gray-500 leading-relaxed line-clamp-2 mb-2">

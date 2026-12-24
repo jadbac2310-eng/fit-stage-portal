@@ -5,7 +5,8 @@ import { getCurrentIsAdmin } from "@/lib/members";
 import { NewFolderButton } from "./new-folder-button";
 import { wikiFolder, wikiPage } from "@/lib/paths";
 import { cn } from "@/lib/cn";
-import { CHAPTERS, COVER, chapterOf, orderFolders } from "./handbook";
+import { CHAPTERS, COVER, COVER_EN, chapterOf, orderFolders, folderTitle } from "./handbook";
+import { englishTitles } from "@/lib/wiki-en";
 import { serif } from "./fonts";
 import { getLang } from "@/lib/i18n-server";
 import { makeT } from "@/lib/i18n";
@@ -22,6 +23,10 @@ export const dynamic = "force-dynamic";
 export default async function WikiPage() {
   const [pages, folders, isAdmin, lang] = await Promise.all([getWikiPages(), getWikiFolders(), getCurrentIsAdmin(), getLang()]);
   const t = makeT(lang);
+  const en = lang === "en";
+  const cover = en ? COVER_EN : COVER;
+  // 英語の画面では、ページの題名を英語に（訳はキャッシュに残る。訳せなければ日本語のまま）
+  const titleEn = en ? await englishTitles(pages.map((p) => p.title)) : null;
 
   const pagesByFolder = new Map<string, typeof pages>();
   for (const p of pages) {
@@ -38,25 +43,25 @@ export default async function WikiPage() {
       {/* ── 表紙 ── */}
       <section className="bg-[#0f0f0f] text-white px-6 py-14 md:py-20">
         <div className="max-w-2xl mx-auto">
-          <p className="text-[11px] tracking-[0.3em] text-[#C9A84C]/80 font-semibold">{COVER.kicker}</p>
+          <p className="text-[11px] tracking-[0.3em] text-[#C9A84C]/80 font-semibold">{cover.kicker}</p>
           <h1
             className="mt-6 text-[1.7rem] md:text-4xl leading-[1.35] font-semibold text-[#C9A84C]"
             style={{ fontFamily: "var(--font-handbook-serif), 'Noto Serif JP', serif" }}
           >
-            {COVER.headline}
+            {cover.headline}
           </h1>
           <p
             className="mt-5 text-base md:text-lg text-white/85 leading-relaxed"
             style={{ fontFamily: "var(--font-handbook-serif), 'Noto Serif JP', serif" }}
           >
-            {COVER.mission}
+            {cover.mission}
           </p>
           <div className="mt-8 h-px w-16 bg-[#C9A84C]/70" />
           <p
             className="mt-4 text-sm text-white/60 tracking-wider"
             style={{ fontFamily: "var(--font-handbook-serif), 'Noto Serif JP', serif" }}
           >
-            {COVER.tagline}
+            {cover.tagline}
           </p>
         </div>
       </section>
@@ -98,7 +103,7 @@ export default async function WikiPage() {
                           className="text-lg font-semibold text-gray-900 leading-tight mt-0.5"
                           style={{ fontFamily: "var(--font-handbook-serif), 'Noto Serif JP', serif" }}
                         >
-                          {folder}
+                          {folderTitle(folder, lang)}
                         </h2>
                         {ch.lead && <p className="text-xs text-gray-500 mt-1">{lang === "en" ? ch.leadEn ?? ch.lead : ch.lead}</p>}
                       </div>
@@ -113,7 +118,7 @@ export default async function WikiPage() {
                               className="flex items-center gap-3 px-5 py-3 text-sm text-gray-700 hover:text-gray-900 hover:bg-gray-50 transition"
                             >
                               <span className="w-1 h-1 rounded-full bg-[#C9A84C] flex-shrink-0" />
-                              <span className="flex-1 min-w-0 truncate">{p.title}</span>
+                              <span className="flex-1 min-w-0 truncate">{titleEn?.get(p.title) ?? p.title}</span>
                             </Link>
                           </li>
                         ))}

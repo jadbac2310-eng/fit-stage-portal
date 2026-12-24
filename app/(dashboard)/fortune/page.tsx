@@ -6,7 +6,7 @@ import {
   starTypeOf, monthPhase, yearCycle, monthCycle, relationPhase, nextBigDecline,
   PHASE_KIND, type Phase, type StarType,
 } from "@/lib/rokusei";
-import { PHASE_TEXT, starText, phaseBadge } from "@/lib/rokusei-content";
+import { phaseText, starText, phaseBadge, phaseLabel, starLabel } from "@/lib/rokusei-content";
 import { starToday, jstYmd } from "@/lib/fortune-of-day";
 import { BirthForm } from "./birth-form";
 import { PageTitle } from "@/components/ui/page-title";
@@ -62,11 +62,12 @@ export default async function FortunePage() {
     );
   }
 
-  const st = starToday(me.birthDate, me.id, now)!;
+  const lg = en ? "en" : "ja";
+  const st = starToday(me.birthDate, me.id, now, lg)!;
   const t = st.type;
-  const text = starText(t.star, t.polarity);
-  const monthText = PHASE_TEXT[st.month];
-  const yearText = PHASE_TEXT[st.year];
+  const text = starText(t.star, t.polarity, lg);
+  const monthText = phaseText(st.month, lg);
+  const yearText = phaseText(st.year, lg);
   const decline = nextBigDecline(t, y);
   const inDecline = y >= decline.from && y <= decline.to;
 
@@ -79,18 +80,12 @@ export default async function FortunePage() {
   return (
     <div className="p-4 md:p-6 max-w-2xl mx-auto">
       <Header tr={tr} />
-      {/* 星まわりの文は日本語だけ（lib/rokusei-content.ts）。英語の画面では、そのことを先に知らせる */}
-      {en && (
-        <p className="mb-4 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs text-indigo-800 leading-relaxed">
-          The readings on this page come from a Japanese calendar system and are written in Japanese only. Your daily fortune in English is on the dashboard.
-        </p>
-      )}
 
       {/* 自分の星 */}
       <section className="rounded-2xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-5 mb-4 shadow-md">
         <p className="text-[11px] tracking-widest text-indigo-200">{tr(`${me.name}さんの星`, `${me.name}'s star`)}</p>
         <p className="text-2xl font-bold mt-1">
-          {t.label}
+          {starLabel(t, lg)}
           {t.reigo && <span className="ml-2 text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-200 align-middle">{tr("霊合星人", "Reigo star")}</span>}
         </p>
         <p className="text-sm text-indigo-100 mt-0.5">{text.catch}</p>
@@ -106,10 +101,10 @@ export default async function FortunePage() {
       <section className="rounded-2xl border border-gray-200 bg-white p-4 mb-4">
         <div className="flex items-center justify-between">
           <p className="text-[11px] font-semibold tracking-widest text-gray-400">{tr("今日", "Today")} {m}/{jstYmd(now).d}</p>
-          {st.badge && <Badge phase={st.today} />}
+          {st.badge && <Badge phase={st.today} lg={lg} />}
         </div>
         <p className="text-xl font-bold text-gray-900 mt-1">
-          <span className="mr-1.5">{st.emoji}</span>{st.today}<span className="text-sm font-semibold text-gray-500 ml-2">{st.name}</span>
+          <span className="mr-1.5">{st.emoji}</span>{phaseLabel(st.today, lg)}<span className="text-sm font-semibold text-gray-500 ml-2">{st.name}</span>
         </p>
         <p className="text-sm text-gray-700 mt-1">{st.summary}</p>
         <div className="mt-3 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2.5">
@@ -120,8 +115,8 @@ export default async function FortunePage() {
 
       {/* 今月・今年 */}
       <section className="grid gap-3 md:grid-cols-2 mb-4">
-        <PhaseCard title={tr(`今月（${m}月）`, `This month (${monthLabel("en", y, m)})`)} phase={st.month} text={monthText} lines={[[tr("仕事", "Work"), monthText.work], [tr("お客様", "Clients"), monthText.customer], [tr("自分", "You"), monthText.self]]} />
-        <PhaseCard title={tr(`今年（${y}年）`, `This year (${y})`)} phase={st.year} text={yearText} lines={[[tr("ざっくり", "Overview"), yearText.summary]]}
+        <PhaseCard title={tr(`今月（${m}月）`, `This month (${monthLabel("en", y, m)})`)} phase={st.month} lg={lg} text={monthText} lines={[[tr("仕事", "Work"), monthText.work], [tr("お客様", "Clients"), monthText.customer], [tr("自分", "You"), monthText.self]]} />
+        <PhaseCard title={tr(`今年（${y}年）`, `This year (${y})`)} phase={st.year} lg={lg} text={yearText} lines={[[tr("ざっくり", "Overview"), yearText.summary]]}
           footer={inDecline
             ? tr(`${decline.from}〜${decline.to}年は充電期。足元を固めるほど ${decline.to + 1}年からの春が大きくなります`,
                 `${decline.from}–${decline.to} is a recharge period. The stronger your base, the bigger your spring from ${decline.to + 1}.`)
@@ -134,13 +129,13 @@ export default async function FortunePage() {
         <p className="text-xs font-bold text-gray-700 mb-2">{tr("1年の流れ（毎年同じ）", "Your year (same every year)")}</p>
         <div className="grid grid-cols-6 gap-1.5">
           {monthCycle(t).map(({ month, phase }) => (
-            <Chip key={month} label={en ? new Date(2000, month - 1, 1).toLocaleDateString("en-US", { month: "short" }) : `${month}月`} phase={phase} active={month === m} />
+            <Chip key={month} label={en ? new Date(2000, month - 1, 1).toLocaleDateString("en-US", { month: "short" }) : `${month}月`} phase={phase} lg={lg} active={month === m} />
           ))}
         </div>
         <p className="text-xs font-bold text-gray-700 mt-4 mb-2">{tr("12年の流れ", "Your 12-year cycle")}</p>
         <div className="grid grid-cols-6 gap-1.5">
           {yearCycle(t, y - 1).map(({ year, phase }) => (
-            <Chip key={year} label={`${year}`} phase={phase} active={year === y} />
+            <Chip key={year} label={`${year}`} phase={phase} lg={lg} active={year === y} />
           ))}
         </div>
         <p className="text-[11px] text-gray-400 mt-2">{tr("🌱🌿🌸 春（伸びる）・🍵🏆🌪️ 夏（勝負と揺れ）・🤝💰⚓ 秋（実り）・🌙❄️🍂 冬（充電）", "🌱🌿🌸 Spring (growth) · 🍵🏆🌪️ Summer (go for it, ups and downs) · 🤝💰⚓ Autumn (harvest) · 🌙❄️🍂 Winter (recharge)")}</p>
@@ -165,13 +160,13 @@ export default async function FortunePage() {
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-sm font-semibold text-gray-900">
                       {x.name}
-                      <span className="ml-2 text-xs font-medium text-gray-500">{type.label}・{starText(type.star, type.polarity).catch}</span>
+                      <span className="ml-2 text-xs font-medium text-gray-500">{starLabel(type, lg)}・{starText(type.star, type.polarity, lg).catch}</span>
                     </p>
-                    <span className="text-xs text-gray-600 whitespace-nowrap">{PHASE_TEXT[mp].emoji} {tr("今月", "This month")} {mp}</span>
+                    <span className="text-xs text-gray-600 whitespace-nowrap">{phaseText(mp, lg).emoji} {tr("今月", "This month")} {phaseLabel(mp, lg)}</span>
                   </div>
                   <p className="text-xs text-gray-500 mt-0.5">
-                    {tr(`あなたにとって「${toMe}」＝${PHASE_TEXT[toMe].relation}。相手にとってあなたは「${fromMe}」。`,
-                      `For you: "${toMe}" = ${PHASE_TEXT[toMe].relation}. For them, you are "${fromMe}".`)}
+                    {tr(`あなたにとって「${toMe}」＝${phaseText(toMe, "ja").relation}。相手にとってあなたは「${fromMe}」。`,
+                      `For you: "${phaseLabel(toMe, "en")}" = ${phaseText(toMe, "en").relation}. For them, you are "${phaseLabel(fromMe, "en")}".`)}
                   </p>
                 </li>
               );
@@ -202,8 +197,8 @@ function Header({ tr }: { tr: T }) {
   );
 }
 
-function Badge({ phase }: { phase: Phase }) {
-  const b = phaseBadge(phase);
+function Badge({ phase, lg }: { phase: Phase; lg: "ja" | "en" }) {
+  const b = phaseBadge(phase, lg);
   if (!b) return null;
   const kind = PHASE_KIND[phase];
   return (
@@ -214,7 +209,7 @@ function Badge({ phase }: { phase: Phase }) {
   );
 }
 
-function Chip({ label, phase, active }: { label: string; phase: Phase; active: boolean }) {
+function Chip({ label, phase, lg, active }: { label: string; phase: Phase; lg: "ja" | "en"; active: boolean }) {
   const kind = PHASE_KIND[phase];
   return (
     <div className={cn("rounded-lg px-1 py-1.5 text-center border",
@@ -223,27 +218,27 @@ function Chip({ label, phase, active }: { label: string; phase: Phase; active: b
       kind === "middle" ? "border-amber-100 bg-amber-50 text-amber-800" :
       kind === "small" ? "border-emerald-100 bg-emerald-50 text-emerald-800" : "border-gray-100 bg-white text-gray-700")}>
       <p className="text-[10px] leading-none opacity-80">{label}</p>
-      <p className="text-[11px] font-semibold leading-tight mt-1">{PHASE_TEXT[phase].emoji}{phase}</p>
+      <p className="text-[11px] font-semibold leading-tight mt-1">{phaseText(phase, lg).emoji}{phaseLabel(phase, lg)}</p>
     </div>
   );
 }
 
-function PhaseCard({ title, phase, text, lines, footer }: {
-  title: string; phase: Phase; text: { emoji: string; name: string }; lines: [string, string][]; footer?: string;
+function PhaseCard({ title, phase, lg, text, lines, footer }: {
+  title: string; phase: Phase; lg: "ja" | "en"; text: { emoji: string; name: string }; lines: [string, string][]; footer?: string;
 }) {
   return (
     <div className="rounded-2xl border border-gray-200 bg-white p-4">
       <div className="flex items-center justify-between">
         <p className="text-[11px] font-semibold tracking-widest text-gray-400">{title}</p>
-        <Badge phase={phase} />
+        <Badge phase={phase} lg={lg} />
       </div>
       <p className="text-lg font-bold text-gray-900 mt-1">
-        <span className="mr-1.5">{text.emoji}</span>{phase}<span className="text-sm font-semibold text-gray-500 ml-2">{text.name}</span>
+        <span className="mr-1.5">{text.emoji}</span>{phaseLabel(phase, lg)}<span className="text-sm font-semibold text-gray-500 ml-2">{text.name}</span>
       </p>
       <dl className="mt-2 space-y-1">
         {lines.map(([k, v]) => (
           <div key={k} className="flex gap-2 text-xs">
-            <dt className="w-12 flex-shrink-0 font-semibold text-gray-500">{k}</dt>
+            <dt className="w-16 flex-shrink-0 font-semibold text-gray-500">{k}</dt>
             <dd className="text-gray-700 leading-relaxed">{v}</dd>
           </div>
         ))}

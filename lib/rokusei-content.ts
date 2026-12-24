@@ -1,4 +1,5 @@
-import type { Phase, Star, Polarity } from "./rokusei";
+import type { Phase, Star, Polarity, StarType } from "./rokusei";
+import { PHASE_TEXT_EN, STAR_TEXT_EN, PHASE_NAME_EN, STAR_NAME_EN, phaseBadgeEn } from "./rokusei-content-en";
 
 /**
  * 星まわりの文章。全部ここ。
@@ -209,13 +210,14 @@ export const STAR_TEXT: Record<Star, StarText> = {
   },
 };
 
-export function starText(star: Star, polarity: Polarity): { catch: string; traits: string; work: string; lead: string; note: string } {
-  const t = STAR_TEXT[star];
+export function starText(star: Star, polarity: Polarity, lang: "ja" | "en" = "ja"): { catch: string; traits: string; work: string; lead: string; note: string } {
+  const t = (lang === "en" ? STAR_TEXT_EN : STAR_TEXT)[star];
   return { catch: t.catch, traits: t.traits, work: t.work, lead: t.lead, note: polarity === "+" ? t.plus : t.minus };
 }
 
 /** 殺界の表示名 */
-export function phaseBadge(phase: Phase): string | null {
+export function phaseBadge(phase: Phase, lang: "ja" | "en" = "ja"): string | null {
+  if (lang === "en") return phaseBadgeEn(phase);
   if (phase === "陰影" || phase === "停止" || phase === "減退") return "充電期（大殺界）";
   if (phase === "乱気") return "守りの時期（中殺界）";
   if (phase === "健弱") return "休む時期（小殺界）";
@@ -223,7 +225,24 @@ export function phaseBadge(phase: Phase): string | null {
 }
 
 /** 今日のひとつ。日ごと・人ごとに変える（同じ日・同じ人なら同じ） */
-export function tipOfDay(phase: Phase, seed: number): string {
-  const tips = PHASE_TEXT[phase].tips;
+export function tipOfDay(phase: Phase, seed: number, lang: "ja" | "en" = "ja"): string {
+  const tips = phaseText(phase, lang).tips;
   return tips[((seed % tips.length) + tips.length) % tips.length];
+}
+
+// ─── 英語の切り替え（2026-12-24）。英語の文は lib/rokusei-content-en.ts ───
+
+/** 運気の文（日本語／英語） */
+export function phaseText(phase: Phase, lang: "ja" | "en" = "ja"): PhaseText {
+  return (lang === "en" ? PHASE_TEXT_EN : PHASE_TEXT)[phase];
+}
+
+/** 運気の名前（「達成」／ "Achievement"） */
+export function phaseLabel(phase: Phase, lang: "ja" | "en" = "ja"): string {
+  return lang === "en" ? PHASE_NAME_EN[phase] : phase;
+}
+
+/** 星の名前（「木星人＋」／ "Jupiter +"） */
+export function starLabel(type: Pick<StarType, "star" | "polarity" | "label">, lang: "ja" | "en" = "ja"): string {
+  return lang === "en" ? `${STAR_NAME_EN[type.star]} ${type.polarity === "+" ? "+" : "−"}` : type.label;
 }

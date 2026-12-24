@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Bot, ChevronLeft, Clock } from "lucide-react";
@@ -9,7 +10,8 @@ import { ShareButtons } from "./share-buttons";
 import { MemberBadge } from "@/components/ui/member-badge";
 import { wikiAgent, wikiFolder, wikiPage } from "@/lib/paths";
 import { cn } from "@/lib/cn";
-import { CHAPTERS, chapterOf } from "../../handbook";
+import { CHAPTERS, chapterOf, folderTitle } from "../../handbook";
+import { englishPage, englishTitles } from "@/lib/wiki-en";
 import { serif } from "../../fonts";
 import { getLang } from "@/lib/i18n-server";
 import { makeT, dateLocale } from "@/lib/i18n";
@@ -37,6 +39,7 @@ export default async function WikiDetailPage({
   ]);
   if (!page) notFound();
   const t = makeT(lang);
+  const en = lang === "en";
 
   const ch = chapterOf(decodedFolder);
   const idx = CHAPTERS.findIndex((c) => c.folder === decodedFolder);
@@ -44,6 +47,9 @@ export default async function WikiDetailPage({
   const pos = siblings.findIndex((p) => p.slug === page.slug);
   const prev = pos > 0 ? siblings[pos - 1] : null;
   const next = pos >= 0 && pos < siblings.length - 1 ? siblings[pos + 1] : null;
+  // 英語の画面では題名を英語に（本文は下の EnglishArticle が後から出す）
+  const titleEn = en ? await englishTitles([page.title, prev?.title ?? "", next?.title ?? ""]) : null;
+  const tt = (title: string) => titleEn?.get(title) ?? title;
 
   return (
     <div className={cn(serif.variable, "p-4 md:p-6 max-w-2xl mx-auto")}>
@@ -52,7 +58,7 @@ export default async function WikiDetailPage({
           href={wikiFolder(decodedFolder)}
           className="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-800 transition mb-5"
         >
-          <ChevronLeft size={15} /> {decodedFolder}
+          <ChevronLeft size={15} /> {folderTitle(decodedFolder, lang)}
         </Link>
 
         <p className="text-[10px] tracking-[0.25em] text-[#a8883a] font-semibold">
@@ -60,7 +66,7 @@ export default async function WikiDetailPage({
           {pos >= 0 && <span className="text-gray-400 font-normal tracking-normal ml-2">{pos + 1} / {siblings.length}</span>}
         </p>
         <h1 className="text-2xl md:text-[1.75rem] font-semibold text-gray-900 leading-snug mt-1" style={SERIF}>
-          {page.title}
+          {tt(page.title)}
         </h1>
         <div className="mt-4 h-px w-16 bg-[#C9A84C]" />
 
@@ -93,7 +99,14 @@ export default async function WikiDetailPage({
       </div>
 
       <article className="wiki-article bg-white rounded-2xl border border-gray-200 px-5 py-6 md:px-8 md:py-8">
-        <MarkdownRenderer content={page.content} />
+        {en ? (
+          // 訳ができるまでは日本語を出しておき、できたら英語に入れかわる（2回目からはすぐ英語）
+          <Suspense fallback={<><p className="text-xs text-gray-400 mb-4">Translating into English…</p><MarkdownRenderer content={page.content} /></>}>
+            <EnglishArticle content={page.content} />
+          </Suspense>
+        ) : (
+          <MarkdownRenderer content={page.content} />
+        )}
       </article>
 
       {(prev || next) && (
@@ -106,7 +119,7 @@ export default async function WikiDetailPage({
               <p className="flex items-center gap-1 text-[10px] tracking-widest text-gray-400">
                 <ArrowLeft size={11} /> {t("前のページ", "Previous")}
               </p>
-              <p className="text-sm text-gray-800 mt-1 line-clamp-2 leading-snug" style={SERIF}>{prev.title}</p>
+              <p className="text-sm text-gray-800 mt-1 line-clamp-2 leading-snug" style={SERIF}>{tt(prev.title)}</p>
             </Link>
           ) : <span />}
           {next ? (
@@ -117,11 +130,30 @@ export default async function WikiDetailPage({
               <p className="flex items-center justify-end gap-1 text-[10px] tracking-widest text-gray-400">
                 {t("次のページ", "Next")} <ArrowRight size={11} />
               </p>
-              <p className="text-sm text-gray-800 mt-1 line-clamp-2 leading-snug" style={SERIF}>{next.title}</p>
+              <p className="text-sm text-gray-800 mt-1 line-clamp-2 leading-snug" style={SERIF}>{tt(next.title)}</p>
             </Link>
           ) : <span />}
         </nav>
       )}
     </div>
+  );
+}
+
+/** 英語の本文。訳せなかったら日本語のまま、そのことを添える */
+async function EnglishArticle({ content }: { content: string }) {
+  const en = await englishPage(content);
+  if (!en) {
+    return (
+      <>
+        <p className="text-xs text-gray-400 mb-4">The English version couldn&apos;t be made right now, so this page is in Japanese. Please open it again later.</p>
+        <MarkdownRenderer content={content} />
+      </>
+    );
+  }
+  return (
+    <>
+      <MarkdownRenderer content={en} />
+      <p className="text-[11px] text-gray-400 mt-6 pt-3 border-t border-gray-100">Translated automatically from the Japanese page. If something looks wrong, the Japanese version is the original.</p>
+    </>
   );
 }

@@ -31,7 +31,7 @@ import { TodayCard } from "./today-card";
 import { weeklyStreak, earnedBadges, earnedToday } from "@/lib/badges-types";
 import { missionOfTheDay, tipOfTheDay, fortuneOfTheDay, greeting, seasonal } from "@/lib/daily-cards";
 import { starToday } from "@/lib/fortune-of-day";
-import { PHASE_TEXT } from "@/lib/rokusei-content";
+import { phaseText, phaseLabel, starLabel } from "@/lib/rokusei-content";
 import { Confetti } from "@/components/ui/confetti";
 import { StreakBadges } from "./streak-badges";
 import { nextVisitCoverage, salesMonth, salesStreak, salesBadges } from "@/lib/sales-stats";
@@ -204,14 +204,15 @@ export default async function DashboardPage({
   const tip     = en ? tipOfTheDayEn(now) : tipOfTheDay(now);
   const fortune = en ? fortuneOfTheDayEn(now, myId) : fortuneOfTheDay(now, myId);   // 運勢だけは人ごとに変える
   // 生年月日が入っていれば、おみくじの代わりに本人の星まわり（六星占術の考え方）を出す
-  // 星まわりの文は日本語だけなので、英語のときはおみくじを出す
-  const st = en ? null : starToday(currentMember?.birthDate, myId, now);
+  // 英語のときは英語の文（lib/rokusei-content-en.ts）
+  const lg = en ? "en" : "ja";
+  const st = starToday(currentMember?.birthDate, myId, now, lg);
   if (st) {
     fortune.emoji = st.emoji;
     fortune.message = st.summary;
     fortune.star = {
-      type: st.type.label, phase: st.today, name: st.name,
-      month: st.month, monthName: PHASE_TEXT[st.month].name, tip: st.tip,
+      type: starLabel(st.type, lg), phase: phaseLabel(st.today, lg), name: st.name,
+      month: phaseLabel(st.month, lg), monthName: phaseText(st.month, lg).name, tip: st.tip,
     };
   }
   const hello   = en ? greetingEn(now) : greeting(now);

@@ -321,9 +321,10 @@ export function PipelineView({
               {t("ここに出る人はいません。", "No one to show here.")}
             </p>
           ) : (
-            <div className="bg-white border border-[var(--portal-line)]">
+            // スマホは1人ずつ別の箱（間をあけ、左に色の線）。パソコンは今までどおり表（2026-12-24 尚樹「区切りの線が分かりづらい」）
+            <div className="md:bg-white md:border md:border-[var(--portal-line)]">
               <HeaderRow kind={tab} t={t} />
-              <ul className="divide-y divide-[var(--portal-line)]">
+              <ul className="space-y-3 md:space-y-0 md:divide-y md:divide-[var(--portal-line)]">
                 {shown.map(({ e, s }) => (
                   <Row
                     key={e.id} e={e} step={s} isAdmin={isAdmin} canEdit={canEdit} lang={lang} t={t} chat={chats[e.id]}
@@ -400,7 +401,11 @@ function Row({ e, step, isAdmin, canEdit, lang, t, open, onToggle, chat, staff, 
     ? (e.contacted ? t("連絡済み", "Contacted") : t("未連絡", "Not yet"))
     : (e.contacted ? t("返信済み", "Replied") : t("未返信", "Not yet"));
   return (
-    <li className={cn(e.hidden && "opacity-60")}>
+    <li className={cn(
+      "bg-white border border-gray-300 border-l-4 md:border-0 md:border-l-0",
+      closed ? "border-l-gray-300" : step.ours ? "border-l-red-500" : "border-l-navy-800",
+      e.hidden && "opacity-60",
+    )}>
       <button type="button" onClick={onToggle} aria-expanded={open} className={cn("w-full text-left px-3 py-3 hover:bg-gray-50 transition", COLS[e.kind], open && "bg-gray-50")}>
         <div className="hidden md:block text-xs tabular-nums text-gray-700">{jst(e.firstAt, lang)}</div>
         <div className="min-w-0">

@@ -17,15 +17,17 @@ export interface Chapter {
   lead: string;
   /** ひとことの英語（英語の画面で出す） */
   leadEn?: string;
+  /** 章の名前の英語（英語の画面で出す） */
+  titleEn?: string;
   icon: LucideIcon;
 }
 
 export const CHAPTERS: Chapter[] = [
-  { folder: "ビジョン",   label: "VISION",      lead: "私たちは何者で、どこへ向かうのか", leadEn: "Who we are and where we're going", icon: Compass },
-  { folder: "会社のこと", label: "COMPANY",     lead: "基本情報・サービス・店舗・トレーナー", leadEn: "Basics, services, studios, trainers", icon: Building2 },
-  { folder: "ルール",     label: "RULES",       lead: "お客さまとの約束、仲間との約束", leadEn: "Our promises to clients and to each other", icon: ScrollText },
-  { folder: "手順",       label: "HOW WE WORK", lead: "迷ったときに開く、やり方", leadEn: "How to do things, when you're not sure", icon: ListChecks },
-  { folder: "育成",       label: "GROWTH",      lead: "トレーナーとして、どう伸びていくか", leadEn: "How to grow as a trainer", icon: Sprout },
+  { folder: "ビジョン",   label: "VISION",      lead: "私たちは何者で、どこへ向かうのか", leadEn: "Who we are and where we're going", titleEn: "Vision", icon: Compass },
+  { folder: "会社のこと", label: "COMPANY",     lead: "基本情報・サービス・店舗・トレーナー", leadEn: "Basics, services, studios, trainers", titleEn: "About the company", icon: Building2 },
+  { folder: "ルール",     label: "RULES",       lead: "お客さまとの約束、仲間との約束", leadEn: "Our promises to clients and to each other", titleEn: "Rules", icon: ScrollText },
+  { folder: "手順",       label: "HOW WE WORK", lead: "迷ったときに開く、やり方", leadEn: "How to do things, when you're not sure", titleEn: "How we work", icon: ListChecks },
+  { folder: "育成",       label: "GROWTH",      lead: "トレーナーとして、どう伸びていくか", leadEn: "How to grow as a trainer", titleEn: "Growth", icon: Sprout },
 ];
 
 export const FALLBACK_CHAPTER: Omit<Chapter, "folder"> = {
@@ -49,3 +51,16 @@ export const COVER = {
   tagline: "未来へ続く、健やかさ。",
   mission: "「動ける環境」を持てない人をゼロにしていく。",
 };
+
+/** 表紙の言葉の英語（英語の画面で出す。日本語を変えたらここも） */
+export const COVER_EN = {
+  kicker: "FIT STAGE HANDBOOK",
+  headline: "From \"going to a gym\" to \"having your own gym\".",
+  tagline: "Health that carries into the future.",
+  mission: "Until no one is left without a place to move.",
+};
+
+/** 章（フォルダ）の名前。英語の画面では英語の名前 */
+export function folderTitle(folder: string, lang: "ja" | "en"): string {
+  return lang === "en" ? chapterOf(folder).titleEn ?? folder : folder;
+}

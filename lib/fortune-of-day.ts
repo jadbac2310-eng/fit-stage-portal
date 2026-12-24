@@ -1,5 +1,5 @@
 import { starTypeOf, dayPhase, monthPhase, yearPhase, type StarType, type Phase } from "./rokusei";
-import { PHASE_TEXT, tipOfDay, phaseBadge } from "./rokusei-content";
+import { phaseText, tipOfDay, phaseBadge } from "./rokusei-content";
 
 const JST = 9 * 60 * 60 * 1000;
 
@@ -35,19 +35,19 @@ export interface StarToday {
  * その人の「今日の星まわり」。ダッシュボードと星まわりページの両方で使う。
  * 生年月日が無ければ null。
  */
-export function starToday(birthDate: string | undefined, memberId: string | undefined, now: Date | number = Date.now()): StarToday | null {
+export function starToday(birthDate: string | undefined, memberId: string | undefined, now: Date | number = Date.now(), lang: "ja" | "en" = "ja"): StarToday | null {
   if (!birthDate) return null;
   const type = starTypeOf(birthDate);
   if (!type) return null;
   const { y, m, d, dayNumber } = jstYmd(now);
   const today = dayPhase(type, y, m, d);
-  const text = PHASE_TEXT[today];
+  const text = phaseText(today, lang);
   return {
     type, today,
     month: monthPhase(type, m),
     year: yearPhase(type, y),
     emoji: text.emoji, name: text.name, summary: text.summary,
-    tip: tipOfDay(today, hashOf(`${memberId ?? "-"}:${dayNumber}`)),
-    badge: phaseBadge(today),
+    tip: tipOfDay(today, hashOf(`${memberId ?? "-"}:${dayNumber}`), lang),
+    badge: phaseBadge(today, lang),
   };
 }

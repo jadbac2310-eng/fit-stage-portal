@@ -121,18 +121,18 @@ export function QuoteCard({
 
         {tab === "fortune" && fortune.star && (
           <div>
-            <p className="text-[10px] font-semibold tracking-widest text-gray-400">今日の一手・{fortune.star.type}</p>
+            <p className="text-[10px] font-semibold tracking-widest text-gray-400">{t("今日の一手", "Today's move")}・{fortune.star.type}</p>
             <p className="text-lg font-bold text-gray-900 mt-1">
               <span className="mr-1.5">{fortune.emoji}</span>{fortune.star.phase}
               <span className="text-sm font-semibold text-gray-500 ml-2">{fortune.star.name}</span>
             </p>
             <p className="text-sm text-gray-700 mt-1">{fortune.message}</p>
             <p className="text-xs text-gray-700 mt-2">
-              今日の一手：<span className="font-bold">{fortune.star.tip}</span>
+              {t("今日の一手：", "Today's move: ")}<span className="font-bold">{fortune.star.tip}</span>
             </p>
             <p className="text-xs text-gray-500 mt-1">
-              今月は {fortune.star.month}（{fortune.star.monthName}）・ラッキー種目：<span className="font-bold text-gray-700">{fortune.item}</span>
-              <Link href="/fortune" className="ml-2 underline text-indigo-600">詳しく</Link>
+              {t(`今月は ${fortune.star.month}（${fortune.star.monthName}）・ラッキー種目：`, `This month: ${fortune.star.month} (${fortune.star.monthName}) · Lucky exercise: `)}<span className="font-bold text-gray-700">{fortune.item}</span>
+              <Link href="/fortune" className="ml-2 underline text-indigo-600">{t("詳しく", "More")}</Link>
             </p>
           </div>
         )}
@@ -146,10 +146,9 @@ export function QuoteCard({
             <p className="text-xs text-gray-500 mt-2">
               {t("ラッキー種目：", "Lucky exercise: ")}<span className="font-bold text-gray-700">{fortune.item}</span>
             </p>
-            {/* 「今日の一手」（星まわり）は日本語だけなので、英語のときは案内しない */}
-            {lang === "ja" && (
+            {(
               <p className="text-xs text-indigo-600 mt-2">
-                <Link href="/fortune" className="underline">生年月日を入れると、あなた専用の「今日の一手」に変わります</Link>
+                <Link href="/fortune" className="underline">{t("生年月日を入れると、あなた専用の「今日の一手」に変わります", "Enter your date of birth to get your own \"today's move\"")}</Link>
               </p>
             )}
           </div>
