@@ -61,7 +61,31 @@
       "mcp__Claude_Docs__guide",
       "mcp__Claude_Docs__read",
       "mcp__Claude_Docs__batch",
-      "mcp__Claude_Docs__update"
+      "mcp__Claude_Docs__update",
+      "AskUserQuestion",
+      "TaskStop",
+      "SendMessage",
+      "NotebookEdit",
+      "mcp__Supabase",
+      "mcp__Gmail",
+      "mcp__Google_Calendar",
+      "mcp__Google_Drive",
+      "mcp__Google_Docs",
+      "mcp__Google_Sheets",
+      "mcp__Google_Slides",
+      "mcp__Vercel",
+      "mcp__Square",
+      "mcp__Claude_Docs",
+      "mcp__claude-artifacts",
+      "mcp__Claude_Code_Remote",
+      "mcp__claude-code-remote",
+      "mcp__github"
+    ],
+    "ask": [
+      "mcp__Gmail__send_message",
+      "mcp__Supabase__pause_project",
+      "mcp__Supabase__delete_branch",
+      "mcp__Vercel__pause_project"
     ]
   }
 }
