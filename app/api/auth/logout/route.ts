@@ -6,6 +6,8 @@ export async function POST() {
   // サインアウト前に現在のユーザーを記録
   await logActivity({ action: "logout", entityType: "session", summary: "ログアウト" });
   const supabase = await createAuthClient();
-  await supabase.auth.signOut();
+  // この端末だけログアウトする（2026-12-24 尚樹「なるべくログインしっぱなしに」）。
+  // 前の signOut() は「すべての端末」（scope global）で、パソコンで押すとスマホのアプリもログインし直しになっていた。
+  await supabase.auth.signOut({ scope: "local" });
   return NextResponse.json({ ok: true });
 }
