@@ -25,7 +25,7 @@ export default async function LoginPage() {
           <Image
             src="/title.png"
             alt="FIT STAGE"
-            width={180}
+            width={176}
             height={62}
             className="mx-auto mb-4"
             priority
