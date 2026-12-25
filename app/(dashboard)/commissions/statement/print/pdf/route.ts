@@ -30,11 +30,13 @@ function statementNumber(month: string, memberId: string): string {
 
 export async function GET(req: NextRequest) {
   const currentMember = await getCurrentMember();
-  if (!currentMember?.isAdmin) return new Response("権限がありません", { status: 403 });
+  if (!currentMember) return new Response("権限がありません", { status: 403 });
 
   const memberId = req.nextUrl.searchParams.get("member");
   const month = req.nextUrl.searchParams.get("month");
-  if (!memberId || !month) return new Response("パラメータが不正です", { status: 400 });
+  if (!memberId || !month || !/^\d{4}-\d{2}$/.test(month)) return new Response("パラメータが不正です", { status: 400 });
+  // 管理者は全員分。本人は自分の分だけ（LINE で届いた明細のリンクから開く。2026-12-25）。ほかの人の明細は開けない。
+  if (!currentMember.isAdmin && currentMember.id !== memberId) return new Response("権限がありません", { status: 403 });
   // その月（と締日ずれのための前月）だけ読む
   const since = monthReadStart(month);
 
