@@ -13,6 +13,7 @@ import { courseToPaymentType, isBillableLessonStatus } from "@/lib/lessons-types
 import { monthReadStart } from "@/lib/recent-months";
 import { getInvoiceMailRecords } from "@/lib/invoice-mail-guard";
 import { getInvoiceDone } from "@/lib/invoice-done";
+import { loadMonthReceivables, billerPayStates } from "@/lib/receivables-load";
 import { InvoicesClient } from "./invoices-client";
 
 export const dynamic = "force-dynamic";
@@ -55,6 +56,9 @@ export default async function InvoicesPage({
     getInvoiceMailRecords(month),
     getInvoiceDone(month),
   ]);
+  // 請求先ごとの入金のようす（入金の画面と同じ数え方。領収書は入金の画面で作る。2026-12-25）
+  const { receivables, billerMap } = await loadMonthReceivables(month);
+  const payStates = billerPayStates(receivables, billerMap);
 
     // 段階単価（まとめた人数の合計で単価が変わる契約）をレッスンごとに当てはめる
   const tieredPrices = tieredLessonPricesAll({ customers, lessons });
@@ -91,5 +95,5 @@ const fees = invoiceFeesFromPlans(plansMaster);
   const lastMail: Record<string, { at: string; to: string; pending: boolean }> = {};
   for (const r of mailRecords) if (!lastMail[r.billerId]) lastMail[r.billerId] = { at: r.at, to: r.to, pending: r.pending };
 
-  return <InvoicesClient invoices={invoices} month={month} uncounted={uncounted} fct={fct} lastMail={lastMail} done={doneState.done} doneReady={doneState.ready} />;
+  return <InvoicesClient invoices={invoices} month={month} uncounted={uncounted} fct={fct} lastMail={lastMail} done={doneState.done} doneReady={doneState.ready} payStates={payStates} />;
 }

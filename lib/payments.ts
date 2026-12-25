@@ -12,6 +12,7 @@ import { trialCourseLabel } from "./trial-lessons-types";
 import { resolveTrialFee } from "./commissions";
 import { englishOnsiteSinglePrice, onlineSinglePrice } from "./commissions-types";
 import { enrollmentFeeOf } from "./enrollment-fee";
+import { billingPeriod } from "./invoices";
 import { paymentKey, type Payment, type PaymentSourceType, type Receivable } from "./payments-types";
 export type { Payment, PaymentSourceType, Receivable } from "./payments-types";
 
@@ -154,13 +155,9 @@ export async function deletePayment(sourceType: PaymentSourceType, sourceId: str
   if (error) throw error;
 }
 
-function inMonth(iso: string | undefined, month: string): boolean {
-  return !!iso && iso.slice(0, 7) === month;
-}
-
 /**
  * 対象月に計上される売上項目（回数券・月額プラン・都度払い・体験レッスン・入会金）を列挙し、入金記録を紐づける。
- * 計上月は invoices と同じ基準（回数券/プランは購入月、都度と体験は実施月）。
+ * 計上月は invoices と同じ基準（回数券/プランは購入月、都度と体験は実施月。締日のあるお客さまは請求書と同じ期間）。
  *
  * 請求書に出る項目と、ここに出る項目は必ず同じにすること。
  * 片方にしか無いと「請求書には載っているのに入金済みにできない」項目ができてしまう。
@@ -183,13 +180,33 @@ export function buildReceivables(
   },
 ): Receivable[] {
   const nameOf = new Map(data.customers.map((c) => [c.id, c.fullName]));
+  // 締日のあるお客さま（請求のまとめ先の締日）は、請求書と同じ期間で数える（2026-12-25 尚樹「日付の範囲がおかしい」。
+  // それまでは入金の画面だけ暦の月で数えていて、20日締めのお客さまの 21日〜末日の分が、請求書と別の月に出ていた）
+  const byId = new Map(data.customers.map((c) => [c.id, c]));
+  const periodCache = new Map<string, { from: string; to: string }>();
+  const inBill = (iso: string | undefined, customerId: string): boolean => {
+    if (!iso) return false;
+    let p = periodCache.get(customerId);
+    if (!p) {
+      let biller = byId.get(customerId);
+      const seen = new Set<string>([customerId]);
+      while (biller?.billingToCustomerId && byId.has(biller.billingToCustomerId) && !seen.has(biller.billingToCustomerId)) {
+        seen.add(biller.billingToCustomerId);
+        biller = byId.get(biller.billingToCustomerId);
+      }
+      p = billingPeriod(month, biller?.billingCutoffDay);
+      periodCache.set(customerId, p);
+    }
+    const d = iso.slice(0, 10);
+    return d >= p.from && d <= p.to;
+  };
   const singleSessionFee = data.singleSessionFee ?? 0;
   const payMap = new Map(data.payments.map((p) => [paymentKey(p.sourceType, p.sourceId), p]));
   const items: Receivable[] = [];
 
   // 回数券（購入月で計上）
   for (const pass of data.passes) {
-    if (!inMonth(pass.purchasedAt, month)) continue;
+    if (!inBill(pass.purchasedAt, pass.customerId)) continue;
     const amount = pass.price ?? data.sessionPassPriceMap?.[pass.personCount]?.[pass.totalCount] ?? 0;
     if (amount <= 0) continue;
     const persons = pass.personCount && pass.personCount > 1 ? `（${pass.personCount}名）` : "";
@@ -204,7 +221,7 @@ export function buildReceivables(
   // 月額プラン（購入月で計上）。0円は「0円と決めた」扱いだが、入金管理には出さない
   for (const p of data.plans) {
     const date = p.purchasedAt ?? p.startedAt;
-    if (!inMonth(date, month) || p.price == null || p.price <= 0) continue;
+    if (!inBill(date, p.customerId) || p.price == null || p.price <= 0) continue;
     items.push({
       sourceType: "customer_plan", sourceId: p.id, customerId: p.customerId,
       customerName: nameOf.get(p.customerId) ?? "",
@@ -216,7 +233,7 @@ export function buildReceivables(
   // 単発払い（都度・オンラインパーソナル等。その月に完了したもの）
   for (const l of data.lessons) {
     if (courseToPaymentType(l.course) !== "single" || !isBillableLessonStatus(l.status)) continue;
-    if (!inMonth(l.scheduledAt, month)) continue;
+    if (!inBill(l.scheduledAt, l.customerId)) continue;
     const cust = data.customers.find((c) => c.id === l.customerId);
     // FCT経由のお客さまはお客さまから直接もらわない（FCTからまとめて入る）ので、
     // 1回ごとの入金管理には出さない。月の合計は請求書画面の「FCT分」で見る。
@@ -242,7 +259,7 @@ export function buildReceivables(
   // 体験レッスン（その月に実施したもの）。請求書と同じ基準で計上する
   for (const t of data.trialLessons ?? []) {
     if (t.status !== "completed") continue;
-    if (!inMonth(t.scheduledAt, month)) continue;
+    if (!inBill(t.scheduledAt, t.customerId)) continue;
     const cust = data.customers.find((c) => c.id === t.customerId);
     // FCT経由のお客さまはお客さまから直接もらわないので、入金管理には出さない
     if (isFctCustomer(cust)) continue;
@@ -260,7 +277,7 @@ export function buildReceivables(
   // 金額とかかる条件は売上と同じ enrollmentFeeOf（店舗・成約・11/3以降・FCT以外）。体験の日の月に出す。
   // 入金の記録は 体験の id を source_id にして source_type "enrollment_fee" で残す（体験料の記録とは別の行）。
   for (const t of data.trialLessons ?? []) {
-    if (t.status === "cancelled" || !inMonth(t.scheduledAt, month)) continue;
+    if (t.status === "cancelled" || !inBill(t.scheduledAt, t.customerId)) continue;
     const amount = enrollmentFeeOf(t, data.customers);
     if (amount <= 0) continue;
     const name = t.customerName || nameOf.get(t.customerId) || "";

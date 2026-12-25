@@ -131,8 +131,8 @@ const MANUAL: { id: string; ja: string; en: string; steps: Step[] }[] = [
       den: "Tap a name in Customers to open their page: contact, passes, payments, trials and sessions, and what they sent — all in one place, editable there.",
       href: "/master/customers", link: "顧客へ", linkEn: "Customers" },
     { ja: "入金と領収書", en: "Payments and receipts",
-      dja: "受け取ったお金の記録は尚樹さんがします。「入金済み」になったものは、尚樹さんとあいみさんが領収書を作れます（お客様のページか「入金」の画面から）。全員分の入金は「入金」の画面で見られます。",
-      den: "Naoki records payments. Once paid, Naoki and Aimi can make receipts (on the customer's page or the Payments screen). All payments are on the Payments screen." },
+      dja: "受け取ったお金の記録は尚樹さんがします。「入金済み」になったものは、尚樹さんとあいみさんが領収書を作れます（お客様のページか「入金」の画面から）。月の分が全部入金済みのお客さまは、「入金」の画面で1か月分を1枚にまとめた領収書も作れます。請求書の画面は、請求書を作って送るだけの所です。",
+      den: "Naoki records payments. Once paid, Naoki and Aimi can make receipts (on the customer's page or the Payments screen). When a customer's month is fully paid, the Payments screen can also make one receipt for the whole month. The Invoices screen is only for making and sending invoices." },
   ] },
 ];
 

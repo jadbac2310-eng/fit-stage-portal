@@ -1,10 +1,11 @@
 /**
  * 領収書（2026-12-22 尚樹「領収書ボタンつけて」→「領収書請求書バラバラやったらやりにくない？」→ お金の画面にまとめる）。
  * - payment：入金管理で「入金済み」にした1件（回数券・入会金・体験・都度・月額）。金額・受け取った日・支払い方法は入金の記録から。
- * - invoice：請求書の画面の、請求先1つ・1か月分の請求書の合計。
+ * - group：入金の画面の、お客さま（請求のまとめ先）1つ・1か月分を1枚にまとめたもの。その月の分が全部入金済みのときだけ。
+ *   （2026-12-25 尚樹「領収書と請求書ぐちゃぐちゃ」→ 領収書は「入金」の画面だけで作る。請求書の画面の領収書はやめた）
  * 画面（ブラウザ）からも読むので、サーバーの関数は入れない。
  */
-export type ReceiptKind = "payment" | "invoice";
+export type ReceiptKind = "payment" | "group";
 
 export interface ReceiptDefaults {
   kind: ReceiptKind;
@@ -66,10 +67,10 @@ export function isYm(s: string | null | undefined): s is string {
 
 /**
  * 領収書の番号。同じものは何度作っても同じ番号になる（作り直しても別の領収書に見えないように）。
- * 入金は P-受け取った日-入金の記録の id の先頭6文字、請求書は I-年月-請求先の id の先頭6文字。
+ * 入金は P-受け取った日-入金の記録の id の先頭6文字、まとめた領収書は G-年月-請求のまとめ先の id の先頭6文字。
  */
 export function receiptNumber(kind: ReceiptKind, id: string, dateKey: string): string {
-  return `${kind === "payment" ? "P" : "I"}-${dateKey.replace(/-/g, "")}-${id.replace(/-/g, "").slice(0, 6).toUpperCase()}`;
+  return `${kind === "payment" ? "P" : "G"}-${dateKey.replace(/-/g, "")}-${id.replace(/-/g, "").slice(0, 6).toUpperCase()}`;
 }
 
 /** 画面から来た値を確かめる。おかしい値は null。空の値は初期値にする。 */

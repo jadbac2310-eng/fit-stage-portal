@@ -68,7 +68,11 @@ async function loadReceivables(customerId: string, customers: Customer[]): Promi
     lessonFees: buildLessonFeeMap(plansMaster),
     tieredPrices,
   };
-  const all = lastMonths(currentJstMonth(), 12).flatMap((month) => buildReceivables(month, data));
+  // 締日のあるお客さまは、21日以降の分が「来月分」になるので、来月分から数える（2026-12-25）
+  const [cy, cm] = currentJstMonth().split("-").map((x) => parseInt(x, 10));
+  const next = new Date(Date.UTC(cy, cm, 1));
+  const nextMonth = `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, "0")}`;
+  const all = lastMonths(nextMonth, 13).flatMap((month) => buildReceivables(month, data));
   // 新しい順（画面で未入金と入金済みに分ける）
   return all.sort((a, b) => b.date.localeCompare(a.date));
 }

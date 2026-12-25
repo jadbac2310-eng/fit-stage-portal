@@ -12,17 +12,16 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 /**
- * 領収書PDF（lib/receipts-types.ts）。入金の領収書は管理者と野口さん（lib/receipt-access.ts）、
- * 請求書の領収書は管理者だけ（請求書の画面は管理者だけのため）。
+ * 領収書PDF（lib/receipts-types.ts）。作れるのは管理者と野口さん（lib/receipt-access.ts）。
+ * 入金1件ずつ（payment）と、お客さまごとに1か月分をまとめた1枚（group）。どちらも「入金」の画面から作る。
  */
 export async function GET(req: NextRequest) {
   const member = await getCurrentMember();
   const q = req.nextUrl.searchParams;
   const kind = q.get("kind");
   const id = q.get("id");
-  if ((kind !== "payment" && kind !== "invoice") || !id) return new Response("パラメータが不正です", { status: 400 });
-  const allowed = kind === "invoice" ? !!member?.isAdmin : canIssueReceipt(member);
-  if (!allowed) return new Response("権限がありません", { status: 403 });
+  if ((kind !== "payment" && kind !== "group") || !id) return new Response("パラメータが不正です", { status: 400 });
+  if (!canIssueReceipt(member)) return new Response("権限がありません", { status: 403 });
 
   const defaults = await loadReceiptDefaults(kind as ReceiptKind, id, { month: q.get("month"), label: q.get("label"), date: q.get("d") });
   if ("error" in defaults) return new Response(defaults.error, { status: 400 });
@@ -47,7 +46,7 @@ export async function GET(req: NextRequest) {
   }));
 
   await logActivity({
-    action: "create", entityType: kind === "payment" ? "payment" : "invoice", entityId: defaults.id,
+    action: "create", entityType: kind === "payment" ? "payment" : "customer", entityId: defaults.id,
     summary: `領収書を作成：${defaults.customerName}（${defaults.dateLabel}・¥${input.amount.toLocaleString("ja-JP")}）`,
   });
 

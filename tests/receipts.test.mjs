@@ -6,9 +6,9 @@ import { createJiti } from "jiti";
 const jiti = createJiti(import.meta.url);
 const { receiptNumber, parseReceiptInput, receiptMethodFromPayment, jstToday, jaDate, jaMonth, isYm } = await jiti.import("../lib/receipts-types.ts");
 
-test("番号：入金は P＋受け取った日、請求書は I＋年月。同じものは同じ番号", () => {
+test("番号：入金は P＋受け取った日、まとめた領収書は G＋年月。同じものは同じ番号", () => {
   assert.equal(receiptNumber("payment", "392c7855-174f-4cee", "2026-12-22"), "P-20261222-392C78");
-  assert.equal(receiptNumber("invoice", "abcdef12-0000", "2026-12"), "I-202612-ABCDEF");
+  assert.equal(receiptNumber("group", "abcdef12-0000", "2026-12"), "G-202612-ABCDEF");
 });
 
 test("支払い方法：入金管理の書き方 → 領収書の書き方", () => {

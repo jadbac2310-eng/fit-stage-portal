@@ -12,7 +12,7 @@ import { getReceiptDefaultsAction } from "@/app/(dashboard)/receipts/actions";
 const METHOD_EN: Record<string, string> = { "": "(not shown)", 現金: "Cash", PayPay: "PayPay", クレジットカード: "Credit card", 銀行振込: "Bank transfer" };
 
 /**
- * 領収書のボタン（lib/receipts-types.ts）。入金管理の「入金済み」の行と、請求書の画面に置く。
+ * 領収書のボタン（lib/receipts-types.ts）。入金の画面の「入金済み」の行と、お客さまごとのまとまり（1か月分を1枚に）に置く。
  * 押すと宛名・金額・但し書き・お支払い方法・発行日を確かめる画面が開き、「PDFを開く」で /receipts/pdf がPDFを返す。
  * 宛名は空欄のままでもよい。置いた画面がすでに見られる人を絞っているので、ここでは確かめない（サーバーで確かめる）。
  */

@@ -294,7 +294,11 @@ export function PaymentRow({ item, canEdit }: { item: Receivable; canEdit: boole
 }
 
 // ─── 顧客・法人ごとにまとめた1グループ（1レッスンごとに行が並んで埋もれるのを防ぐ） ───
-function CustomerPaymentGroup({ billerName, items, canEdit }: { billerName: string; items: Receivable[]; canEdit: boolean }) {
+function CustomerPaymentGroup({ billerId, billerName, items, canEdit, month, allItems }: {
+  billerId: string; billerName: string; items: Receivable[]; canEdit: boolean; month: string;
+  /** 絞り込み（入金済み・未入金）に関係なく、このお客さまのその月の全部 */
+  allItems: Receivable[];
+}) {
   const unpaid = items.filter((r) => !r.payment);
   // 常に閉じた状態で開く。1件のグループだけ開いておくと、他の画面から戻るたびに
   // そこが開いて見えて一覧が揃わないため、件数に関わらず畳んでおく。
@@ -332,6 +336,15 @@ function CustomerPaymentGroup({ billerName, items, canEdit }: { billerName: stri
               </button>
             )
           )}
+          {/* その月の分が全部入金済みなら、1か月分を1枚にまとめた領収書（2026-12-25。請求書の画面の領収書の代わり） */}
+          {allItems.length > 1 && allItems.every((r) => !!r.payment) && (
+            <div className="flex items-center gap-2 rounded-xl border border-green-200 bg-green-50 px-3 py-2">
+              <p className="text-xs text-green-800 flex-1 min-w-0">
+                {Number(month.slice(5))}月分は全部入金済みです。1枚にまとめた領収書も作れます（{yen(allItems.reduce((s, r) => s + (r.payment?.amount ?? r.amount), 0))}）
+              </p>
+              <ReceiptButton kind="group" id={billerId} month={month} />
+            </div>
+          )}
           {items.map((r) => <PaymentRow key={`${r.sourceType}-${r.sourceId}`} item={r} canEdit={canEdit} />)}
         </div>
       )}
@@ -365,6 +378,17 @@ export function PaymentsClient({
     filter === "all" ? true : filter === "paid" ? !!r.payment : !r.payment,
   );
 
+  // まとめた領収書は、絞り込みに関係なくそのお客さまの月の全部で決める
+  const allByBiller = useMemo(() => {
+    const m = new Map<string, Receivable[]>();
+    for (const r of receivables) {
+      const key = billerMap[r.customerId]?.id ?? r.customerId;
+      if (!m.has(key)) m.set(key, []);
+      m.get(key)!.push(r);
+    }
+    return m;
+  }, [receivables, billerMap]);
+
   // 同じ会社・人物(billingToCustomerId でまとめ先が同じ顧客)ごとにグルーピングする。
   // 入会金もその人のまとまりに入れる（2026-12-10 尚樹「入会金も人でまとめて。入会金だけ別はわかりにくい」。
   // 12/2〜12/9 は別の箱にしていた）。行には「入会金」の札が付き、まとめて入金記録にも入る。
@@ -390,7 +414,7 @@ export function PaymentsClient({
     <div className="p-4 md:p-6 max-w-2xl mx-auto pb-10">
       <PageTitle
         title="入金管理"
-        sub="売上（回数券・月額プラン・都度払い・体験レッスン・入会金）の入金状況を管理します。入金済みの行の「領収書」から、領収書のPDFを作れます"
+        sub="売上（回数券・月額プラン・都度払い・体験レッスン・入会金）の入金を記録します。領収書はここで作ります：入金済みの行の「領収書」で1件ずつ、お客さまの月の分が全部入金済みなら、まとめて1枚にもできます"
       />
 
       <div className="flex items-center gap-3 mb-4">
@@ -463,7 +487,7 @@ export function PaymentsClient({
       ) : (
         <div className="space-y-2">
           {groups.map((g) => (
-            <CustomerPaymentGroup key={g.key} billerName={g.billerName} items={g.items} canEdit={canEdit} />
+            <CustomerPaymentGroup key={g.key} billerId={g.key} billerName={g.billerName} items={g.items} canEdit={canEdit} month={month} allItems={allByBiller.get(g.key) ?? g.items} />
           ))}
         </div>
       )}

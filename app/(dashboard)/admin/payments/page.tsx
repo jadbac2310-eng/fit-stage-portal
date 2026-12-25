@@ -1,15 +1,6 @@
 import { getCurrentMember } from "@/lib/members";
 import { canIssueReceipt } from "@/lib/receipt-access";
-import { getCustomers } from "@/lib/customers";
-import { getAllSessionPasses } from "@/lib/session-passes";
-import { getAllCustomerPlans } from "@/lib/customer-plans";
-import { getLessons } from "@/lib/lessons";
-import { getTrialLessons } from "@/lib/trial-lessons";
-import { getAllPlans, getAllSessionPassPrices, planUnitPrice, buildSessionPassPriceMap, buildLessonFeeMap } from "@/lib/plans-master";
-import { getPayments, buildReceivables } from "@/lib/payments";
-import { billingGroups, billingName } from "@/lib/invoices";
-import { tieredLessonPricesAll } from "@/lib/session-tiers";
-import { monthReadStart } from "@/lib/recent-months";
+import { loadMonthReceivables } from "@/lib/receivables-load";
 import { PaymentsClient } from "./payments-client";
 
 export const dynamic = "force-dynamic";
@@ -38,33 +29,8 @@ export default async function PaymentsPage({
 
   const { month: monthParam } = await searchParams;
   const month = monthParam || currentMonth();
-  // 入金管理もその月だけ見るもの。締日ずれのための前月まで読めば足りる
-  const since = monthReadStart(month);
-
-  const [customers, passes, plans, lessons, trialLessons, plansMaster, sppPrices, payments] = await Promise.all([
-    getCustomers(), getAllSessionPasses(), getAllCustomerPlans(), getLessons(since), getTrialLessons(since),
-    getAllPlans(), getAllSessionPassPrices(), getPayments(),
-  ]);
-
-  const singleMaster = plansMaster.find((p) => p.paymentType === "single");
-  const singleFee = singleMaster ? planUnitPrice(singleMaster) : 0;
-
-  // 段階単価（まとめた人数の合計で単価が変わる契約）
-  const tieredPrices = tieredLessonPricesAll({ customers, lessons });
-
-  const receivables = buildReceivables(month, {
-    customers, passes, plans, lessons, trialLessons, payments,
-    singleSessionFee: singleFee,
-    sessionPassPriceMap: buildSessionPassPriceMap(sppPrices),
-    lessonFees: buildLessonFeeMap(plansMaster),
-    tieredPrices,
-  });
-
-  // 同じ会社・人物への請求をまとめる先（billingToCustomerId）ごとに顧客IDをグルーピングする
-  const billerMap: Record<string, { id: string; name: string }> = {};
-  for (const { biller, members } of billingGroups(customers)) {
-    for (const m of members) billerMap[m.id] = { id: biller.id, name: billingName(biller) };
-  }
+  // その月だけ読む（締日ずれのための前月まで）。請求書の画面・まとめた領収書と同じ数え方
+  const { receivables, billerMap } = await loadMonthReceivables(month);
 
   return (
     <PaymentsClient

@@ -127,13 +127,16 @@ export default async function InvoicePrintPage({
           </div>
         </div>
 
-        <div className="flex justify-between text-xs text-gray-500 mb-4">
-          <span>請求書番号: {invoiceNo}</span>
-          <span>対象月: {monthLabel(month)}</span>
-          {/* 締日を設けている取引先には、どの期間ぶんかを明記する */}
-          {billingPeriodLabel(month, customer.billingCutoffDay) && (
-            <span>対象期間: {billingPeriodLabel(month, customer.billingCutoffDay)}</span>
-          )}
+        {/* 1行ずつ並べる（横に並べるとスマホで折り返して、月と期間が混ざって読めた。2026-12-25） */}
+        <div className="text-xs text-gray-500 mb-4 space-y-0.5">
+          <p>請求書番号: {invoiceNo}</p>
+          <p>
+            {monthLabel(month)}分
+            {/* 締日を設けている取引先には、どの期間ぶんかを明記する */}
+            {billingPeriodLabel(month, customer.billingCutoffDay) && (
+              <>（ご利用期間: {billingPeriodLabel(month, customer.billingCutoffDay)}）</>
+            )}
+          </p>
         </div>
 
         {/* 合計 */}

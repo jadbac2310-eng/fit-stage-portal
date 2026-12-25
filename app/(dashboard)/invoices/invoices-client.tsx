@@ -1,6 +1,6 @@
 "use client";
 
-import { ReceiptButton } from "@/components/receipt/receipt-button";
+import type { BillerPayState } from "@/lib/receivables-load";
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -37,8 +37,10 @@ function monthOptions(): { value: string; label: string }[] {
 }
 
 export function InvoicesClient({
-  invoices, month, uncounted = [], fct, lastMail = {}, done = {}, doneReady = true,
+  invoices, month, uncounted = [], fct, lastMail = {}, done = {}, doneReady = true, payStates = {},
 }: {
+  /** 請求先ごとの入金のようす（入金の画面と同じ数え方） */
+  payStates?: Record<string, BillerPayState>;
   /** 完了の印（請求先の顧客ID・"fct" → 付けた時刻） */
   done?: Record<string, string>;
   /** 完了の印を残す表があるか（SQL未反映なら false） */
@@ -137,7 +139,7 @@ export function InvoicesClient({
     <div className="p-4 md:p-6 max-w-3xl mx-auto">
       <PageTitle
         title="請求書"
-        sub="顧客ごとに月次の請求書を発行します"
+        sub="お客さまごとに、月の請求書を作って送ります。入金の記録と領収書は「入金」の画面です"
       />
 
       <div className="flex items-center gap-3 mb-5">
@@ -233,7 +235,7 @@ export function InvoicesClient({
               <p className={`hidden sm:block text-base font-bold ${d ? "text-gray-500" : "text-gray-800"}`}>{yen(inv.total)}</p>
               <ChevronRight size={16} className="hidden sm:block text-gray-400 group-hover:text-blue-500 transition flex-shrink-0" />
             </Link>
-            {inv.total > 0 && <ReceiptButton kind="invoice" id={inv.customerId} month={month} />}
+            {inv.total > 0 && payStates[inv.customerId] && <PayBadge state={payStates[inv.customerId]} month={month} />}
             <DoneButton done={d} onClick={() => toggleDone(inv.customerId, inv.customerName)} />
             </div>
             );
@@ -243,6 +245,20 @@ export function InvoicesClient({
 
       {isDone(FCT_KEY) && fctBox && <div className="mt-5">{fctBox}</div>}
     </div>
+  );
+}
+
+/** 入金のようす。押すと入金の画面（記録と領収書はそこ）へ */
+function PayBadge({ state, month }: { state: BillerPayState; month: string }) {
+  const look = state === "paid"
+    ? { text: "入金済み", cls: "bg-green-50 border-green-200 text-green-700" }
+    : state === "partial"
+      ? { text: "一部入金", cls: "bg-amber-50 border-amber-200 text-amber-700" }
+      : { text: "未入金", cls: "bg-white border-gray-300 text-gray-500" };
+  return (
+    <Link href={`/admin/payments?month=${month}`} className={`flex-shrink-0 rounded-lg border px-2 py-1.5 text-[11px] font-bold whitespace-nowrap ${look.cls}`}>
+      {look.text}
+    </Link>
   );
 }
 

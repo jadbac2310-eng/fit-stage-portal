@@ -126,8 +126,8 @@ export function InvoiceDocument({
 
         <View style={s.metaRow}>
           <Text>請求書番号: {invoiceNo}</Text>
-          <Text>対象月: {monthLabel}</Text>
-          {periodLabel && <Text>対象期間: {periodLabel}</Text>}
+          {/* 画面の請求書と同じ書き方（2026-12-25）：「2026年12月分（ご利用期間: …）」 */}
+          <Text>{monthLabel}分{periodLabel ? `（ご利用期間: ${periodLabel}）` : ""}</Text>
         </View>
 
         <View style={s.totalBox}>
