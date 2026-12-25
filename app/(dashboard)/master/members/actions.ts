@@ -9,6 +9,8 @@ import { createAdminClient } from "@/lib/supabase";
 import { logActivity } from "@/lib/activity-logs";
 import { hasMemberPrivate, readMemberPrivate, saveMemberPrivate } from "@/lib/member-private";
 import { DEFAULT_COMMISSION_PAY_DAY, normalizePayDay } from "@/lib/commission-pay-date";
+import { readMemberWorkInfo, saveMemberWorkInfo } from "@/lib/member-work-info";
+import { canReception } from "@/lib/pipeline-access";
 import { AVATAR_TYPES, AVATAR_MAX_SIZE } from "@/lib/upload";
 
 /** 写真が保存できなかったときに、何が悪かったのか分かる文言にする */
@@ -282,5 +284,23 @@ export async function resetMfaAction(id: string): Promise<{ ok: boolean; error?:
   }
   const me = await getCurrentMember();
   await logActivity({ action: "update", entityType: "member", entityId: id, summary: `2段階認証をやり直し: ${target.name}`, memberId: me?.id, memberName: me?.name }).catch(() => {});
+  return { ok: true };
+}
+
+/**
+ * 対応エリア・行ける時間帯・メモを保存（2026-12-25 尚樹「エリアや行ける時間帯を、一覧でパッと見られるように」）。
+ * 直せるのは 管理者・受付の担当（サム・野口）・本人。ほかの人の分は直せない。
+ */
+export async function saveWorkInfoAction(id: string, formData: FormData): Promise<{ ok: boolean; error?: string }> {
+  const [target, me] = await Promise.all([getMember(id), getCurrentMember()]);
+  if (!me) return { ok: false, error: await localizeError("ログインが必要です") };
+  if (!target) return { ok: false, error: await localizeError("担当者が見つかりません") };
+  if (!(me.isAdmin || canReception(me) || me.id === id)) {
+    return { ok: false, error: await localizeError("この人のエリア・時間帯を直す権限がありません") };
+  }
+  const r = await saveMemberWorkInfo(id, readMemberWorkInfo(formData), me.id);
+  if (r.error) return { ok: false, error: await localizeError("エリア・時間帯を保存できませんでした。時間をおいて、もう一度お試しください") };
+  await logActivity({ action: "update", entityType: "member", entityId: id, summary: `エリア・時間帯を更新: ${target.name}`, memberId: me.id, memberName: me.name }).catch(() => {});
+  revalidatePath("/master/members");
   return { ok: true };
 }

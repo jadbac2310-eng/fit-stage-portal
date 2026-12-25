@@ -1,5 +1,9 @@
 import { getCurrentIsAdmin, getCurrentMember, getMembersForViewer } from "@/lib/members";
 import { getMemberPrivateMap } from "@/lib/member-private";
+import { getMemberWorkInfoMap } from "@/lib/member-work-info";
+import { cityOf, type MemberQuickInfo } from "@/lib/member-work-info-types";
+import { canReception } from "@/lib/pipeline-access";
+import { getMemberContracts } from "@/lib/member-contracts";
 import { MembersClient } from "./members-client";
 import { getOwnContractSummary } from "@/lib/member-contracts";
 import { CONTRACT_STATUSES } from "@/lib/member-contracts-types";
@@ -13,7 +17,28 @@ export default async function MembersPage() {
   ]);
   // 住所・電話番号（member_private）は、管理者は全員の分、スタッフは自分の分だけを画面へ渡す（2026-12-20〜）
   const privateIds = isAdmin ? members.map((m) => m.id) : currentMember ? [currentMember.id] : [];
-  const privateInfo = await getMemberPrivateMap(privateIds);
+  // エリア・時間帯・住まい（市区町村まで）の早見（2026-12-25）。管理者と受付の担当（サム・野口）は全員の分、ほかの人は自分の分だけ。
+  // 住所そのものは受付の担当へ渡さない（ここで市区町村までに切ってから渡す）。在留資格は代表にだけ。
+  const canSeeQuick = isAdmin || canReception(currentMember);
+  const quickIds = canSeeQuick ? members.map((m) => m.id) : currentMember ? [currentMember.id] : [];
+  const [privateInfo, workInfo, allPrivate, contracts] = await Promise.all([
+    getMemberPrivateMap(privateIds),
+    getMemberWorkInfoMap(quickIds),
+    canSeeQuick && !isAdmin ? getMemberPrivateMap(quickIds) : Promise.resolve(undefined),
+    currentMember?.isOwner ? getMemberContracts() : Promise.resolve(undefined),
+  ]);
+  const quickInfo: Record<string, MemberQuickInfo> = {};
+  for (const id of quickIds) {
+    const c = contracts?.map[id];
+    const visa = c && c.nationality !== "japanese" && (c.residenceStatus || c.residenceExpiry)
+      ? [c.residenceStatus, c.residenceExpiry ? `${c.residenceExpiry.replace(/-/g, "/")} まで` : ""].filter(Boolean).join("・")
+      : undefined;
+    quickInfo[id] = {
+      ...workInfo[id],
+      livesIn: cityOf((allPrivate ?? privateInfo)[id]?.address),
+      visa,
+    };
+  }
   // 本人には、自分の契約の「状態」と「足りない情報」だけを見せる（契約管理。2026-12-21。代表は契約管理の画面で見る）
   const [own, lang] = await Promise.all([
     currentMember && !currentMember.isOwner ? getOwnContractSummary(currentMember.id) : Promise.resolve(undefined),
@@ -35,7 +60,7 @@ export default async function MembersPage() {
           </div>
         </div>
       )}
-      <MembersClient members={members} isAdmin={isAdmin} currentMemberId={currentMember?.id} privateInfo={privateInfo} />
+      <MembersClient members={members} isAdmin={isAdmin} currentMemberId={currentMember?.id} privateInfo={privateInfo} quickInfo={quickInfo} canSeeQuick={canSeeQuick} />
     </>
   );
 }

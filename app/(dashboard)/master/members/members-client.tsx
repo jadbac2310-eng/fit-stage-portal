@@ -7,10 +7,13 @@ import { useSubmitLock } from "@/lib/use-submit-lock";
 import {
   Plus, Pencil, Trash2, X, Mail, Briefcase, StickyNote,
   Camera, User, Lock, Eye, EyeOff, KeyRound, ShieldCheck, Receipt, Crown, BellRing, CalendarClock, Cake, Languages,
+  MapPin, Clock, Home, IdCard, Search,
 } from "lucide-react";
 import { Member } from "@/lib/members";
 import { BANK_ACCOUNT_TYPES, type MemberPrivate } from "@/lib/member-private-types";
-import { createMember, updateMemberAction, deleteMemberAction, resetMfaAction } from "./actions";
+import { hasWorkInfo, WORK_INFO_MAX, type MemberQuickInfo } from "@/lib/member-work-info-types";
+import { useT } from "@/components/i18n/lang-provider";
+import { createMember, updateMemberAction, deleteMemberAction, resetMfaAction, saveWorkInfoAction } from "./actions";
 import { cn } from "@/lib/cn";
 import { Avatar } from "@/components/ui/avatar";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
@@ -684,7 +687,7 @@ function MemberForm({
 }
 
 // ─── 担当者カード ─────────────────────────────────────
-function MemberCard({ member, isAdmin, currentMemberId, privateValues }: { member: Member; isAdmin: boolean; currentMemberId?: string; privateValues?: MemberPrivate }) {
+function MemberCard({ member, isAdmin, currentMemberId, privateValues, quick, showQuick, canEditQuick }: { member: Member; isAdmin: boolean; currentMemberId?: string; privateValues?: MemberPrivate; quick?: MemberQuickInfo; showQuick?: boolean; canEditQuick?: boolean }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const { locked: deleting, run: runDelete } = useSubmitLock();
@@ -776,6 +779,8 @@ function MemberCard({ member, isAdmin, currentMemberId, privateValues }: { membe
         </div>
       </div>
 
+      {showQuick && <QuickInfoBox member={member} info={quick} canEdit={!!canEditQuick} />}
+
       <div className="flex items-center px-4 pb-3">
         {(isAdmin || member.id === currentMemberId) && (
           <button
@@ -799,9 +804,110 @@ function MemberCard({ member, isAdmin, currentMemberId, privateValues }: { membe
   );
 }
 
+// ─── エリア・時間帯の早見（2026-12-25）──────────────────
+// 編集を開かなくても、だれに・どこの・何時のレッスンを頼めるかが一覧で分かるように。
+// 渡ってくるのは 管理者・受付の担当（サム・野口）には全員の分、ほかの人には自分の分だけ。
+function QuickInfoBox({ member, info, canEdit }: { member: Member; info?: MemberQuickInfo; canEdit: boolean }) {
+  const t = useT();
+  const router = useRouter();
+  const [editing, setEditing] = useState(false);
+  const [error, setError] = useState("");
+  const { locked: saving, run } = useSubmitLock();
+  const empty = <span className="text-gray-300">{t("未入力", "Not set")}</span>;
+  const input = "w-full px-3 py-2 rounded-lg border border-gray-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500";
+
+  if (editing) {
+    return (
+      <form
+        className="mx-4 mb-3 rounded-lg border border-blue-300 bg-blue-50/40 p-3 space-y-2.5"
+        action={(fd) => run(async () => {
+          setError("");
+          const r = await saveWorkInfoAction(member.id, fd);
+          if (!r.ok) { setError(r.error ?? t("保存できませんでした", "Could not save.")); return; }
+          setEditing(false);
+          router.refresh();
+        })}
+      >
+        <div>
+          <label className="text-xs font-semibold text-gray-600 mb-1 flex items-center gap-1.5"><MapPin size={12} />{t("対応エリア", "Areas")}</label>
+          <input name="areas" defaultValue={info?.areas ?? ""} maxLength={WORK_INFO_MAX.areas} placeholder={t("例：大阪市・北摂・神戸（車あり）", "e.g. Osaka city, Hokusetsu, Kobe")} className={input} />
+        </div>
+        <div>
+          <label className="text-xs font-semibold text-gray-600 mb-1 flex items-center gap-1.5"><Clock size={12} />{t("行ける時間帯", "Available hours")}</label>
+          <input name="hours" defaultValue={info?.hours ?? ""} maxLength={WORK_INFO_MAX.hours} placeholder={t("例：平日 18時以降／土日 終日", "e.g. Weekdays after 6 pm / weekends all day")} className={input} />
+        </div>
+        <div>
+          <label className="text-xs font-semibold text-gray-600 mb-1 flex items-center gap-1.5"><StickyNote size={12} />{t("メモ", "Note")} <span className="text-gray-300 font-normal">{t("（任意）", "(optional)")}</span></label>
+          <input name="note" defaultValue={info?.note ?? ""} maxLength={WORK_INFO_MAX.note} placeholder={t("例：1月は帰国／女性のお客さまも可", "e.g. Away in January")} className={input} />
+        </div>
+        {error && <p className="text-xs text-red-600">{error}</p>}
+        <div className="flex items-center gap-2">
+          <button type="submit" disabled={saving} className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 text-white text-xs font-semibold px-4 py-2 rounded-lg transition">
+            {saving ? <><Spinner size={11} /> {t("保存中...", "Saving...")}</> : t("保存する", "Save")}
+          </button>
+          <button type="button" onClick={() => { setEditing(false); setError(""); }} className="text-xs text-gray-500 hover:text-gray-700 px-2 py-2">{t("やめる", "Cancel")}</button>
+        </div>
+      </form>
+    );
+  }
+
+  const row = "flex items-start gap-2 text-xs leading-relaxed";
+  const label = "flex-shrink-0 w-[5.5rem] text-gray-500 flex items-center gap-1";
+  return (
+    <div className="mx-4 mb-3 rounded-lg border border-[var(--portal-line)] bg-gray-50 px-3 py-2.5 space-y-1">
+      <div className={row}>
+        <span className={label}><MapPin size={11} />{t("エリア", "Areas")}</span>
+        <span className="flex-1 min-w-0 font-medium text-gray-900 [overflow-wrap:anywhere]">{info?.areas || empty}</span>
+      </div>
+      <div className={row}>
+        <span className={label}><Clock size={11} />{t("時間帯", "Hours")}</span>
+        <span className="flex-1 min-w-0 font-medium text-gray-900 [overflow-wrap:anywhere]">{info?.hours || empty}</span>
+      </div>
+      {info?.livesIn && (
+        <div className={row}>
+          <span className={label}><Home size={11} />{t("住まい", "Lives in")}</span>
+          <span className="flex-1 min-w-0 text-gray-700 [overflow-wrap:anywhere]">{info.livesIn}</span>
+        </div>
+      )}
+      {info?.visa && (
+        <div className={row}>
+          <span className={label}><IdCard size={11} />{t("在留資格", "Visa")}</span>
+          <span className="flex-1 min-w-0 text-gray-700 [overflow-wrap:anywhere]">{info.visa}</span>
+        </div>
+      )}
+      {info?.note && (
+        <div className={row}>
+          <span className={label}><StickyNote size={11} />{t("メモ", "Note")}</span>
+          <span className="flex-1 min-w-0 text-gray-700 [overflow-wrap:anywhere]">{info.note}</span>
+        </div>
+      )}
+      {canEdit && (
+        <button type="button" onClick={() => setEditing(true)} className="text-xs text-blue-600 hover:underline font-medium pt-0.5">
+          {hasWorkInfo(info) ? t("エリア・時間帯を直す", "Edit areas & hours") : t("＋ エリア・時間帯を入れる", "+ Add areas & hours")}
+        </button>
+      )}
+    </div>
+  );
+}
+
 // ─── メインコンポーネント ─────────────────────────────
-export function MembersClient({ members, isAdmin, currentMemberId, privateInfo = {} }: { members: Member[]; isAdmin: boolean; currentMemberId?: string; privateInfo?: Record<string, MemberPrivate> }) {
+export function MembersClient({ members, isAdmin, currentMemberId, privateInfo = {}, quickInfo = {}, canSeeQuick = false }: {
+  members: Member[]; isAdmin: boolean; currentMemberId?: string; privateInfo?: Record<string, MemberPrivate>;
+  /** エリア・時間帯・住まい（市区町村まで）。管理者と受付の担当には全員の分、ほかの人には自分の分だけ */
+  quickInfo?: Record<string, MemberQuickInfo>;
+  /** 全員の分を見られる人（管理者・受付の担当）。さがす欄を出し、全員の分をその場で直せる */
+  canSeeQuick?: boolean;
+}) {
+  const t = useT();
   const [showAdd, setShowAdd] = useState(false);
+  const [q, setQ] = useState("");
+  // 名前・役割・言語・エリア・時間帯・住まい・メモから、スペース区切りの言葉を全部ふくむ人だけ
+  const words = q.trim().toLowerCase().split(/[\s　]+/).filter(Boolean);
+  const shown = !canSeeQuick || words.length === 0 ? members : members.filter((m) => {
+    const k = quickInfo[m.id];
+    const hay = [m.name, m.role, m.languages, m.note, k?.areas, k?.hours, k?.livesIn, k?.note].filter(Boolean).join(" ").toLowerCase();
+    return words.every((w) => hay.includes(w));
+  });
 
   return (
     <div className="p-4 md:p-6 max-w-2xl mx-auto">
@@ -853,9 +959,41 @@ export function MembersClient({ members, isAdmin, currentMemberId, privateInfo =
           )}
         </div>
       ) : (
-        <div className="space-y-2">
-          {members.map((m) => <MemberCard key={m.id} member={m} isAdmin={isAdmin} currentMemberId={currentMemberId} privateValues={privateInfo[m.id]} />)}
-        </div>
+        <>
+          {canSeeQuick && (
+            <div className="mb-3">
+              <div className="relative">
+                <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                <input
+                  type="search"
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  placeholder={t("エリア・時間帯・名前でさがす", "Search area, hours, name")}
+                  className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-gray-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+              <p className="text-xs text-gray-500 mt-1.5">
+                {t(
+                  "エリア・時間帯・住まい（市区町村まで）は、管理者と受付の担当（サム・あいみ）だけに全員の分が見えます。ほかの人には自分の分だけ。",
+                  "Areas, hours and where each person lives (city only) are shown for everyone only to admins and the reception leads (Sam, Aimi). Others see only their own.",
+                )}
+              </p>
+            </div>
+          )}
+          <div className="space-y-2">
+            {shown.map((m) => (
+              <MemberCard
+                key={m.id} member={m} isAdmin={isAdmin} currentMemberId={currentMemberId} privateValues={privateInfo[m.id]}
+                quick={quickInfo[m.id]}
+                showQuick={canSeeQuick || m.id === currentMemberId}
+                canEditQuick={canSeeQuick || m.id === currentMemberId}
+              />
+            ))}
+            {shown.length === 0 && (
+              <p className="text-sm text-gray-500 text-center py-8">{t("当てはまる人がいません", "No one matches.")}</p>
+            )}
+          </div>
+        </>
       )}
 
       {isAdmin && (
