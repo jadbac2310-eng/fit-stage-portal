@@ -145,6 +145,7 @@ const EXACT: Record<string, string> = {
   "月が分かりませんでした": "Couldn't read the month.",
   "その月は見られません": "That month isn't available.",
   "読み込めませんでした。もう一度押してください": "Couldn't load. Please try again.",
+  "回数券が見つかりません": "Session pass not found.",
 
   // 準備がまだ（管理者向け）
   "データベースの準備がまだです（SQL を実行してください）": "The database isn't ready yet (ask an admin to run the SQL).",

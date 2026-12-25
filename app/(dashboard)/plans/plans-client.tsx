@@ -8,11 +8,13 @@ import {
 } from "lucide-react";
 import { CustomerPlanRecord, ContractPlan, CONTRACT_PLAN_LABEL } from "@/lib/customer-plans-types";
 import { Customer, isGoneStatus } from "@/lib/customers-types";
-import { SessionPass } from "@/lib/session-passes-types";
+import { SessionPass, type PassUsageRow } from "@/lib/session-passes-types";
+import { LESSON_STATUS_LABEL } from "@/lib/lessons-types";
 import {
   updatePlanAction, deletePlanAction,
-  updateSessionPassAction, deleteSessionPassAction,
+  updateSessionPassAction, deleteSessionPassAction, getPassUsageAction,
 } from "./actions";
+import Link from "next/link";
 import { cn } from "@/lib/cn";
 import { Spinner } from "@/components/ui/spinner";
 import { AuthorStamp } from "@/components/ui/author-stamp";
@@ -23,7 +25,7 @@ import { assertActionOk, type ActionResult } from "@/lib/action-result";
 
 import { PageTitle, tabsWrap, tabButton } from "@/components/ui/page-title";
 import { useLang } from "@/components/i18n/lang-provider";
-import { makeT, courseLabel } from "@/lib/i18n";
+import { makeT, courseLabel, LESSON_STATUS_EN } from "@/lib/i18n";
 type MemberNames = Record<string, string>;
 // プラン選択時の標準金額（プランマスタ由来）
 type PlanDefault = { name: string; amount: number };
@@ -322,11 +324,12 @@ function SessionPassItem({ pass, sessionPassPriceMap, isAdmin, memberNames }: {
 
   return (
     <div className={cn(
-      "flex items-center gap-2 px-3 py-2 rounded-xl text-xs border",
+      "px-3 py-2 rounded-xl text-xs border",
       pass.remainingCount === 0 ? "bg-gray-50 border-gray-200 text-gray-400" :
       pass.remainingCount <= 2  ? "bg-red-50 border-red-200" :
                                   "bg-amber-50 border-amber-200"
     )}>
+    <div className="flex items-center gap-2">
       <Ticket size={12} className={pass.remainingCount === 0 ? "text-gray-300" : "text-amber-500"} />
       <div className="flex-1">
         <span className="font-semibold">{tt(`${pass.totalCount}回券`, `${pass.totalCount}-session pass`)}</span>
@@ -363,6 +366,94 @@ function SessionPassItem({ pass, sessionPassPriceMap, isAdmin, memberNames }: {
             className="p-1 text-gray-300 hover:text-red-400 transition disabled:opacity-50">
             {deleting ? <Spinner size={11} /> : <Trash2 size={11} />}
           </button>
+        </div>
+      )}
+    </div>
+    <PassUsage pass={pass} />
+    </div>
+  );
+}
+
+// ─── 回数券をいつ使ったか（押したときだけ読む。2026-12-25 尚樹） ───
+function usageDate(iso: string, lang: "ja" | "en"): string {
+  const d = new Date(new Date(iso).getTime() + 9 * 3600 * 1000);
+  const hm = `${d.getUTCHours()}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
+  const ymd = `${d.getUTCFullYear()}/${d.getUTCMonth() + 1}/${d.getUTCDate()}`;
+  const w = lang === "en" ? ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getUTCDay()] : "日月火水木金土"[d.getUTCDay()];
+  return lang === "en" ? `${w} ${ymd} ${hm}` : `${ymd}(${w}) ${hm}`;
+}
+
+function PassUsage({ pass }: { pass: SessionPass }) {
+  const lang = useLang();
+  const tt = makeT(lang);
+  const [open, setOpen] = useState(false);
+  const [rows, setRows] = useState<PassUsageRow[] | null>(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const used = pass.totalCount - pass.remainingCount;
+
+  async function toggle() {
+    if (open) { setOpen(false); return; }
+    setOpen(true);
+    if (rows || loading) return;
+    setLoading(true); setError("");
+    try {
+      const res = await getPassUsageAction(pass.id);
+      if (res.ok) setRows(res.rows); else setError(res.error);
+    } catch {
+      setError(tt("読み込めませんでした。もう一度押してください", "Couldn't load. Please try again."));
+    } finally { setLoading(false); }
+  }
+
+  const held = rows?.filter((r) => r.ordinal) ?? [];
+  const statusLabel = (st: string) => lang === "en" ? (LESSON_STATUS_EN[st] ?? st) : (LESSON_STATUS_LABEL[st as keyof typeof LESSON_STATUS_LABEL] ?? st);
+  const statusCls = (st: string) =>
+    st === "completed" ? "text-green-700" : st === "scheduled" ? "text-blue-700" : st === "cancelled_same_day" ? "text-amber-700" : "text-gray-400";
+
+  return (
+    <div className="mt-1.5 pt-1.5 border-t border-black/5">
+      <button type="button" onClick={toggle} aria-expanded={open}
+        className="flex items-center gap-1 text-[11px] font-semibold text-gray-600 hover:text-gray-900">
+        <ChevronDown size={12} className={cn("transition", open && "rotate-180")} />
+        {open ? tt("使った日をたたむ", "Hide usage") : tt(`使った日を見る（${used}回）`, `Show usage (${used})`)}
+      </button>
+      {open && (
+        <div className="mt-1.5 text-gray-700">
+          {loading && <p className="flex items-center gap-1.5 text-[11px] text-gray-500 py-1"><Spinner size={11} />{tt("読み込み中…", "Loading…")}</p>}
+          {error && (
+            <p className="text-[11px] text-red-600 py-1">{error}{" "}
+              <button type="button" className="underline" onClick={() => { setOpen(false); setRows(null); setError(""); }}>{tt("閉じる", "Close")}</button>
+            </p>
+          )}
+          {rows && rows.length === 0 && <p className="text-[11px] text-gray-500 py-1">{tt("まだ、この回数券を使ったレッスンはありません。", "No lessons have used this pass yet.")}</p>}
+          {rows && rows.length > 0 && (
+            <ul className="divide-y divide-black/5 bg-white/70 rounded-lg border border-black/5">
+              {rows.map((r) => (
+                <li key={r.lessonId}>
+                  <Link href={`/schedule/${r.lessonId}`} className={cn("flex items-baseline gap-2 px-2.5 py-1.5 hover:bg-white", !r.ordinal && "text-gray-400")}>
+                    <span className="w-9 flex-shrink-0 font-bold tabular-nums">{r.ordinal ? tt(`${r.ordinal}回目`, `#${r.ordinal}`) : "—"}</span>
+                    <span className="flex-1 min-w-0">
+                      <span className={cn("tabular-nums", !r.ordinal && "line-through")}>{usageDate(r.scheduledAt, lang)}</span>
+                      {r.trainerName && <span className="block text-[11px] text-gray-500 truncate">{r.trainerName}</span>}
+                    </span>
+                    <span className={cn("flex-shrink-0 font-semibold", statusCls(r.status))}>{statusLabel(r.status)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+          {rows && rows.length > 0 && (
+            <p className="text-[10px] text-gray-500 mt-1 leading-relaxed">
+              {tt("予定の回も、登録したときに1回ぶん減っています。キャンセルの回は回数が減りません（当日キャンセルは1回ぶん減ります）。",
+                  "Scheduled lessons already count as used. Cancelled lessons don't use a session (late cancels do).")}
+              {held.length !== used && (
+                <span className="block text-amber-700">
+                  {tt(`※ レッスンの記録は${held.length}回、回数券の減りは${used}回で、数が合っていません（回数券の回数を手で直した・レッスンを消した、など）。`,
+                      `Note: ${held.length} lessons are recorded, but the pass shows ${used} used (the count may have been edited by hand, or a lesson was deleted).`)}
+                </span>
+              )}
+            </p>
+          )}
         </div>
       )}
     </div>

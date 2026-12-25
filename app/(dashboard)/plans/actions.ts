@@ -9,10 +9,11 @@ import { plansOverlap } from "@/lib/customer-plans-types";
 import { requireAdmin, getCurrentMember } from "@/lib/members";
 import { PASS_MENUS } from "@/lib/session-pass-menus";
 import { canAddSessionPass } from "@/lib/receipt-access";
-import { addSessionPass, updateSessionPass, deleteSessionPass } from "@/lib/session-passes";
+import { addSessionPass, updateSessionPass, deleteSessionPass, getPassUsageRows } from "@/lib/session-passes";
+import type { PassUsageRow } from "@/lib/session-passes-types";
 import { attachPendingLessonsToPass } from "@/lib/pass-pending";
 import type { ContractPlan } from "@/lib/customer-plans-types";
-import { runAction, ActionError, type ActionResult } from "@/lib/run-action";
+import { runAction, ActionError, localizeError, type ActionResult } from "@/lib/run-action";
 
 async function checkOverlap(
   customerId: string,
@@ -165,4 +166,20 @@ export async function deleteSessionPassAction(id: string): Promise<ActionResult>
     revalidatePath("/plans");
     revalidatePath("/lessons/regular");
   });
+}
+
+/**
+ * その回数券をいつ使ったか（回数券の行の「使った日を見る」を押したときだけ読む。2026-12-25）。
+ * ログインしている人ならだれでも（回数券の画面・スケジュールで見えているレッスンと同じ中身。金額は入れない）。
+ */
+export async function getPassUsageAction(passId: string): Promise<{ ok: true; rows: PassUsageRow[] } | { ok: false; error: string }> {
+  const me = await getCurrentMember();
+  if (!me) return { ok: false, error: await localizeError("ログインが必要です") };
+  if (!/^[0-9a-f-]{36}$/i.test(passId)) return { ok: false, error: await localizeError("回数券が見つかりません") };
+  try {
+    return { ok: true, rows: await getPassUsageRows(passId) };
+  } catch (e) {
+    console.error("[pass-usage]", e);
+    return { ok: false, error: await localizeError("読み込めませんでした。もう一度押してください") };
+  }
 }

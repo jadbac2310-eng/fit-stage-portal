@@ -1,8 +1,8 @@
 import { cache } from "react";
 import { createAdminClient, fetchAllRows } from "./supabase";
 export type { SessionPass } from "./session-passes-types";
-import type { SessionPass } from "./session-passes-types";
-import { passUsageOrdinals } from "./session-passes-types";
+import type { SessionPass, PassUsageRow } from "./session-passes-types";
+import { passUsageOrdinals, buildPassUsageRows } from "./session-passes-types";
 import { currentMemberId, isMissingAuthorColumn } from "./audit";
 import { ActionError } from "./action-result";
 
@@ -157,6 +157,23 @@ export async function getSessionPassUsage(passId: string, lessonId: string): Pro
   } catch {
     return null;
   }
+}
+
+/**
+ * その回数券を使ったレッスンの一覧（回数券の画面で、押したときにだけ読む。2026-12-25）。
+ * 回数券1枚ぶんなので多くても数十件。金額は読まない。
+ */
+export async function getPassUsageRows(passId: string): Promise<PassUsageRow[]> {
+  const { data, error } = await createAdminClient()
+    .from("lessons")
+    .select("id, scheduled_at, created_at, status, trainer_member:members!trainer_member_id(name)")
+    .eq("session_pass_id", passId);
+  if (error) throw error;
+  type Row = { id: string; scheduled_at: string; created_at: string; status: string; trainer_member?: { name?: string } | { name?: string }[] | null };
+  return buildPassUsageRows(((data ?? []) as unknown as Row[]).map((r) => {
+    const t = Array.isArray(r.trainer_member) ? r.trainer_member[0] : r.trainer_member;
+    return { id: r.id, scheduledAt: r.scheduled_at, createdAt: r.created_at, status: r.status, trainerName: t?.name ?? undefined };
+  }));
 }
 
 // マイグレーション（20260919000001）未適用の環境でも予約を止めないための判定。
