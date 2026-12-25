@@ -119,7 +119,7 @@ export function ConsentsClient({ ready, records, trainers, isAdmin, stores = [],
               <input
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder={tt("お名前・メール・フォームで検索", "Search name, email, form")}
+                autoComplete="off" placeholder={tt("お名前・メール・フォームで検索", "Search name, email, form")}
                 className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-blue-300"
               />
             </div>

@@ -1687,7 +1687,7 @@ export function RegularLessonsClient({ lessons, trialLessons = [], customers, me
       <div className="mb-4 relative">
         <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
         <input type="text" value={search} onChange={(e) => setSearch(e.target.value)}
-          placeholder={tt("顧客名で検索...", "Search by client name...")}
+          autoComplete="off" placeholder={tt("顧客名で検索...", "Search by client name...")}
           className="w-full pl-9 pr-3.5 py-2 rounded-xl border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
       </div>
 

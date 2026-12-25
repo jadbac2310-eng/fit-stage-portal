@@ -915,7 +915,7 @@ export function CustomersClient({ customers, isAdmin, canEdit = isAdmin, members
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder={tt("氏名・メール・電話・メモで検索...", "Search name, email, phone, notes...")}
+            autoComplete="off" placeholder={tt("氏名・メール・電話・メモで検索...", "Search name, email, phone, notes...")}
             className="w-full pl-9 pr-3.5 py-2 rounded-xl border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>

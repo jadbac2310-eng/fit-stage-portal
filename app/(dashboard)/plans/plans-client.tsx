@@ -582,7 +582,7 @@ export function PlansClient({ customers, plans, sessionPasses, planDefaults, ses
       <div className="mb-3 relative">
         <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
         <input type="search" value={search} onChange={(e) => setSearch(e.target.value)}
-          placeholder={tt("名前の一部で検索（例：堀、田中）", "Search by part of a name")}
+          autoComplete="off" placeholder={tt("さがす（例：堀、田中）", "Search (e.g. Hori, Tanaka)")}
           className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-gray-300 text-[16px] md:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
       </div>
 

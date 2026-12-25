@@ -201,12 +201,15 @@ export function CustomerPicker({
                 if (e.key === "Escape") setOpen(false);
                 // Enter で先頭の人を選ぶ（フォームを送信しない）
                 if (e.key === "Enter") {
+                  // 漢字に変換している途中の「確定」では選ばない（変換が決まるだけ）
+                  if (e.nativeEvent.isComposing || e.keyCode === 229) return;
                   e.preventDefault();
                   const first = sections[0]?.items[0];
                   if (first) pick(first.id);
                 }
               }}
-              placeholder={tt("名前の一部で検索（例：堀、田中）", "Search by name")}
+              autoComplete="off" enterKeyHint="search" aria-label={tt("お客様をさがす", "Search clients")}
+              placeholder={tt("さがす（例：堀、田中）", "Search (e.g. Hori, Tanaka)")}
               className="w-full pl-9 pr-9 py-2.5 text-[16px] sm:text-sm focus:outline-none"
             />
             {query && (

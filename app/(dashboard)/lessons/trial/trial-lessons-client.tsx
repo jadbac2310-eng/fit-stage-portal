@@ -1146,7 +1146,7 @@ export function TrialLessonsClient({ lessons, customers, members, rentalGyms = [
         <div className="relative flex-1">
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
           <input type="text" value={search} onChange={(e) => setSearch(e.target.value)}
-            placeholder={tt("顧客名・担当者・場所で検索...", "Search by client, staff or place...")}
+            autoComplete="off" placeholder={tt("顧客名・担当者・場所で検索...", "Search by client, staff or place...")}
             className="w-full pl-9 pr-3.5 py-2 rounded-xl border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
         </div>
         <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value as TrialLessonStatus | "")}

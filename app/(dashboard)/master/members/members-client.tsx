@@ -1061,7 +1061,7 @@ export function MembersClient({ members, isAdmin, currentMemberId, privateInfo =
                   type="search"
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
-                  placeholder={t("エリア・時間帯・名前でさがす", "Search area, hours, name")}
+                  autoComplete="off" placeholder={t("エリア・時間帯・名前でさがす", "Search area, hours, name")}
                   className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-gray-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>

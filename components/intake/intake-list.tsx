@@ -71,7 +71,7 @@ export function IntakeList({
           </div>
           <label className="flex items-center gap-2 px-3 py-2 bg-white border border-[var(--portal-line)] rounded-xl">
             <Search size={15} className="text-gray-400 flex-shrink-0" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("名前・電話・中身で探す", "Search name, phone, content")}
+            <input value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" placeholder={t("名前・電話・中身で探す", "Search name, phone, content")}
               className="flex-1 min-w-0 text-sm bg-transparent outline-none" />
           </label>
         </div>

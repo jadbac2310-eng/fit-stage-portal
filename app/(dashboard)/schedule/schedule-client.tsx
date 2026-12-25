@@ -1755,7 +1755,7 @@ function PersonalEventModal({
             <input
               value={memberQuery}
               onChange={(e) => setMemberQuery(e.target.value)}
-              placeholder={tt("担当者を検索して追加...", "Search staff to add...")}
+              autoComplete="off" placeholder={tt("担当者を検索して追加...", "Search staff to add...")}
               className="w-full px-3 py-2 rounded-xl border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 mb-1.5"
             />
             <div className="max-h-36 overflow-y-auto rounded-xl border border-gray-100 divide-y divide-gray-50">
