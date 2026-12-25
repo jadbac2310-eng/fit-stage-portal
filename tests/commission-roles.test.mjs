@@ -271,6 +271,13 @@ test("外国人スタッフ（ルーク・カラム・カール）の回は、�
   assert.equal(pay(sales([L({ trainerMemberId: LUKE })], tctx()), SAM, "lead"), 495);
 });
 
+test("トーマスさんの回も、ルーク・カラム・カールと同じく日本語のお客さまでもサムに5%（2026-12-25 尚樹「つける」）", () => {
+  const TH = "71dcef8e-ba98-4243-a7c7-9da67a1c2fdb";
+  assert.ok(T.GLOBAL_TEAM_TRAINER_IDS.includes(TH));
+  const c = tctx({ members: [...samMembers, { id: LUKE, name: "ルーク" }, { id: FUJI, name: "藤島" }, { id: TH, name: "トーマス" }] });
+  assert.equal(pay(sales([L({ trainerMemberId: TH })], c), SAM, "lead"), 495);
+});
+
 test("ほかのトレーナー（藤島さん）は英語のお客さまの回だけサムに5%。日本語のお客さまは付かない", () => {
   assert.equal(pay(sales([L({ trainerMemberId: FUJI })], tctx()), SAM, "lead"), 0);
   assert.equal(pay(sales([L({ trainerMemberId: FUJI, customerId: "en" })], tctx()), SAM, "lead"), 495);

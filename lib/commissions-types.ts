@@ -221,6 +221,7 @@ export const GLOBAL_TEAM_TRAINER_IDS: readonly string[] = [
   "14b4e105-7051-4efb-bcb4-d092b7a933b3", // ルーク
   "2fbab5ad-8c56-4ea2-ac77-dba512aa7ed3", // カラム
   "4b4971b5-34b6-4e87-9691-d2e55f966400", // カール
+  "71dcef8e-ba98-4243-a7c7-9da67a1c2fdb", // トーマス（2026-12-25 尚樹「つける」）
 ];
 export const GLOBAL_LEAD_ALLOWANCE = 10_000;
 export const GLOBAL_LEAD_ALLOWANCE_FROM_MONTH = "2027-01";
