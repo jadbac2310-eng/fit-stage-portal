@@ -6,8 +6,7 @@ import { getCommissionPayouts } from "@/lib/commission-payouts";
 import { buildPayoutTodos, previousMonth } from "@/lib/commission-payouts-types";
 import { jstParts } from "@/lib/daily-reminders";
 import { CommissionTodoList } from "./commission-todo-list";
-import { canNotifyByLine } from "@/lib/line-notify";
-import type { StatementLineState } from "@/lib/commission-statement-line";
+import { statementLineStateOf, type StatementLineState } from "@/lib/commission-statement-line";
 
 /**
  * 代表だけに出す「コミッションの支払い」の箱（2026-11-10）。
@@ -41,10 +40,7 @@ export async function CommissionTodoBox({ month: requested }: { month?: string }
   const payDays = Object.fromEntries(members.map((m) => [m.id, m.commissionPayDay]));
   const todos = buildPayoutTodos(byMonth[month] ?? [], month, payDays, payouts.rows);
   // LINE で明細を送れるか（連携していない人・ポータルのログインが無い人には送れない）
-  const lineStates: Record<string, StatementLineState> = Object.fromEntries(members.map((m) => [
-    m.id,
-    !canNotifyByLine(m) ? "noLine" : !(m.email && m.authUserId) ? "noLogin" : "ok",
-  ]));
+  const lineStates: Record<string, StatementLineState> = Object.fromEntries(members.map((m) => [m.id, statementLineStateOf(m)]));
   const leftovers = payouts.ready
     ? older.flatMap((m, i) => {
         const t = buildPayoutTodos(byMonth[m] ?? [], m, payDays, olderPayouts[i].rows);

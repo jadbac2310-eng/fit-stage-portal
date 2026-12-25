@@ -8,8 +8,7 @@ import { logActivity } from "@/lib/activity-logs";
 import { loadTrainerStatementsForMonths } from "@/lib/commission-statement-load";
 import { getCommissionPayouts } from "@/lib/commission-payouts";
 import { buildPayoutTodos } from "@/lib/commission-payouts-types";
-import { buildStatementLineText, statementPdfPath } from "@/lib/commission-statement-line";
-import { canNotifyByLine } from "@/lib/line-notify";
+import { buildStatementLineText, statementLineStateOf, statementPdfPath } from "@/lib/commission-statement-line";
 import { loginLink } from "@/lib/line-login";
 import { pushLineMessage } from "@/lib/line";
 import { jstParts } from "@/lib/daily-reminders";
@@ -58,8 +57,9 @@ export async function sendCommissionStatementLineAction(
     ]);
     const member = members.find((m) => m.id === memberId);
     if (!member) return { ok: false, error: "担当者が見つかりませんでした" };
-    if (!canNotifyByLine(member)) return { ok: false, error: "この人は LINE をポータルに連携していません" };
-    if (!(member.email && member.authUserId)) return { ok: false, error: "この人はポータルのログインが無いので、明細のリンクを開けません" };
+    const state = statementLineStateOf(member);
+    if (state === "noLine") return { ok: false, error: "この人は LINE をポータルに連携していません（または通知を切っています）" };
+    if (state === "noLogin") return { ok: false, error: "この人はポータルのログインが無いので、明細のリンクを開けません" };
     const payDays = Object.fromEntries(members.map((m) => [m.id, m.commissionPayDay]));
     const todo = buildPayoutTodos(byMonth[month] ?? [], month, payDays, payouts.rows).find((t) => t.memberId === memberId);
     if (!todo) return { ok: false, error: "この月に払うコミッションがありません" };
@@ -80,5 +80,6 @@ export async function sendCommissionStatementLineAction(
     return { ok: false, error: e instanceof Error ? e.message : "送れませんでした" };
   }
   revalidatePath("/dashboard");
+  revalidatePath("/commissions/statement");
   return { ok: true };
 }

@@ -240,6 +240,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
   - 文は `lib/commission-statement-line.ts` の `buildStatementLineText`（尚樹が手で送っていた文と同じ中身。金額・振込日・「坂根個人のみずほ銀行口座から直接…振込手数料220円は差し引かず、全額で」。振込日より前なら「○/○ にお振込みします」、当日・過ぎた・振込済の印ありなら「お振込みしております」）。**口座や手数料の決まりを変えたら、ここを直す。**テスト `tests/commission-statement-line.test.mjs`。
   - 金額と振込日は画面から受け取らず、サーバーで明細を作り直して出す（`sendCommissionStatementLineAction`。代表・管理者だけ）。英語で受け取る人（サム・カール・ルーク）には、ほかの知らせと同じく英語と日本語が並ぶ。
   - **送れない人**：LINE を連携していない人は「LINE未連携」、ポータルのログインが無い人は「ログインなし」と出て、ボタンは出ない（今までどおり手で送って、「明細」の印を手で付ける）。
+  - **同日、明細の画面からも送れるようにした（尚樹「ダッシュボード以外からも送られへん。普通にコミッションの画面とかある」）**：コミッション明細の一覧（`/commissions/statement`。1人ずつの行の下に「LINE で送る」）と、1人ぶんの明細の画面（`/commissions/statement/print`。上の「共有」「PDF」の左）。部品は `components/commission/send-statement-line-button.tsx`（送ったあと・印があるときは「LINE 送信済」。もう一度押すと確かめてから送り直す）。送れるかどうかの決め方は `statementLineStateOf`（`lib/commission-statement-line.ts`）の1か所で、箱・一覧・1人ぶんの画面・送る処理が同じものを使う。一覧の行は、中にボタンを置くので、行全体のリンクをやめて「上がリンク・下がボタンの段」にした。
   - 本物の画面・本物の LINE では、まだ動かしていない（型・テストは通過）。最初の1人で、届いた文とリンクが開くかを確かめる。
 - **明細のPDFは1枚に収める**（2026-11-10、`lib/commission-statement-pdf.tsx`）。16行の月に、最後の消費税の箱だけが2枚目にこぼれていた。
   行数に合わせて字と行の間を4段階で詰める（`pickDensity`・`MAX_ROWS`。12行まではゆったり、35行までは1枚）。それを超えると2枚になるが、消費税の箱は途中で切らない。

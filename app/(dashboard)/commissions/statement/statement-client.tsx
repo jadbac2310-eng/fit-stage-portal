@@ -7,6 +7,8 @@ import { FileText, ChevronRight, AlertTriangle, Wallet } from "lucide-react";
 import type { TrainerStatement } from "@/lib/commission-statement";
 import { payDateShort } from "@/lib/commission-pay-date";
 import { PageTitle } from "@/components/ui/page-title";
+import { SendStatementLineButton } from "@/components/commission/send-statement-line-button";
+import type { StatementLineState } from "@/lib/commission-statement-line";
 
 /** 「予定」のまま残っている業務の件数・金額（支払い前の確認用） */
 export interface PendingHourly {
@@ -30,12 +32,16 @@ function monthOptions(): { value: string; label: string }[] {
   return opts;
 }
 
-export function StatementClient({ statements, month, pendingHourly, payDays }: {
+export function StatementClient({ statements, month, pendingHourly, payDays, lineStates, sentIds }: {
   statements: TrainerStatement[];
   month: string;
   pendingHourly?: PendingHourly;
   /** 担当者id → 支払日（月末じめ翌月のこの日）。人によって違う */
   payDays?: Record<string, number>;
+  /** LINE で明細を送れるか（担当者id → ok／noLine／noLogin） */
+  lineStates?: Record<string, StatementLineState>;
+  /** もう「明細を送った」の印がある担当者の id */
+  sentIds?: string[];
 }) {
   const router = useRouter();
   const options = useMemo(() => monthOptions(), []);
@@ -124,10 +130,10 @@ export function StatementClient({ statements, month, pendingHourly, payDays }: {
               e.adjustmentLines.length > 0 && "調整",
             ].filter((v): v is string => !!v);
             return (
+            <div key={e.memberId} className="bg-white rounded-2xl border border-gray-200">
             <Link
-              key={e.memberId}
               href={`/commissions/statement/print?member=${e.memberId}&month=${month}`}
-              className="flex items-center gap-3 bg-white rounded-2xl border border-gray-200 p-4 hover:border-blue-300 hover:shadow-sm transition group"
+              className="flex items-center gap-3 p-4 hover:bg-gray-50 transition group"
             >
               <div className="w-10 h-10 bg-blue-100 rounded-xl flex items-center justify-center flex-shrink-0">
                 <FileText size={18} className="text-blue-600" />
@@ -154,6 +160,17 @@ export function StatementClient({ statements, month, pendingHourly, payDays }: {
               </div>
               <ChevronRight size={16} className="text-gray-400 group-hover:text-blue-500 transition flex-shrink-0" />
             </Link>
+            {/* 明細を LINE で送る（文＋PDFのリンク）。払う額がある人だけ */}
+            {(e.payable > 0 || e.total > 0) && (
+              <div className="flex items-center justify-end gap-2 px-4 py-2 border-t border-[var(--portal-line)]">
+                <span className="text-[11px] text-gray-500 mr-auto">明細を本人の LINE へ</span>
+                <SendStatementLineButton
+                  memberId={e.memberId} memberName={e.memberName} month={month} payable={e.payable}
+                  state={lineStates?.[e.memberId] ?? "noLine"} sent={!!sentIds?.includes(e.memberId)}
+                />
+              </div>
+            )}
+            </div>
             );
           })}
         </div>

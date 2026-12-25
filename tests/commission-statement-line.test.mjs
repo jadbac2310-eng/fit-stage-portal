@@ -38,3 +38,11 @@ test("年をまたぐ：12月分を1月に送るときは年を付けない。�
   const old = buildStatementLineText({ month: "2025-11", payable: 1, payDate: "2025-12-25", paid: true, today: "2027-01-20", link: "L" });
   assert.match(old, /2025年11月分のコミッション明細/);
 });
+
+test("送れるか：LINE 未連携・通知オフ・ログインなし・送れる", async () => {
+  const { statementLineStateOf } = await jiti.import("../lib/commission-statement-line.ts");
+  assert.equal(statementLineStateOf({ lineUserId: null, email: "a@example.test", authUserId: "u" }), "noLine");
+  assert.equal(statementLineStateOf({ lineUserId: "U1", lineNotify: false, email: "a@example.test", authUserId: "u" }), "noLine");
+  assert.equal(statementLineStateOf({ lineUserId: "U1", email: "a@example.test", authUserId: null }), "noLogin");
+  assert.equal(statementLineStateOf({ lineUserId: "U1", lineNotify: true, email: "a@example.test", authUserId: "u" }), "ok");
+});

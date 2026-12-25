@@ -13,6 +13,13 @@ export const STATEMENT_LINE_STATE_NOTE: Record<Exclude<StatementLineState, "ok">
   noLogin: "ログインなし",
 };
 
+/** その人に LINE で明細を送れるか（箱・明細の一覧・1人ぶんの明細の画面・送る処理で同じ決め方） */
+export function statementLineStateOf(m: { lineUserId?: string | null; lineNotify?: boolean | null; email?: string | null; authUserId?: string | null }): StatementLineState {
+  if (!m.lineUserId || m.lineNotify === false) return "noLine";
+  if (!(m.email && m.authUserId)) return "noLogin";
+  return "ok";
+}
+
 /** 明細の PDF のパス（本人か管理者だけが開ける） */
 export function statementPdfPath(memberId: string, month: string): string {
   return `/commissions/statement/print/pdf?member=${memberId}&month=${month}`;

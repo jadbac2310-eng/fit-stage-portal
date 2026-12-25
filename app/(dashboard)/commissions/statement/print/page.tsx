@@ -19,6 +19,9 @@ import { tieredLessonPricesAll } from "@/lib/session-tiers";
 import { buildTrainerStatements, type StatementLine, type HourlyStatementLine, type AdjustmentStatementLine } from "@/lib/commission-statement";
 import { ISSUER, monthLabel, taxBreakdown } from "@/lib/invoices";
 import { payDateLabel } from "@/lib/commission-pay-date";
+import { SendStatementLineButton } from "@/components/commission/send-statement-line-button";
+import { statementLineStateOf } from "@/lib/commission-statement-line";
+import { getCommissionPayouts } from "@/lib/commission-payouts";
 import { StatementActions } from "./statement-actions";
 import { monthReadStart } from "@/lib/recent-months";
 
@@ -222,6 +225,8 @@ export default async function CommissionStatementPrintPage({
   const stmtNo = statementNumber(month, memberId);
   const pdfHref = `/commissions/statement/print/pdf?member=${memberId}&month=${month}`;
   const pdfFilename = `コミッション明細_${trainer.name}_${month}.pdf`;
+  // もう「明細を送った」の印があるか（LINE で送るボタンの表示用）
+  const statementSent = (await getCommissionPayouts(month)).rows.some((p) => p.memberId === memberId && p.month === month && !!p.statementSentAt);
 
   return (
     <div className="p-4 md:p-6 max-w-2xl mx-auto">
@@ -230,9 +235,17 @@ export default async function CommissionStatementPrintPage({
         <Link href={`/commissions/statement?month=${month}`} className="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-800 transition">
           <ChevronLeft size={15} /> 一覧
         </Link>
-        <StatementActions pdfHref={pdfHref} filename={pdfFilename} />
+        <div className="flex items-center gap-2 flex-wrap justify-end">
+          {(payable > 0 || total > 0) && (
+            <SendStatementLineButton
+              memberId={memberId} memberName={trainer.name} month={month} payable={payable}
+              state={statementLineStateOf(trainer)} sent={statementSent} size="md"
+            />
+          )}
+          <StatementActions pdfHref={pdfHref} filename={pdfFilename} />
+        </div>
       </div>
-      <p className="text-xs text-gray-400 mb-4">下はプレビューです。単価・歩合率は表示されません。「PDF」でダウンロード、「共有」でLINE等に送れます。</p>
+      <p className="text-xs text-gray-400 mb-4">下はプレビューです。単価・歩合率は表示されません。「LINE で送る」は、本人の LINE に文と明細のリンクを送ります。「PDF」でダウンロード、「共有」でファイルを送れます。</p>
 
       {/* 明細本体 */}
       <div className="bg-white rounded-2xl border border-gray-200 p-6 md:p-10 print:border-0 print:p-0 print:rounded-none">
