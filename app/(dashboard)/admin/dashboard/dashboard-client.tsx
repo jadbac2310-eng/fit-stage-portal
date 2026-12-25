@@ -495,7 +495,7 @@ function SalesBreakdown({ entries }: { entries: SalesEntry[] }) {
           {byDate(e.lessons).map((l) => (
             <BreakdownLine key={l.lessonId} compact
               label={`${mdLabel(l.scheduledAt)} ${l.customerName}`}
-              sub={l.kind === "allowance" ? "グローバルチーム統括の手当（月）" : `${l.kind === "lead" ? "グローバルチーム統括 5%・" : l.kind === "acquirer" ? `獲得者 ${l.rate}%・` : l.kind === "coordinator" ? `調整担当 ${l.rate}%・` : ""}${l.course || "コース未設定"}・単価 ${yen(l.fee)}${l.base != null ? `（場所代を引いて ${yen(l.base)}）` : ""}`}
+              sub={l.kind === "allowance" ? "グローバルチーム統括の手当（月）" : `${l.kind === "lead" ? "グローバル担当の特別手当 5%・" : l.kind === "acquirer" ? `獲得者 ${l.rate}%・` : l.kind === "coordinator" ? `お客さま担当 ${l.rate}%・` : ""}${l.course || "コース未設定"}・単価 ${yen(l.fee)}${l.base != null ? `（場所代を引いて ${yen(l.base)}）` : ""}`}
               amount={l.commission} />
           ))}
         </MemberRow>

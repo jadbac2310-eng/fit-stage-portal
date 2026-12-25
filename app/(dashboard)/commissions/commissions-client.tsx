@@ -205,11 +205,11 @@ function SalesTab({ entries, isAdmin, avatarOf }: { entries: SalesEntry[]; isAdm
                               : "bg-gray-100 text-gray-600"
                           )}>
                             {l.kind === "lead" || l.kind === "allowance"
-                              ? tt("統括", "Team lead")
+                              ? tt("グローバル担当", "Global lead")
                               : l.kind === "acquirer"
                               ? tt("獲得者", "Acquirer")
                               : l.kind === "coordinator"
-                              ? tt("調整担当", "Coordinator")
+                              ? tt("お客さま担当", "Client manager")
                               : l.customerType === "corporate" ? tt("法人", "Company") : tt("個人", "Personal")}
                           </span>
                         </td>

@@ -13,7 +13,7 @@ import { logActivity } from "@/lib/activity-logs";
 async function requireOwner(): Promise<{ id: string; name: string }> {
   const me = await getCurrentMember();
   if (!me) throw new ActionError("ログインし直してください");
-  if (!me.isOwner) throw new ActionError("獲得者・調整担当を決められるのは代表だけです");
+  if (!me.isOwner) throw new ActionError("獲得者・お客さま担当を決められるのは代表だけです");
   return { id: me.id, name: me.name };
 }
 
@@ -46,7 +46,7 @@ export async function setCoordinatorAction(customerId: string, memberId: string 
     );
     if (tableMissing(error)) throw new ActionError("表がまだありません（SQL の反映待ち）");
     if (error) throw new ActionError("保存できませんでした");
-    await logActivity({ action: "customer.coordinator", entityType: "customer", entityId: customerId, summary: `調整担当を ${startMonth} から${memberId ? "設定" : "なし"}`, memberId: me.id, memberName: me.name });
+    await logActivity({ action: "customer.coordinator", entityType: "customer", entityId: customerId, summary: `お客さま担当を ${startMonth} から${memberId ? "設定" : "なし"}`, memberId: me.id, memberName: me.name });
     revalidatePath(`/master/customers/${customerId}`); revalidatePath("/commissions");
   });
 }
@@ -58,7 +58,7 @@ export async function deleteCoordinatorAction(customerId: string, rowId: string)
     const sb = createAdminClient();
     const { error } = await sb.from("customer_coordinators").delete().eq("id", rowId).eq("customer_id", customerId);
     if (error) throw new ActionError("保存できませんでした");
-    await logActivity({ action: "customer.coordinator", entityType: "customer", entityId: customerId, summary: "調整担当の履歴を1行消した", memberId: me.id, memberName: me.name });
+    await logActivity({ action: "customer.coordinator", entityType: "customer", entityId: customerId, summary: "お客さま担当の履歴を1行消した", memberId: me.id, memberName: me.name });
     revalidatePath(`/master/customers/${customerId}`); revalidatePath("/commissions");
   });
 }

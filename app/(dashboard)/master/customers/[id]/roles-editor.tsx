@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { setAcquirerAction, setCoordinatorAction, deleteCoordinatorAction } from "./roles-actions";
 
-/** お客様の「獲得者」「調整担当」（2027年1月からの報酬）。代表だけが変えられる。ほかの管理者は見るだけ */
+/** お客様の「獲得者」「お客さま担当」（コードの名前は coordinator のまま）（2027年1月からの報酬）。代表だけが変えられる。ほかの管理者は見るだけ */
 export function RolesEditor({
   customerId, members, acquirerMemberId, coordinators, canEdit, defaultMonth, en,
 }: {
@@ -49,7 +49,7 @@ export function RolesEditor({
       </div>
 
       <div>
-        <p className="text-xs text-gray-500 mb-1">{t("調整担当（5%。月ごとに変えられる）", "Coordinator (5%, can change by month)")}</p>
+        <p className="text-xs text-gray-500 mb-1">{t("お客さま担当（5%。月100本を超えた月は出張10%・店舗8%。月ごとに変えられる）", "Client manager (5%; 10% mobile / 8% studio in months over 100 sessions; can change by month)")}</p>
         {coordinators.length === 0
           ? <p className="text-gray-400">{t("まだ決まっていません", "Not set")}</p>
           : (

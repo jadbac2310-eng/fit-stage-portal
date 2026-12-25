@@ -30,7 +30,7 @@ const EXACT: Record<string, string> = {
   "パラメータが不正です": "Invalid request.",
   "顧客が見つかりません": "Client not found.",
   "レッスンが見つかりません。画面を読み込み直してください": "Lesson not found. Please reload the page.",
-  "獲得者・調整担当を決められるのは代表だけです": "Only the owner can set the acquirer and coordinator.",
+  "獲得者・お客さま担当を決められるのは代表だけです": "Only the owner can set the acquirer and client manager.",
   "始める月を選んでください": "Please choose the starting month.",
   "契約管理を使えるのは代表だけです": "Only the owner can use contract management.",
   "契約の状態を選んでください": "Please choose the contract status.",

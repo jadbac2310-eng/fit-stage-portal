@@ -142,22 +142,25 @@ test("サムの条件：本人が担当した回が月4回未満なら、調整�
   assert.equal(agg.ownCounts["sam|2027-01"], 2);
 });
 
-test("達成：月40本以上が3か月続いたら翌月から 出張10%・店舗8%（獲得者がいないお客様だけ）。40本未満が3か月で戻る", () => {
+test("達成：お客さま担当は、月100本を超えた月だけ 出張10%・店舗8%（獲得者がいないお客様だけ。2026-12-25）", () => {
   const s = R.DEFAULT_ROLE_SETTINGS;
-  const counts = { "2027-01": 40, "2027-02": 45, "2027-03": 41, "2027-04": 10, "2027-05": 50, "2027-06": 1, "2027-07": 2, "2027-08": 3 };
-  const st = R.boostStates(counts, "2027-09", s);
+  assert.equal(s.boostCount, 100);
+  const counts = { "2027-01": 99, "2027-02": 100, "2027-03": 150, "2027-04": 10, "2027-05": 120 };
+  const st = R.boostStates(counts, "2027-06", s);
   assert.deepEqual(
-    ["2027-01", "2027-02", "2027-03", "2027-04", "2027-05", "2027-06", "2027-07", "2027-08", "2027-09"].map((m) => st[m]),
-    [false, false, false, true, true, true, true, true, false],
+    ["2027-01", "2027-02", "2027-03", "2027-04", "2027-05", "2027-06"].map((m) => st[m]),
+    [false, true, true, false, true, false],
   );
-  const coordCounts = { "sam|2027-01": 40, "sam|2027-02": 40, "sam|2027-03": 40 };
-  const r = roles({ coordinators: [{ customerId: "a", memberId: "sam", startMonth: "2027-01" }], coordCounts });
+  const r = roles({ coordinators: [{ customerId: "a", memberId: "aimi2", startMonth: "2027-01" }], coordCounts: { "aimi2|2027-04": 100 } });
   const apr = (o) => L({ scheduledAt: "2027-04-10T03:00:00Z", ...o });
-  assert.equal(pay(sales([apr({})], ctx({ roles: r }), "2027-04"), "sam"), 990);
-  assert.equal(pay(sales([apr({ deliveryMode: "store" })], ctx({ roles: r }), "2027-04"), "sam"), R.pct(9900, 8));
+  assert.equal(pay(sales([apr({})], ctx({ roles: r }), "2027-04"), "aimi2"), 990);
+  assert.equal(pay(sales([apr({ deliveryMode: "store" })], ctx({ roles: r }), "2027-04"), "aimi2"), R.pct(9900, 8));
+  // 100本に届かない月は 5%
+  const r99 = roles({ coordinators: [{ customerId: "a", memberId: "aimi2", startMonth: "2027-01" }], coordCounts: { "aimi2|2027-04": 99 } });
+  assert.equal(pay(sales([apr({})], ctx({ roles: r99 }), "2027-04"), "aimi2"), 495);
   // 獲得者がいるお客様は 5% のまま
-  const r2 = { ...r, acquirerByCustomer: { a: "aimi" } };
-  assert.equal(pay(sales([apr({})], ctx({ roles: r2 }), "2027-04"), "sam"), 495);
+  const r2 = { ...r, acquirerByCustomer: { a: "someone" } };
+  assert.equal(pay(sales([apr({})], ctx({ roles: r2 }), "2027-04"), "aimi2"), 495);
 });
 
 test("調整本数は、調整担当として付いているお客様の、ほかのトレーナーの回（体験も数える）", () => {

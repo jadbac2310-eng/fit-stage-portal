@@ -32,7 +32,7 @@ export interface RoleSettings {
   venueThreshold60: number;     // 場所代の基準（円）
   venueThreshold90: number;     // 90分レッスンの場所代の基準（円）
   boostCount: number;           // 達成の本数（月）
-  boostMonths: number;          // 達成・戻りの連続月数
+  boostMonths: number;          // 使わない（2026-12-25 から、その月の本数だけで決める）
   acquirerLapseMonths: number;  // レッスンが無い月が何か月続いたら獲得者を外すか
 }
 
@@ -46,7 +46,7 @@ export const DEFAULT_ROLE_SETTINGS: RoleSettings = {
   onlineTrainerRate: 70,
   venueThreshold60: 2000,
   venueThreshold90: 3000,
-  boostCount: 40,
+  boostCount: 100,
   boostMonths: 3,
   acquirerLapseMonths: 3,
 };
@@ -185,25 +185,13 @@ export function prevMonth(m: string): string {
 }
 
 /**
- * 調整担当の「達成後」の月ごとの状態（NEW_RULES_FROM_MONTH から untilMonth まで）。
- * 月の調整本数が boostCount 以上の月が boostMonths か月続いたら、翌月から達成後。
- * 達成後に boostCount 未満の月が boostMonths か月続いたら、翌月から通常に戻る。
+ * お客さま担当（コードの名前は coordinator）の「達成後」の月ごとの状態（NEW_RULES_FROM_MONTH から untilMonth まで）。
+ * その月の本数が boostCount 以上なら、その月だけ達成後（2026-12-25 尚樹「40本縛りなしで。100本にしよ」→「月100本を超えた月だけ上がる」。
+ * 3か月続く・3か月で戻る、の決まりはやめた。boostMonths は使わない）。本数はオンラインの回も数える（同日 尚樹「数える」）。
  */
 export function boostStates(counts: Record<string, number>, untilMonth: string, s: RoleSettings): Record<string, boolean> {
   const out: Record<string, boolean> = {};
-  let boosted = false;
-  let streak = 0;
-  for (const m of monthRange(NEW_RULES_FROM_MONTH, untilMonth)) {
-    out[m] = boosted;
-    const reached = (counts[m] ?? 0) >= s.boostCount;
-    if (!boosted) {
-      streak = reached ? streak + 1 : 0;
-      if (streak >= s.boostMonths) { boosted = true; streak = 0; }
-    } else {
-      streak = reached ? 0 : streak + 1;
-      if (streak >= s.boostMonths) { boosted = false; streak = 0; }
-    }
-  }
+  for (const m of monthRange(NEW_RULES_FROM_MONTH, untilMonth)) out[m] = (counts[m] ?? 0) >= s.boostCount;
   return out;
 }
 
