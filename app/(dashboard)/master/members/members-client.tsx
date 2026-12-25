@@ -7,7 +7,7 @@ import { useSubmitLock } from "@/lib/use-submit-lock";
 import {
   Plus, Pencil, Trash2, X, Mail, Briefcase, StickyNote,
   Camera, User, Lock, Eye, EyeOff, KeyRound, ShieldCheck, Receipt, Crown, BellRing, CalendarClock, Cake, Languages,
-  MapPin, Clock, Home, IdCard, Search,
+  MapPin, Clock, Home, IdCard, Search, ChevronDown, Copy, Check, Landmark,
 } from "lucide-react";
 import { Member } from "@/lib/members";
 import { BANK_ACCOUNT_TYPES, type MemberPrivate } from "@/lib/member-private-types";
@@ -689,7 +689,11 @@ function MemberForm({
 // ─── 担当者カード ─────────────────────────────────────
 function MemberCard({ member, isAdmin, currentMemberId, privateValues, quick, showQuick, canEditQuick }: { member: Member; isAdmin: boolean; currentMemberId?: string; privateValues?: MemberPrivate; quick?: MemberQuickInfo; showQuick?: boolean; canEditQuick?: boolean }) {
   const router = useRouter();
+  const t = useT();
   const [editing, setEditing] = useState(false);
+  const [detail, setDetail] = useState(false);
+  // 詳細（口座・住所など）を開けるのは、管理者と本人だけ（ほかの人には中身が渡っていない）
+  const canSeeDetail = isAdmin || member.id === currentMemberId;
   const { locked: deleting, run: runDelete } = useSubmitLock();
   const boundUpdate = updateMemberAction.bind(null, member.id);
 
@@ -780,12 +784,24 @@ function MemberCard({ member, isAdmin, currentMemberId, privateValues, quick, sh
       </div>
 
       {showQuick && <QuickInfoBox member={member} info={quick} canEdit={!!canEditQuick} />}
+      {canSeeDetail && detail && <MemberDetailBox member={member} priv={privateValues} />}
 
-      <div className="flex items-center px-4 pb-3">
+      <div className="flex items-center gap-2 px-4 pb-3">
+        {canSeeDetail && (
+          <button
+            type="button"
+            onClick={() => setDetail((v) => !v)}
+            aria-expanded={detail}
+            className="flex items-center gap-1.5 text-xs text-white font-semibold bg-blue-600 hover:bg-blue-700 px-3 py-1.5 rounded-lg transition whitespace-nowrap"
+          >
+            <ChevronDown size={12} className={cn("transition-transform", detail && "rotate-180")} />
+            {detail ? t("詳細を閉じる", "Hide details") : t("詳細", "Details")}
+          </button>
+        )}
         {(isAdmin || member.id === currentMemberId) && (
           <button
             onClick={() => setEditing(true)}
-            className="flex items-center gap-1.5 text-xs text-gray-600 hover:text-blue-600 font-medium bg-gray-50 hover:bg-blue-50 border border-gray-200 hover:border-blue-300 px-3 py-1.5 rounded-lg transition"
+            className="flex items-center gap-1.5 text-xs text-gray-600 hover:text-blue-600 font-medium bg-gray-50 hover:bg-blue-50 border border-gray-200 hover:border-blue-300 px-3 py-1.5 rounded-lg transition whitespace-nowrap"
           >
             <Pencil size={11} /> 編集
           </button>
@@ -794,12 +810,89 @@ function MemberCard({ member, isAdmin, currentMemberId, privateValues, quick, sh
           <button
             onClick={handleDelete}
             disabled={deleting}
-            className="flex items-center gap-1.5 text-xs text-red-500 hover:text-red-600 disabled:text-red-400 font-medium bg-red-50 hover:bg-red-100 border border-red-300 px-3 py-1.5 rounded-lg transition ml-auto"
+            className="flex items-center gap-1.5 text-xs text-red-500 hover:text-red-600 disabled:text-red-400 font-medium bg-red-50 hover:bg-red-100 border border-red-300 px-3 py-1.5 rounded-lg transition ml-auto whitespace-nowrap"
           >
             {deleting ? <><Spinner size={11} /> 削除中...</> : <><Trash2 size={11} /> 削除</>}
           </button>
         )}
       </div>
+    </div>
+  );
+}
+
+// ─── 詳細（住所・電話・口座。2026-12-25 尚樹「振り込みにも使うから、詳細を押したら口座も見られるように」）───
+// 渡ってくるのは、管理者には全員の分、ほかの人には自分の分だけ（page.tsx）。受付の担当にも、ほかの人の分は渡らない。
+function CopyButton({ text, label }: { text: string; label: string }) {
+  const t = useT();
+  const [done, setDone] = useState(false);
+  return (
+    <button
+      type="button"
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(text);
+          setDone(true);
+          setTimeout(() => setDone(false), 1500);
+        } catch { /* コピーできない端末では何もしない（字は長押しで写せる） */ }
+      }}
+      className="flex-shrink-0 inline-flex items-center gap-1 text-[11px] text-blue-600 hover:text-blue-800 border border-gray-200 bg-white px-2 py-1 rounded-md"
+      aria-label={label}
+    >
+      {done ? <><Check size={11} />{t("コピーしました", "Copied")}</> : <><Copy size={11} />{t("コピー", "Copy")}</>}
+    </button>
+  );
+}
+
+function MemberDetailBox({ member, priv }: { member: Member; priv?: MemberPrivate }) {
+  const t = useT();
+  const empty = <span className="text-gray-300">{t("未入力", "Not set")}</span>;
+  const row = "flex items-start gap-2 text-xs leading-relaxed";
+  const label = "flex-shrink-0 w-[5.5rem] text-gray-500";
+  const val = "flex-1 min-w-0 text-gray-900 [overflow-wrap:anywhere] select-all";
+  const hasBank = !!(priv?.bankName || priv?.bankBranch || priv?.bankAccountNumber || priv?.bankAccountHolder);
+  // 振込の画面に貼りやすいよう、口座をひとまとめにした文
+  const bankText = [
+    [priv?.bankName, priv?.bankBranch].filter(Boolean).join(" "),
+    [priv?.bankAccountType, priv?.bankAccountNumber].filter(Boolean).join(" "),
+    priv?.bankAccountHolder,
+  ].filter(Boolean).join("\n");
+  const address = [priv?.postalCode ? `〒${priv.postalCode}` : "", priv?.address].filter(Boolean).join(" ");
+  return (
+    <div className="mx-4 mb-3 rounded-lg border border-[var(--portal-line)] bg-white px-3 py-2.5 space-y-3">
+      <div className="space-y-1">
+        <p className="text-xs font-bold text-gray-900 flex items-center gap-1.5"><Landmark size={12} />{t("振込先の口座", "Bank account")}</p>
+        {hasBank ? (
+          <>
+            <div className={row}><span className={label}>{t("銀行・支店", "Bank / branch")}</span><span className={val}>{[priv?.bankName, priv?.bankBranch].filter(Boolean).join(" ") || empty}</span></div>
+            <div className={row}><span className={label}>{t("種類", "Type")}</span><span className={val}>{priv?.bankAccountType || empty}</span></div>
+            <div className={row}>
+              <span className={label}>{t("口座番号", "Number")}</span>
+              <span className={cn(val, "font-bold tracking-wider")}>{priv?.bankAccountNumber || empty}</span>
+              {priv?.bankAccountNumber && <CopyButton text={priv.bankAccountNumber} label={t("口座番号をコピー", "Copy account number")} />}
+            </div>
+            <div className={row}>
+              <span className={label}>{t("名義", "Holder")}</span>
+              <span className={val}>{priv?.bankAccountHolder || empty}</span>
+              {priv?.bankAccountHolder && <CopyButton text={priv.bankAccountHolder} label={t("名義をコピー", "Copy holder name")} />}
+            </div>
+            <div className="pt-0.5"><CopyButton text={bankText} label={t("口座をまとめてコピー", "Copy all bank details")} /> <span className="text-[11px] text-gray-400">{t("銀行・支店・種類・番号・名義をまとめて", "bank, branch, type, number and holder")}</span></div>
+          </>
+        ) : (
+          <p className="text-xs text-gray-400">{t("口座はまだ入っていません（「編集」から入れられます）", "No bank account yet (add it from Edit).")}</p>
+        )}
+      </div>
+      <div className="space-y-1 border-t border-gray-100 pt-2.5">
+        <p className="text-xs font-bold text-gray-900 flex items-center gap-1.5"><Lock size={12} />{t("連絡先など", "Contact details")}</p>
+        <div className={row}><span className={label}>{t("住所", "Address")}</span><span className={val}>{address || empty}</span></div>
+        <div className={row}>
+          <span className={label}>{t("電話番号", "Phone")}</span>
+          <span className={val}>{priv?.phone ? <a href={`tel:${priv.phone.replace(/[^0-9+]/g, "")}`} className="text-blue-600 underline">{priv.phone}</a> : empty}</span>
+        </div>
+        <div className={row}><span className={label}>{t("メール", "Email")}</span><span className={val}>{member.email || empty}</span></div>
+        <div className={row}><span className={label}>{t("生年月日", "Birth date")}</span><span className={val}>{member.birthDate ? member.birthDate.replace(/-/g, "/") : empty}</span></div>
+        <div className={row}><span className={label}>{t("インボイス", "Invoice no.")}</span><span className={val}>{member.invoiceNumber || <span className="text-gray-400">{t("なし", "None")}</span>}</span></div>
+      </div>
+      <p className="text-[11px] text-gray-400">{t("この詳細は、管理者と本人だけに見えます。", "Only admins and the person themselves can see these details.")}</p>
     </div>
   );
 }
