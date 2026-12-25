@@ -236,9 +236,9 @@ const sctx = (o = {}) => ctx({ members: samMembers, ...o });
 const DAKIN = T.GLOBAL_LEAD_65_CUSTOMER_IDS[0];
 const LD = (o) => L({ customerId: DAKIN, ...o });
 
-test("統括が自分で担当した、場所代のかからない回は65%（店舗・レンタルジム・オンラインは対象外）", () => {
-  assert.equal(C.resolveLessonTrainerPay(SAM, LD({ trainerMemberId: SAM, amount: 9300 }), sctx()).amount, 6045);
-  assert.equal(C.resolveLessonTrainerPay(SAM, LD({ trainerMemberId: SAM, amount: 9300, deliveryMode: "store" }), sctx()).amount, 6045); // 場所の入っていない回も、場所代0円なら65%
+test("統括が自分で担当した、場所代のかからない回は60%（店舗・レンタルジム・オンラインは対象外。2026-12-25 に 65%→60%＋5%）", () => {
+  assert.equal(C.resolveLessonTrainerPay(SAM, LD({ trainerMemberId: SAM, amount: 9300 }), sctx()).amount, 5580);
+  assert.equal(C.resolveLessonTrainerPay(SAM, LD({ trainerMemberId: SAM, amount: 9300, deliveryMode: "store" }), sctx()).amount, 5580); // 場所の入っていない回も、場所代0円なら60%
   assert.equal(C.resolveLessonTrainerPay(SAM, LD({ trainerMemberId: SAM, amount: 9900, storeId: "st", deliveryMode: "store" }), sctx()).amount, 4455);
   assert.equal(C.resolveLessonTrainerPay(SAM, LD({ trainerMemberId: SAM, amount: 9900, rentalGymId: "g", rentalGymFee: 1500 }), sctx()).amount, 4455);
   // 12月までの回は今までどおり
@@ -249,10 +249,11 @@ test("統括が自分で担当した、場所代のかからない回は65%（�
   assert.equal(C.resolveLessonTrainerPay("luke", L({ amount: 9300 }), sctx()).amount, 4185);
 });
 
-test("統括が自分で担当した65%の回には、本人の調整担当の5%を重ねない。ほかの人の回には付く", () => {
-  const c = sctx({ roles: roles({ coordinators: [{ customerId: DAKIN, memberId: SAM, startMonth: "2027-01" }] }) });
-  const e = sales([LD({ trainerMemberId: SAM, amount: 9300 }), LD({ trainerMemberId: "luke", amount: 9300 })], c);
-  assert.equal(pay(e, SAM, "coordinator"), 465);
+test("サムが Dakin さんの調整担当なら、本人の回もほかの人の回も調整担当の5%（統括の5%とは重ねない）", () => {
+  const c = tctx({ roles: roles({ coordinators: [{ customerId: DAKIN, memberId: SAM, startMonth: "2027-01" }] }) });
+  const e = sales([LD({ trainerMemberId: SAM, amount: 9300 }), LD({ trainerMemberId: FUJI, amount: 9300 })], c);
+  assert.equal(pay(e, SAM, "coordinator"), 930);
+  assert.equal(pay(e, SAM, "lead"), 0);
 });
 
 test("統括の手当は2027年1月から毎月1万円（12月は無し）", () => {
@@ -283,8 +284,9 @@ test("ほかのトレーナー（藤島さん）は英語のお客さまの回�
   assert.equal(pay(sales([L({ trainerMemberId: FUJI, customerId: "en" })], tctx()), SAM, "lead"), 495);
 });
 
-test("サム本人の Dakin さんの65%の回と、サムが調整担当のお客さまには、統括の5%を重ねない", () => {
-  assert.equal(pay(sales([LD({ trainerMemberId: SAM, amount: 9300 })], tctx()), SAM, "lead"), 0);
+test("サム本人の Dakin さんの回（60%）にも統括の5%が付く。サムが調整担当のお客さまには重ねない", () => {
+  assert.equal(pay(sales([LD({ trainerMemberId: SAM, amount: 9300 })], tctx()), SAM, "lead"), 465);
+  assert.equal(pay(sales([LD({ trainerMemberId: FUJI, amount: 9300 })], tctx()), SAM, "lead"), 465); // ほかのトレーナーの Dakin さんの回も5%
   assert.equal(pay(sales([L({ trainerMemberId: SAM, customerId: "en" })], tctx()), SAM, "lead"), 495); // ほかの英語のお客さまは 45%＋5%
   const c = tctx({ roles: roles({ coordinators: [{ customerId: "en", memberId: SAM, startMonth: "2027-01" }] }) });
   assert.equal(pay(sales([L({ trainerMemberId: FUJI, customerId: "en" })], c), SAM, "lead"), 0);
@@ -305,7 +307,7 @@ test("統括の5%は体験レッスンにも付く（外国人スタッフの体
   assert.equal(lead([TL({ scheduledAt: "2026-12-20T03:00:00Z" })]), 0); // 12月の体験には付けない
 });
 
-test("Mai&Kai さんの回も、サム本人なら65%", () => {
+test("Mai&Kai さんの回も、サム本人なら60%（＋統括の5%）", () => {
   const MAI = T.GLOBAL_LEAD_65_CUSTOMER_IDS[1];
-  assert.equal(C.resolveLessonTrainerPay(SAM, L({ customerId: MAI, trainerMemberId: SAM, amount: 9300 }), sctx()).amount, 6045);
+  assert.equal(C.resolveLessonTrainerPay(SAM, L({ customerId: MAI, trainerMemberId: SAM, amount: 9300 }), sctx()).amount, 5580);
 });

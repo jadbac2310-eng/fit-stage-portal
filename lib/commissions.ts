@@ -316,7 +316,7 @@ function onlineRateFor(memberId: string, ctx: Pick<CommissionContext, "members" 
 }
 
 /**
- * 統括（サム）が自分で担当した、場所代のかからない回か（2027年1月から 65%。Dakin さんの回だけ）。
+ * 統括（サム）が自分で担当した、場所代のかからない回か（2027年1月から 60%＋統括の5%。Dakin さんの回だけ）。
  * ご自宅・出張など：店舗・レンタルジム・オンラインではなく、場所代（店舗・レンタルジム・FCT・アヴニール）も0円。
  * FCT 経由のお客さま・組み合わせの決まり（率・固定額）がある回・研修中は対象外。
  */
@@ -403,7 +403,7 @@ export function resolveLessonTrainerPay(
   }
   // 2027年1月からの回は、料金から場所代が基準を超えた分を引いてから割合をかける
   const fee = resolveLessonFee(lesson, ctx);
-  // 統括（サム）が自分で担当した、場所代のかからない回は 65%（交通費込み。2026-12-23 尚樹）
+  // 統括（サム）が自分で担当した、場所代のかからない回は 60%（交通費込み。統括の5%は別に付く。2026-12-25 尚樹）
   if (isLeadOwnNoVenueLesson(memberId, lesson, ctx)) return { amount: pct(fee, GLOBAL_LEAD_OWN_NO_VENUE_RATE * 100), fixed: false };
   const payFee = isNewRulesDate(lesson.scheduledAt) ? newRulesBase(lesson, fee, ctx) : fee;
   return resolveTrainerPay(memberId, lesson.customerId, payFee, ctx, lesson.scheduledAt);
@@ -606,7 +606,6 @@ export function buildSalesEntries(
         const fctCustomer = ctx.customers.some((c) => c.id === l.customerId && isFctCustomer(c));
         const byTeam = !!l.trainerMemberId && GLOBAL_TEAM_TRAINER_IDS.includes(l.trainerMemberId);
         if (fctCustomer || !(byTeam || englishIds.has(l.customerId))) continue;
-        if (l.trainerMemberId === leadId && isLeadOwnNoVenueLesson(leadId, l, ctx)) continue; // Dakin さんの 65% に込み
         if (ctx.roles && coordinatorFor(l.customerId, month, ctx.roles) === leadId) continue; // 調整担当の5%と二重にしない
         comm = pct(newRulesBase(l, fee, ctx), GLOBAL_LEAD_RATE * 100);
       } else {
@@ -671,8 +670,6 @@ export function buildSalesEntries(
       const base = newRulesBase(l, fee, ctx);
       for (const r of rolePaysForLesson({ customerId: l.customerId, scheduledAt: l.scheduledAt, place: placeOf(l), base }, ctx.roles)) {
         if (r.amount <= 0 || isOwnerMember(r.memberId, ctx)) continue;
-        // 統括が自分で担当した場所代のかからない回は 65% に込みなので、本人の調整担当の分は付けない
-        if (r.kind === "coordinator" && r.memberId === l.trainerMemberId && isLeadOwnNoVenueLesson(r.memberId, l, ctx)) continue;
         const entry = ensureEntry(r.memberId, memberName.get(r.memberId) ?? r.memberId);
         entry.lessons.push({
           lessonId: `${r.kind}-${l.id}`, customerName: l.customerName, customerType: customerTypeMap[l.customerId] ?? "individual",
