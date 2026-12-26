@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { getMembers, getCurrentMember } from "@/lib/members";
 import { getMemberPrivateMap } from "@/lib/member-private";
 import { getMemberContracts } from "@/lib/member-contracts";
+import { getContractFilesMap } from "@/lib/member-contract-files";
 import { jstToday } from "@/lib/member-contracts-types";
 import { ContractsClient, type ContractRow } from "./contracts-client";
 
@@ -16,9 +17,10 @@ export default async function ContractsPage() {
   if (!me?.isOwner) notFound();
 
   const members = (await getMembers()).filter((m) => !m.isOwner);
-  const [{ ready, map }, priv] = await Promise.all([
+  const [{ ready, map }, priv, files] = await Promise.all([
     getMemberContracts(),
     getMemberPrivateMap(members.map((m) => m.id)),
+    getContractFilesMap(),
   ]);
   const rows: ContractRow[] = members.map((m) => ({
     memberId: m.id,
@@ -30,6 +32,7 @@ export default async function ContractsPage() {
     trainingPay: m.trainingPay,
     privateInfo: priv[m.id],
     contract: map[m.id],
+    files: files.map[m.id] ?? [],
   }));
-  return <ContractsClient rows={rows} ready={ready} today={jstToday()} />;
+  return <ContractsClient rows={rows} ready={ready} filesReady={files.ready} today={jstToday()} />;
 }

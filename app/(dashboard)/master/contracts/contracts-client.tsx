@@ -10,7 +10,10 @@ import {
   APPENDIX_TYPES, CONTRACT_STATUSES, NATIONALITIES, WORK_RESTRICTIONS,
   labelOf, contractAlerts, contractSortKey,
 } from "@/lib/member-contracts-types";
-import { saveContractAction } from "./actions";
+import { type ContractFile, CONTRACT_FILE_KINDS, matchContractFile, formatSize } from "@/lib/member-contract-files-types";
+import {
+  saveContractAction, uploadContractFileAction, updateContractFileAction, deleteContractFileAction, openContractFileAction,
+} from "./actions";
 
 export interface ContractRow {
   memberId: string;
@@ -22,6 +25,7 @@ export interface ContractRow {
   trainingPay?: number;
   privateInfo?: MemberPrivate;
   contract?: MemberContract;
+  files: ContractFile[];
 }
 
 const TONE: Record<string, string> = {
@@ -44,8 +48,9 @@ function trainingText(r: ContractRow, today: string): string {
   return ended ? `終了（${day(r.trainingFrom)}〜${day(r.trainingUntil)}）` : `研修中（${day(r.trainingFrom)}から）`;
 }
 
-export function ContractsClient({ rows, ready, today }: { rows: ContractRow[]; ready: boolean; today: string }) {
-  const [editing, setEditing] = useState<ContractRow | null>(null);
+export function ContractsClient({ rows, ready, filesReady, today }: { rows: ContractRow[]; ready: boolean; filesReady: boolean; today: string }) {
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const editing = editingId ? rows.find((r) => r.memberId === editingId) ?? null : null;
   const sorted = useMemo(
     () => [...rows].sort((a, b) => contractSortKey(a.contract, today) - contractSortKey(b.contract, today) || a.name.localeCompare(b.name, "ja")),
     [rows, today],
@@ -59,6 +64,8 @@ export function ContractsClient({ rows, ready, today }: { rows: ContractRow[]; r
   return (
     <div className="p-4 md:p-6 max-w-4xl mx-auto pb-10 space-y-4">
       <PageTitle title="契約管理" sub="トレーナー・スタッフごとの業務委託契約。見られるのは代表だけです。" />
+
+      <BulkUpload rows={rows} filesReady={filesReady} />
 
       {!ready && (
         <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
@@ -80,7 +87,7 @@ export function ContractsClient({ rows, ready, today }: { rows: ContractRow[]; r
             <li key={r.memberId}>
               <button
                 type="button"
-                onClick={() => setEditing(r)}
+                onClick={() => setEditingId(r.memberId)}
                 className={cn(
                   "w-full text-left rounded-xl border bg-white px-4 py-3 shadow-sm hover:shadow transition",
                   alerts.length > 0 ? "border-red-300 bg-red-50/60" : "border-gray-200",
@@ -91,6 +98,11 @@ export function ContractsClient({ rows, ready, today }: { rows: ContractRow[]; r
                   <StatusBadge status={c?.status ?? "preparing"} />
                   {c?.appendixType && <span className="text-xs text-gray-500">別紙：{labelOf(APPENDIX_TYPES, c.appendixType)}</span>}
                   {!c && <span className="text-xs text-gray-400">まだ入力していません</span>}
+                  {r.files.length > 0 && (
+                    <span className="text-xs text-gray-600 whitespace-nowrap">
+                      PDF {r.files.length}{r.files.some((f) => f.kind === "signed") ? "（署名ずみあり）" : ""}
+                    </span>
+                  )}
                   <span className="ml-auto text-xs text-gray-500 whitespace-nowrap">
                     {c?.signedOn ? `締結 ${day(c.signedOn)}` : c?.gmoSentOn ? `送信 ${day(c.gmoSentOn)}` : ""}
                   </span>
@@ -112,7 +124,7 @@ export function ContractsClient({ rows, ready, today }: { rows: ContractRow[]; r
         })}
       </ul>
 
-      {editing && <EditDialog row={editing} ready={ready} today={today} onClose={() => setEditing(null)} />}
+      {editing && <EditDialog key={editing.memberId} row={editing} ready={ready} filesReady={filesReady} today={today} onClose={() => setEditingId(null)} />}
     </div>
   );
 }
@@ -124,7 +136,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   return <label className="block"><span className={labelCls}>{label}</span>{children}</label>;
 }
 
-function EditDialog({ row, ready, today, onClose }: { row: ContractRow; ready: boolean; today: string; onClose: () => void }) {
+function EditDialog({ row, ready, filesReady, today, onClose }: { row: ContractRow; ready: boolean; filesReady: boolean; today: string; onClose: () => void }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
@@ -175,6 +187,9 @@ function EditDialog({ row, ready, today, onClose }: { row: ContractRow; ready: b
             <input type="date" className={input} value={c.signedOn ?? ""} onChange={(e) => set("signedOn", str(e.target.value))} />
           </Field>
         </div>
+
+        <ContractFiles row={row} filesReady={filesReady}
+          onSigned={() => setC((p) => ({ ...p, status: "signed", signedOn: p.signedOn ?? today }))} />
 
         <Field label="足りない情報（本人にも見えます）">
           <textarea rows={2} className={input} value={c.missingInfo ?? ""} onChange={(e) => set("missingInfo", e.target.value)} placeholder="例：口座、在留カードの写真" />
@@ -246,6 +261,185 @@ function EditDialog({ row, ready, today, onClose }: { row: ContractRow; ready: b
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** 1分だけ使える URL を受け取って、別のタブで開く（iPhone で止められないよう、先にタブを開いておく） */
+async function openFile(id: string, setError: (s: string) => void) {
+  const w = window.open("", "_blank");
+  const r = await openContractFileAction(id);
+  if (!r.ok) { w?.close(); setError(r.error); return; }
+  if (w) w.location.href = r.url; else window.location.assign(r.url);
+}
+
+const dateText = (iso: string) => iso.slice(0, 10).replaceAll("-", "/");
+
+function ContractFiles({ row, filesReady, onSigned }: { row: ContractRow; filesReady: boolean; onSigned: () => void }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [error, setError] = useState("");
+  const [kind, setKind] = useState<string>("draft");
+  const [file, setFile] = useState<File | null>(null);
+  const [inputKey, setInputKey] = useState(0);
+
+  const run = (fn: () => Promise<{ ok: boolean; error?: string }>) => {
+    setError("");
+    start(async () => {
+      const r = await fn();
+      if (!r.ok) { setError(r.error ?? "できませんでした"); return; }
+      router.refresh();
+    });
+  };
+  const upload = () => {
+    if (!file) { setError("PDF を選んでください"); return; }
+    const fd = new FormData();
+    fd.set("memberId", row.memberId); fd.set("kind", kind); fd.set("file", file);
+    run(async () => {
+      const r = await uploadContractFileAction(fd);
+      if (r.ok) { setFile(null); setInputKey((k) => k + 1); if (kind === "signed") onSigned(); }
+      return r;
+    });
+  };
+
+  return (
+    <div className="rounded-xl border border-gray-200 p-3 space-y-3">
+      <div>
+        <p className="text-sm font-bold text-gray-900">契約書の PDF</p>
+        <p className="text-xs text-gray-500">鍵の付いた保管場所に入ります。見られるのは代表だけです（「本人にも見せる」にした PDF だけ、本人が自分の画面で開けます）。</p>
+      </div>
+      {!filesReady && <p className="text-sm text-amber-800">保管場所がまだありません（SQL の反映待ち）。</p>}
+
+      {row.files.length === 0 ? (
+        <p className="text-sm text-gray-400">まだ入っていません</p>
+      ) : (
+        <ul className="space-y-2">
+          {row.files.map((f) => (
+            <li key={f.id} className="rounded-lg bg-gray-50 px-3 py-2 text-sm">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-bold", f.kind === "signed" ? "bg-emerald-100 text-emerald-800" : "bg-gray-200 text-gray-700")}>
+                  {f.kind === "signed" ? "署名ずみ" : "署名前"}
+                </span>
+                <span className="font-bold text-gray-900 [overflow-wrap:anywhere]">{f.fileName}</span>
+                <span className="text-xs text-gray-500">{dateText(f.uploadedAt)}・{formatSize(f.sizeBytes)}</span>
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-3">
+                <button type="button" onClick={() => openFile(f.id, setError)} className="rounded-lg bg-gray-900 px-3 py-1.5 text-xs font-bold text-white">開く</button>
+                <label className="flex items-center gap-1 text-xs text-gray-700">
+                  <input type="checkbox" checked={f.sharedWithMember} disabled={pending}
+                    onChange={(e) => run(() => updateContractFileAction(f.id, { shared: e.target.checked }))} />
+                  本人にも見せる
+                </label>
+                <select className="rounded border border-gray-300 px-2 py-1 text-xs" value={f.kind} disabled={pending}
+                  onChange={(e) => run(() => updateContractFileAction(f.id, { kind: e.target.value }))}>
+                  {CONTRACT_FILE_KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
+                </select>
+                <button type="button" disabled={pending}
+                  onClick={() => { if (confirm(`「${f.fileName}」を消しますか？（元に戻せません）`)) run(() => deleteContractFileAction(f.id)); }}
+                  className="text-xs text-red-600 hover:underline">消す</button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="flex flex-wrap items-end gap-2 border-t border-gray-100 pt-3">
+        <label className="block">
+          <span className={labelCls}>種類</span>
+          <select className="rounded-lg border border-gray-300 px-2 py-2 text-sm" value={kind} onChange={(e) => setKind(e.target.value)}>
+            {CONTRACT_FILE_KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
+          </select>
+        </label>
+        <label className="block min-w-0 flex-1">
+          <span className={labelCls}>PDF</span>
+          <input key={inputKey} type="file" accept="application/pdf,.pdf" className="block w-full text-sm"
+            onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+        </label>
+        <button type="button" onClick={upload} disabled={pending || !file || !filesReady}
+          className="rounded-lg bg-gray-900 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
+          {pending ? "保存中…" : "入れる"}
+        </button>
+      </div>
+      <p className="text-xs text-gray-500">「署名ずみ」を入れると、契約の状態が「締結済み」になります（締結日が空なら今日の日付）。</p>
+      {error && <p className="text-sm text-red-600">{error}</p>}
+    </div>
+  );
+}
+
+/** PDF をまとめて入れる（ファイル名から人を探す。見つからない分は選ぶ） */
+function BulkUpload({ rows, filesReady }: { rows: ContractRow[]; filesReady: boolean }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [items, setItems] = useState<{ file: File; memberId: string; kind: string; state: "" | "done" | "error"; error?: string }[]>([]);
+  const [busy, setBusy] = useState(false);
+  const people = useMemo(() => rows.map((r) => ({ id: r.memberId, name: r.name })), [rows]);
+
+  const pick = (list: FileList | null) => {
+    const files = Array.from(list ?? []);
+    setItems(files.map((file) => ({ file, memberId: matchContractFile(file.name, people)?.id ?? "", kind: "draft", state: "" })));
+  };
+  const setItem = (i: number, patch: Partial<(typeof items)[number]>) =>
+    setItems((p) => p.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+
+  const ready = items.length > 0 && items.every((x) => x.memberId);
+  const uploadAll = async () => {
+    setBusy(true);
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      if (it.state === "done") continue;
+      const fd = new FormData();
+      fd.set("memberId", it.memberId); fd.set("kind", it.kind); fd.set("file", it.file);
+      const r = await uploadContractFileAction(fd);
+      setItem(i, r.ok ? { state: "done" } : { state: "error", error: r.error });
+    }
+    setBusy(false);
+    router.refresh();
+  };
+
+  if (!open) {
+    return (
+      <button type="button" onClick={() => setOpen(true)} disabled={!filesReady}
+        className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-bold text-gray-800 disabled:opacity-50">
+        契約書の PDF をまとめて入れる
+      </button>
+    );
+  }
+  return (
+    <div className="rounded-xl border border-gray-200 bg-white p-4 space-y-3">
+      <div className="flex items-center justify-between">
+        <p className="text-sm font-bold text-gray-900">契約書の PDF をまとめて入れる</p>
+        <button type="button" onClick={() => { setOpen(false); setItems([]); }} className="text-sm text-gray-500">閉じる</button>
+      </div>
+      <p className="text-xs text-gray-500">いくつでも選べます。ファイル名の名前から、だれの契約書かを自動で選びます（違うときは直してください）。入れた PDF は代表だけが見られます。</p>
+      <input type="file" multiple accept="application/pdf,.pdf" className="block w-full text-sm" onChange={(e) => pick(e.target.files)} />
+      {items.length > 0 && (
+        <ul className="space-y-2">
+          {items.map((it, i) => (
+            <li key={i} className="rounded-lg bg-gray-50 px-3 py-2 text-sm">
+              <p className="font-bold text-gray-900 [overflow-wrap:anywhere]">{it.file.name}</p>
+              <div className="mt-1 flex flex-wrap items-center gap-2">
+                <select className={cn("rounded border px-2 py-1 text-xs", it.memberId ? "border-gray-300" : "border-red-400 bg-red-50")}
+                  value={it.memberId} disabled={busy || it.state === "done"} onChange={(e) => setItem(i, { memberId: e.target.value })}>
+                  <option value="">だれの契約書か選んでください</option>
+                  {people.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                </select>
+                <select className="rounded border border-gray-300 px-2 py-1 text-xs" value={it.kind} disabled={busy || it.state === "done"}
+                  onChange={(e) => setItem(i, { kind: e.target.value })}>
+                  {CONTRACT_FILE_KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
+                </select>
+                {it.state === "done" && <span className="text-xs font-bold text-emerald-700">入れました</span>}
+                {it.state === "error" && <span className="text-xs text-red-600">{it.error}</span>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {items.length > 0 && (
+        <button type="button" onClick={uploadAll} disabled={busy || !ready}
+          className="rounded-lg bg-gray-900 px-5 py-2 text-sm font-bold text-white disabled:opacity-50">
+          {busy ? "入れています…" : `${items.filter((x) => x.state !== "done").length}つ入れる`}
+        </button>
+      )}
     </div>
   );
 }

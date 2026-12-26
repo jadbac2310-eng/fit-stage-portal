@@ -1,14 +1,18 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getCurrentMember } from "@/lib/members";
-import { runAction, ActionError, type ActionResult } from "@/lib/run-action";
+import { getCurrentMember, getMembers } from "@/lib/members";
+import { runAction, ActionError, localizeError, type ActionResult } from "@/lib/run-action";
 import { logActivity } from "@/lib/activity-logs";
 import { getMemberContract, saveMemberContract } from "@/lib/member-contracts";
 import {
   type MemberContract, isContractStatus, nextContractStatus,
-  APPENDIX_TYPES, NATIONALITIES, WORK_RESTRICTIONS,
+  APPENDIX_TYPES, NATIONALITIES, WORK_RESTRICTIONS, jstToday,
 } from "@/lib/member-contracts-types";
+import { isContractFileKind, CONTRACT_FILE_MAX_BYTES } from "@/lib/member-contract-files-types";
+import {
+  saveContractFile, getContractFile, setContractFileShared, setContractFileKind, deleteContractFile, contractFileUrl,
+} from "@/lib/member-contract-files";
 
 /** 契約管理を直せるのは代表（オーナー）だけ（2026-12-21 尚樹） */
 async function requireOwner(): Promise<{ id: string; name: string }> {
@@ -53,4 +57,81 @@ export async function saveContractAction(input: MemberContract): Promise<ActionR
     await logActivity({ action: "member.contract", entityType: "member", entityId: input.memberId, summary: "契約管理を更新", memberId: me.id, memberName: me.name });
     revalidatePath("/master/contracts"); revalidatePath("/master/members");
   });
+}
+
+// ── 契約書の PDF（2026-12-26 尚樹「契約書もさ、ポータルに保存できない？」） ──
+// 入れる・消す・本人に見せるかを変えるのは代表だけ。開けるのは代表と、「本人にも見せる」にした PDF の本人だけ。
+
+export async function uploadContractFileAction(form: FormData): Promise<ActionResult> {
+  return runAction(async () => {
+    const me = await requireOwner();
+    const memberId = String(form.get("memberId") ?? "");
+    const kind = String(form.get("kind") ?? "draft");
+    const file = form.get("file");
+    if (!memberId) throw new ActionError("だれの契約書かを選んでください");
+    if (!isContractFileKind(kind)) throw new ActionError("署名前か署名ずみかを選んでください");
+    if (!(file instanceof File) || file.size === 0) throw new ActionError("PDF を選んでください");
+    if (file.size > CONTRACT_FILE_MAX_BYTES) throw new ActionError("PDF が大きすぎます（20MBまで）");
+    const bytes = await file.arrayBuffer();
+    // 中身が PDF かを先頭の印で確かめる（名前だけ .pdf の別のファイルを入れない）
+    const head = new TextDecoder().decode(bytes.slice(0, 5));
+    if (head !== "%PDF-") throw new ActionError("PDF のファイルを選んでください");
+    const members = await getMembers();
+    if (!members.some((m) => m.id === memberId)) throw new ActionError("見つかりません。画面を読み込み直してください");
+    const r = await saveContractFile({ memberId, kind, fileName: file.name || "契約書.pdf", bytes, uploadedBy: me.id });
+    if (r.tableMissing) throw new ActionError("保管場所がまだありません（SQL の反映待ち）");
+    if (r.error) throw new ActionError("保存できませんでした");
+    // 署名ずみの PDF を入れたら、契約の状態を「締結済み」にする（締結日が空なら今日）
+    if (kind === "signed") {
+      const prev = await getMemberContract(memberId);
+      if (prev?.status !== "signed" || !prev?.signedOn) {
+        await saveMemberContract({ ...(prev ?? { memberId, status: "preparing" }), memberId, status: "signed", signedOn: prev?.signedOn ?? jstToday() }, me.id);
+      }
+    }
+    await logActivity({ action: "member.contract_file", entityType: "member", entityId: memberId, summary: kind === "signed" ? "署名ずみの契約書を保存" : "契約書（署名前）を保存", memberId: me.id, memberName: me.name });
+    revalidatePath("/master/contracts"); revalidatePath("/master/members");
+  });
+}
+
+export async function updateContractFileAction(id: string, patch: { shared?: boolean; kind?: string }): Promise<ActionResult> {
+  return runAction(async () => {
+    const me = await requireOwner();
+    const f = await getContractFile(id);
+    if (!f) throw new ActionError("見つかりません。画面を読み込み直してください");
+    if (patch.shared !== undefined) {
+      const r = await setContractFileShared(id, !!patch.shared);
+      if (r.error) throw new ActionError("保存できませんでした");
+    }
+    if (patch.kind !== undefined) {
+      if (!isContractFileKind(patch.kind)) throw new ActionError("署名前か署名ずみかを選んでください");
+      const r = await setContractFileKind(id, patch.kind);
+      if (r.error) throw new ActionError("保存できませんでした");
+    }
+    await logActivity({ action: "member.contract_file", entityType: "member", entityId: f.memberId, summary: "契約書の PDF の設定を変更", memberId: me.id, memberName: me.name });
+    revalidatePath("/master/contracts"); revalidatePath("/master/members");
+  });
+}
+
+export async function deleteContractFileAction(id: string): Promise<ActionResult> {
+  return runAction(async () => {
+    const me = await requireOwner();
+    const f = await getContractFile(id);
+    if (!f) return;
+    const r = await deleteContractFile(id);
+    if (r.error) throw new ActionError("消せませんでした");
+    await logActivity({ action: "member.contract_file", entityType: "member", entityId: f.memberId, summary: "契約書の PDF を削除", memberId: me.id, memberName: me.name });
+    revalidatePath("/master/contracts"); revalidatePath("/master/members");
+  });
+}
+
+/** 開くための URL（1分だけ使える）。代表は全員分、本人は「本人にも見せる」にした自分の分だけ */
+export async function openContractFileAction(id: string): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
+  const me = await getCurrentMember();
+  if (!me) return { ok: false, error: await localizeError("ログインし直してください") };
+  const f = await getContractFile(id);
+  const allowed = !!f && (me.isOwner || (f.memberId === me.id && f.sharedWithMember));
+  if (!allowed) return { ok: false, error: await localizeError("見つかりません。画面を読み込み直してください") };
+  const r = await contractFileUrl(id);
+  if (!r.url) return { ok: false, error: await localizeError("開けませんでした") };
+  return { ok: true, url: r.url };
 }
