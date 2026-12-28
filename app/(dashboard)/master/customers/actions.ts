@@ -6,7 +6,7 @@ import { addCustomer, updateCustomer, deleteCustomer, getCustomer } from "@/lib/
 import { requireAdmin, requireReception } from "@/lib/members";
 import { logActivity } from "@/lib/activity-logs";
 import { normalizeTiers } from "@/lib/session-tiers-types";
-import { STATUS_LABEL, FCT_SALES_VALUE, toPaymentDueMonth, type CustomerStatus, type CustomerType, type SalesChannel } from "@/lib/customers-types";
+import { STATUS_LABEL, FCT_SALES_VALUE, toPaymentDueMonth, isValidInvoiceSendDay, type CustomerStatus, type CustomerType, type SalesChannel } from "@/lib/customers-types";
 
 /**
  * 担当営業のプルダウンは「自社の営業」と「FCT」を1つの欄にまとめている。
@@ -23,6 +23,13 @@ function readDay(formData: FormData, name: string): number | null {
   const raw = (formData.get(name) as string)?.trim();
   const n = raw ? parseInt(raw, 10) : NaN;
   return Number.isFinite(n) && n >= 1 && n <= 31 ? n : null;
+}
+
+/** 請求書の送付日。1〜31 のほか、月末のN日前（-1〜-7）も受ける */
+function readSendDay(formData: FormData): number | null {
+  const raw = (formData.get("invoiceSendDay") as string)?.trim();
+  const n = raw ? parseInt(raw, 10) : NaN;
+  return isValidInvoiceSendDay(n) ? n : null;
 }
 
 /**
@@ -43,7 +50,7 @@ function readBilling(formData: FormData) {
     billingToCustomerId: (formData.get("billingToCustomerId") as string)?.trim() || null,
     sessionTiers:        sessionTiers.length > 0 ? sessionTiers : null,
     billingCutoffDay:    readDay(formData, "billingCutoffDay"),
-    invoiceSendDay:      readDay(formData, "invoiceSendDay"),
+    invoiceSendDay:      readSendDay(formData),
     // 支払期限ルール（例: 翌月末 / 当月末 / 翌月25日）
     paymentDueMonth:     toPaymentDueMonth(formData.get("paymentDueMonth")),
     paymentDueDay:       readDay(formData, "paymentDueDay"),

@@ -63,7 +63,8 @@ export function ReceiptButton({ kind, id, month, label, date, variant = "text" }
       const file = new File([blob], name, { type: "application/pdf" });
       const nav = navigator as Navigator & { canShare?: (data: ShareData) => boolean };
       if (nav.share && nav.canShare?.({ files: [file] })) {
-        try { await nav.share({ files: [file], title: name }); } catch { /* 閉じただけ */ }
+        // 題名（title）は渡さない。渡すと LINE が、ファイルとは別にファイル名の文字も1通送る
+        try { await nav.share({ files: [file] }); } catch { /* 閉じただけ */ }
         return;
       }
       const a = document.createElement("a");

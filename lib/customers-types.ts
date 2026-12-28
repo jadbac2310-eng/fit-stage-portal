@@ -101,6 +101,20 @@ export const PAYMENT_DUE_MONTH_LABEL: Record<PaymentDueMonth, string> = {
   next2: "翌々月",
 };
 
+/**
+ * 請求書の送付日（customers.invoice_send_day）。
+ * 1〜31 = 毎月その日（月に無い日は末日）。-1〜-7 = 月末のN日前（-3 なら 31日の月は28日、2月は25日）。
+ * 「末締め・当月末払い」の請求先は、月末より前に送るので、日にちを月末から数える（2026-12-28 尚樹）。
+ */
+export const INVOICE_SEND_BEFORE_END = [1, 2, 3, 5, 7] as const;
+export function isValidInvoiceSendDay(n: number): boolean {
+  return Number.isInteger(n) && ((n >= 1 && n <= 31) || (n <= -1 && n >= -7));
+}
+/** その月で、実際に送る日（1〜末日） */
+export function invoiceSendDayOfMonth(sendDay: number, lastDay: number): number {
+  return sendDay < 0 ? Math.max(1, lastDay + sendDay) : Math.min(sendDay, lastDay);
+}
+
 /** 「翌月末」「当月25日」のような表示用ラベル */
 export function paymentDueRuleLabel(month: PaymentDueMonth, day?: number): string {
   return `${PAYMENT_DUE_MONTH_LABEL[month]}${day == null ? "末日" : `${day}日`}`;

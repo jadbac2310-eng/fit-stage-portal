@@ -1,5 +1,5 @@
 import type { Customer } from "./customers-types";
-import { isFctCustomer } from "./customers-types";
+import { isFctCustomer, invoiceSendDayOfMonth } from "./customers-types";
 import type { HourlyTask } from "./hourly-tasks-types";
 import { hourlyTaskAmount } from "./hourly-tasks-types";
 import type { TrialLesson } from "./trial-lessons-types";
@@ -75,7 +75,7 @@ function invoiceSendReminders(input: DailyReminderInput): DailyReminder[] {
     if (c.billingToCustomerId) return false;          // 請求をまとめられる側は請求書が出ない
     if (isFctCustomer(c)) return false;               // FCT経由のお客さまには請求書を出さない
     if (c.status === "inactive" || c.status === "lost") return false;
-    return Math.min(c.invoiceSendDay, last) === p.day; // 月に無い日は末日に寄せる
+    return invoiceSendDayOfMonth(c.invoiceSendDay, last) === p.day; // 月に無い日は末日に寄せる。マイナスは月末のN日前
   });
   if (due.length === 0 || input.adminIds.length === 0) return [];
 

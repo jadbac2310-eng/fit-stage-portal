@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import {
   Customer, CustomerStatus, CustomerType, STATUS_LABEL, CUSTOMER_TYPE_LABEL,
-  FCT_SALES_VALUE, FCT_SALES_LABEL, isFctCustomer, isGoneStatus,
+  FCT_SALES_VALUE, FCT_SALES_LABEL, isFctCustomer, isGoneStatus, INVOICE_SEND_BEFORE_END,
 } from "@/lib/customers-types";
 import { fctLessonPay, FCT_DEFAULT_RATE } from "@/lib/fct-types";
 import {
@@ -612,11 +612,14 @@ export function CustomerForm({
               className={inputClass}
             >
               <option value="">{tt("決まりなし（リマインドしない）", "Not fixed (no reminder)")}</option>
+              {INVOICE_SEND_BEFORE_END.map((n) => (
+                <option key={-n} value={-n}>{lang === "en" ? `${n} day${n > 1 ? "s" : ""} before month end` : `月末の${n}日前`}</option>
+              ))}
               {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
                 <option key={d} value={d}>{lang === "en" ? `Day ${d} of each month` : `毎月${d}日`}</option>
               ))}
             </select>
-            <p className="text-xs text-gray-400 mt-1">{tt("設定すると、その日の朝にLINEで「送付日です」とお知らせします", "If set, you get a LINE reminder that morning")}</p>
+            <p className="text-xs text-gray-400 mt-1">{tt("設定すると、その日の朝にLINEで「送付日です」とお知らせします。当月末払いの請求先は「月末の3日前」のように、月末から数えて決められます", "If set, you get a LINE reminder that morning. For customers who pay by month end, pick a day counted back from month end.")}</p>
           </div>
           <div>
             <label className={labelClass}>{tt("支払期限", "Payment due")}</label>

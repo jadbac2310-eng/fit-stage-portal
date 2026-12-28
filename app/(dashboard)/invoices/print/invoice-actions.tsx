@@ -52,7 +52,8 @@ export function InvoiceActions({
       const file = await fetchFile();
       const nav = navigator as Navigator & { canShare?: (d?: ShareData) => boolean };
       if (nav.canShare && nav.canShare({ files: [file] })) {
-        await navigator.share({ files: [file], title: filename });
+        // 題名（title）は渡さない。渡すと LINE が、ファイルとは別にファイル名の文字も1通送る（2026-12-28 尚樹）
+        await navigator.share({ files: [file] });
       } else {
         saveFile(file); // 共有非対応端末はダウンロード
       }
