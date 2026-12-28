@@ -40,7 +40,8 @@ function checkDate(v: string | null, label: string) {
   if (v && !/^\d{4}-\d{2}-\d{2}$/.test(v)) throw new ActionError(`${label}の形式が正しくありません`);
 }
 
-const EVENT_COLOR: Record<string, EventColor> = { "訪問": "amber", "電話": "gray" };
+// 色の意味は lib/personal-events-types.ts の EVENT_COLOR_NAME（訪問＝面談・ミーティング、電話＝やること・連絡）
+const EVENT_COLOR: Record<string, EventColor> = { "訪問": "red", "電話": "teal" };
 
 // ─── 進み具合 ─────────────────────────────────────────
 
@@ -200,7 +201,7 @@ export async function addSalesLogAction(targetId: string, fd: FormData): Promise
       const ev = await addPersonalEvent({
         memberId: ownerId, title, allDay: false, startAt: occurredAt,
         endAt: kind === "訪問" ? new Date(new Date(occurredAt).getTime() + 60 * 60 * 1000).toISOString() : null,
-        location, memo, color: EVENT_COLOR[kind] ?? "blue",
+        location, memo, color: EVENT_COLOR[kind] ?? "gray",
         participantIds, notify: isFuture, isPrivate: false,
       });
       eventId = ev.id;

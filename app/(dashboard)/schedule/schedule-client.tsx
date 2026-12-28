@@ -21,7 +21,7 @@ import { AuthorStamp } from "@/components/ui/author-stamp";
 import { CustomerPicker } from "@/components/ui/customer-picker";
 import { PageTitle, tabsWrap, tabButton, tabCount } from "@/components/ui/page-title";
 import { SectionBox } from "@/components/ui/section-box";
-import { EVENT_COLORS, type EventColor } from "@/lib/personal-events-types";
+import { EVENT_COLORS, EVENT_COLOR_NAME, type EventColor } from "@/lib/personal-events-types";
 import { tallyLessons, tallyTotal, tallyRowTotal, tallyForMember, pinTallyRow } from "@/lib/schedule-tally";
 import {
   createPersonalEventsAction, updatePersonalEventAction, deletePersonalEventAction,
@@ -113,14 +113,28 @@ const COLOR_MAP: Record<EventColor, { dot: string; chip: string; accent: string;
   purple: { dot: "bg-purple-500", chip: "bg-purple-100 text-purple-700", accent: "bg-purple-500", swatch: "bg-purple-500" },
   amber:  { dot: "bg-amber-500",  chip: "bg-amber-100 text-amber-800",   accent: "bg-amber-500",  swatch: "bg-amber-500" },
   pink:   { dot: "bg-pink-500",   chip: "bg-pink-100 text-pink-700",     accent: "bg-pink-500",   swatch: "bg-pink-500" },
+  teal:   { dot: "bg-teal-500",   chip: "bg-teal-100 text-teal-800",     accent: "bg-teal-500",   swatch: "bg-teal-500" },
   gray:   { dot: "bg-gray-500",   chip: "bg-gray-200 text-gray-700",     accent: "bg-gray-400",   swatch: "bg-gray-500" },
 };
-const COLOR_LABEL_JA: Record<EventColor, string> = {
-  blue: "青", green: "緑", red: "赤", purple: "紫", amber: "橙", pink: "桃", gray: "灰",
-};
-const COLOR_LABEL_EN: Record<EventColor, string> = {
-  blue: "Blue", green: "Green", red: "Red", purple: "Purple", amber: "Orange", pink: "Pink", gray: "Gray",
-};
+
+/** 色の意味（スケジュールの上に出す。色だけだと人によって使い方がばらばらになるため。2026-12-28） */
+function ColorLegend() {
+  const tt = ttOf(useLang());
+  return (
+    <div className="mb-3 border border-[var(--portal-line)] bg-white px-3 py-2">
+      <p className="text-[11px] font-bold text-gray-700 mb-1.5">{tt("色の意味", "What the colours mean")}</p>
+      <ul className="flex flex-wrap gap-x-3 gap-y-1">
+        {EVENT_COLORS.map((c) => (
+          <li key={c} className="inline-flex items-center gap-1 text-[11px] text-gray-700 whitespace-nowrap">
+            <span className={cn("inline-block w-2.5 h-2.5 rounded-full", COLOR_MAP[c].swatch)} />
+            {tt(...EVENT_COLOR_NAME[c])}
+          </li>
+        ))}
+      </ul>
+      <p className="text-[10px] text-gray-400 mt-1.5">{tt("レッスンは、通常＝紺・体験＝紫で自動で出ます。予定を入れるときは「予定の種類（色）」をこの中から選んでください。", "Sessions show automatically (regular = navy, trial = purple). When you add an event, pick its type from this list.")}</p>
+    </div>
+  );
+}
 
 // ─── 言語（2026-11-18 英語切り替え） ───────────────────
 // 各部品は useLang() で言語を受け取り、tt("日本語", "English") で書く。小さな関数には lang を渡す。
@@ -624,7 +638,7 @@ function LessonCard({
               isPersonal ? COLOR_MAP[color].chip : isTrial ? "bg-purple-100 text-purple-700" : isHourly ? "bg-amber-100 text-amber-700" : "bg-blue-100 text-blue-700"
             )}>
               {isPersonal ? <CalendarPlus size={9} /> : isTrial ? <FlaskConical size={9} /> : isHourly ? <Wallet size={9} /> : <Dumbbell size={9} />}
-              {isPersonal ? tt("個人", "Personal") : isTrial ? tt("体験", "Trial") : isHourly ? tt("業務", "Task") : tt("通常", "Session")}
+              {isPersonal ? tt(...EVENT_COLOR_NAME[color]) : isTrial ? tt("体験", "Trial") : isHourly ? tt("業務", "Task") : tt("通常", "Session")}
             </span>
             {item.salesOnly && (
               <span
@@ -1810,17 +1824,19 @@ function PersonalEventModal({
 
           {/* 色 */}
           <div>
-            <label className="text-xs font-semibold text-gray-500 mb-1.5 block">{tt("色", "Color")}</label>
+            <label className="text-xs font-semibold text-gray-500 mb-1.5 block">{tt("予定の種類（色）", "Type (colour)")}</label>
             <input type="hidden" name="color" value={color} />
-            <div className="flex gap-2 flex-wrap">
+            <div className="grid grid-cols-2 gap-1.5">
               {EVENT_COLORS.map((c) => (
-                <button key={c} type="button" onClick={() => setColor(c)} aria-label={(lang === "en" ? COLOR_LABEL_EN : COLOR_LABEL_JA)[c]}
+                <button key={c} type="button" onClick={() => setColor(c)} aria-pressed={color === c}
                   className={cn(
-                    "w-8 h-8 rounded-full flex items-center justify-center transition",
-                    COLOR_MAP[c].swatch,
-                    color === c ? "ring-2 ring-offset-2 ring-gray-400" : "opacity-70 hover:opacity-100"
+                    "flex items-center gap-2 px-2.5 py-2 border text-left text-xs transition",
+                    color === c ? "border-navy-900 bg-gold-50 font-bold text-gray-900" : "border-gray-200 text-gray-700 hover:bg-gray-50"
                   )}>
-                  {color === c && <CheckCircle size={14} className="text-white" />}
+                  <span className={cn("w-4 h-4 rounded-full flex-shrink-0 flex items-center justify-center", COLOR_MAP[c].swatch)}>
+                    {color === c && <CheckCircle size={11} className="text-white" />}
+                  </span>
+                  <span className="min-w-0 leading-tight">{tt(...EVENT_COLOR_NAME[c])}</span>
                 </button>
               ))}
             </div>
@@ -2655,6 +2671,8 @@ export function ScheduleClient({
 
       {/* 今月のレッスン件数（担当者別・顧客別） */}
       <MonthlyLessonSummary items={items} isAdmin={isAdmin} currentMemberId={currentMemberId} month={summaryMonth} />
+
+      <ColorLegend />
 
       {view === "calendar" && cursorBeforeLoaded && earlierNotice}
       {view === "calendar" ? (

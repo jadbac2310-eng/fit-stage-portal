@@ -103,7 +103,7 @@ async function syncEvent(task: Task, me: Member): Promise<string | null> {
   }
   const ev = await addPersonalEvent({
     memberId: task.assigneeId!, title, allDay: true, startAt: startAt!, endAt: null,
-    memo, color: "amber", participantIds: [], notify: true, isPrivate: false,
+    memo, color: "teal", participantIds: [], notify: true, isPrivate: false,
   });
   return ev.id;
 }
