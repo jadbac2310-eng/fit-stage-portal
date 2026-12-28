@@ -117,25 +117,6 @@ const COLOR_MAP: Record<EventColor, { dot: string; chip: string; accent: string;
   gray:   { dot: "bg-gray-500",   chip: "bg-gray-200 text-gray-700",     accent: "bg-gray-400",   swatch: "bg-gray-500" },
 };
 
-/** 色の意味（スケジュールの上に出す。色だけだと人によって使い方がばらばらになるため。2026-12-28） */
-function ColorLegend() {
-  const tt = ttOf(useLang());
-  return (
-    <div className="mb-3 border border-[var(--portal-line)] bg-white px-3 py-2">
-      <p className="text-[11px] font-bold text-gray-700 mb-1.5">{tt("色の意味", "What the colours mean")}</p>
-      <ul className="flex flex-wrap gap-x-3 gap-y-1">
-        {EVENT_COLORS.map((c) => (
-          <li key={c} className="inline-flex items-center gap-1 text-[11px] text-gray-700 whitespace-nowrap">
-            <span className={cn("inline-block w-2.5 h-2.5 rounded-full", COLOR_MAP[c].swatch)} />
-            {tt(...EVENT_COLOR_NAME[c])}
-          </li>
-        ))}
-      </ul>
-      <p className="text-[10px] text-gray-400 mt-1.5">{tt("レッスンは、通常＝紺・体験＝紫で自動で出ます。予定を入れるときは「予定の種類（色）」をこの中から選んでください。", "Sessions show automatically (regular = navy, trial = purple). When you add an event, pick its type from this list.")}</p>
-    </div>
-  );
-}
-
 // ─── 言語（2026-11-18 英語切り替え） ───────────────────
 // 各部品は useLang() で言語を受け取り、tt("日本語", "English") で書く。小さな関数には lang を渡す。
 // （サーバーは何人ぶんも同時に描くので、言語をファイル共通の変数に置かない）
@@ -2671,8 +2652,6 @@ export function ScheduleClient({
 
       {/* 今月のレッスン件数（担当者別・顧客別） */}
       <MonthlyLessonSummary items={items} isAdmin={isAdmin} currentMemberId={currentMemberId} month={summaryMonth} />
-
-      <ColorLegend />
 
       {view === "calendar" && cursorBeforeLoaded && earlierNotice}
       {view === "calendar" ? (
