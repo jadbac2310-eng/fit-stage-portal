@@ -43,7 +43,7 @@ export function GrowthView({ report, error }: { report: GrowthReport | null; err
                 ))}
               </ol>
               <p className="text-xs text-gray-500 mt-1.5">
-                OK なら <Link href="/seo" className="underline text-blue-600">SEO の画面</Link> でそのページの指示文をコピーして、HP のセッションに渡してください。
+                直してほしいものがあれば、Claude に「今週の提案の1番をやって」のように伝えてください（くわしい数字は <Link href="/seo" className="underline text-blue-600">SEO の画面</Link>）。
               </p>
             </div>
           )}
