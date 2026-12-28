@@ -16,9 +16,9 @@ insert into public.members (name, role, languages, birth_date, team)
 select 'Karam Alomari', 'トレーナー', 'English・アラビア語', date '2001-06-27', 'english'
  where not exists (select 1 from public.members where name ilike '%karam%');
 
--- 藤島さん
+-- 藤島さん（名前の字は「秀伍」。はじめ「秀悟」で入れていたのを 2026-12-28 に直した）
 insert into public.members (name, email, role, languages, birth_date, team)
-select '藤島 秀悟', 'syugo200357@gmail.com', 'トレーナー', '日本語・English', date '2003-05-07', 'english'
+select '藤島 秀伍', 'syugo200357@gmail.com', 'トレーナー', '日本語・English', date '2003-05-07', 'english'
  where not exists (select 1 from public.members where name like '藤島%' or lower(email) = 'syugo200357@gmail.com');
 
 -- 確認
