@@ -55,6 +55,11 @@ function action(r: TrialFlowRow, t: T): { href: string; label: string } | null {
   }
 }
 
+/** 赤くする印＝いま送るもの（次にやることと同じ。先の順番の印は灰色のまま） */
+const HOT: Partial<Record<FlowNext, string[]>> = {
+  sheet: ["intake", "consent"], consent: ["consent"], mail: ["mail"], remail: ["mail"], tell: ["mail"],
+};
+
 function Step({ ok, label, note, warn }: { ok: boolean; label: string; note?: string; warn?: boolean }) {
   return (
     <span
@@ -90,12 +95,18 @@ export function TrialFlowBox({ rows }: { rows: TrialFlowRow[] }) {
           "Anyone with a trial registered appears here, whether they came by the website form, phone, LINE or WhatsApp. Left to right: purpose & health → consent → confirmation email → client's confirmation. People from the website booking form already have purpose and consent filled in.",
         )}
       </p>
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 pt-1.5 text-[11px] font-bold text-gray-600">
+        <span className="inline-flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 border border-emerald-400 bg-emerald-100" />{t("済み", "Done")}</span>
+        <span className="inline-flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 border border-red-400 bg-red-100" />{t("いま送るもの", "Send now")}</span>
+        <span className="inline-flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 border border-gray-300 bg-white" />{t("まだ（順番待ち）", "Not yet")}</span>
+      </p>
       {rows.length === 0 ? (
         <p className="px-3 py-5 text-center text-sm text-gray-500">{t("いま、準備中の体験はありません。", "No trials being prepared right now.")}</p>
       ) : (
         <ul className="space-y-2 p-3">
           {rows.map((r) => {
             const a = action(r, t);
+            const hot = HOT[r.next] ?? [];
             return (
               <li
                 key={r.id}
@@ -123,10 +134,10 @@ export function TrialFlowBox({ rows }: { rows: TrialFlowRow[] }) {
                   )}
                 </div>
                 <div className="mt-2 flex flex-wrap gap-1">
-                  <Step ok={r.intake} label={t("目的・体の状態", "Purpose & health")} />
-                  <Step ok={r.consent} label={t("同意", "Consent")} warn={!r.consent} />
+                  <Step ok={r.intake} label={t("目的・体の状態", "Purpose & health")} warn={hot.includes("intake")} />
+                  <Step ok={r.consent} label={t("同意", "Consent")} warn={hot.includes("consent")} />
                   <Step
-                    ok={r.mail === "sent"} warn={r.mail !== "sent" && r.hasEmail}
+                    ok={r.mail === "sent"} warn={hot.includes("mail")}
                     label={t("確定メール", "Confirmation email")}
                     note={r.mail === "sent" && r.mailAt ? md(r.mailAt) : r.mail === "resend" ? t("送り直し", "resend") : !r.hasEmail ? t("アドレスなし", "no address") : undefined}
                   />
