@@ -3,8 +3,10 @@
 //
 // 分かること・分からないこと：
 // ・メール … FIT STAGE の Gmail から送った返信の文（「FIT STAGE の野口です」・署名）に入っている名前で見分ける。
-// ・公式LINE・WhatsApp … こちらの返信にだれが打ったかの印が無いので、読んでも分からない。
-//   → ポータルで「返信済み」を押した人・「顧客と体験を登録」をした人・メモを書いた人を担当にする（lib/pipeline.ts の touchPipelineOwner）。
+// ・WhatsApp … アプリから送った返信の文もポータルに届くので、語尾の名前で見分ける（detectOwnerFromChat）。
+// ・公式LINE … こちらが送った返信は、LINE の仕組みでポータルに届かない。読めるのはお客さまの文だけなので、
+//   お客さまがこちらを名前で呼んでいれば（「野口さん」）それで見分ける（detectOwnerFromInbound）。
+//   → 無ければ、ポータルで「返信済み」を押した人・「顧客と体験を登録」をした人・メモを書いた人を担当にする（lib/pipeline.ts の touchPipelineOwner）。
 // ・どれも無い行 … 受付の担当を「見込み」として出す（保存はしない）：英語の人＝英語のお客さまの担当、ほか＝日本語のお客さまの担当、応募者＝応募の担当。
 
 export interface OwnerStaff {
@@ -68,6 +70,35 @@ export function detectOwnerFromMail(text: string, staff: OwnerStaff[]): string |
     return top[0].n > top[1].n ? top[0].s.id : undefined; // 2人が同じ数なら決めない
   }
   return hits[0].s.id; // 代表だけ
+}
+
+/**
+ * WhatsApp など、こちらが送った文が読めるやりとりから担当を見抜く（2026-12-29 尚樹「返信は語尾にこっちの名前入れてるから、やり取りから見抜けない？」）。
+ * 新しい返信から順に見て、名前が入っている最初の1通の人。
+ */
+export function detectOwnerFromChat(outTexts: string[], staff: OwnerStaff[]): string | undefined {
+  for (let i = outTexts.length - 1; i >= 0; i--) {
+    const who = detectOwnerFromMail(outTexts[i], staff);
+    if (who) return who;
+  }
+  return undefined;
+}
+
+/**
+ * お客さまが書いた文から担当を見抜く：「野口さん」「サム様」「Hi Sam」のように、こちらの人を名前で呼んでいる。
+ * 公式LINE はこちらの返信がポータルに届かないので、読めるのはこれだけ。いちばん多く呼ばれた人（同じ数なら決めない）。
+ */
+export function detectOwnerFromInbound(texts: string[], staff: OwnerStaff[]): string | undefined {
+  const body = texts.join("\n");
+  if (!body.trim()) return undefined;
+  const count = (token: string): number => {
+    const esc = token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const re = JA.test(token) ? new RegExp(`${esc}\\s*(さん|様|さま)`, "g") : new RegExp(`(?<![A-Za-z])${esc}(?![A-Za-z])`, "gi");
+    return (body.match(re) ?? []).length;
+  };
+  const hits = staff.map((s) => ({ id: s.id, n: Math.max(0, ...staffTokens(s).map(count)) })).filter((h) => h.n > 0).sort((a, b) => b.n - a.n);
+  if (hits.length === 0) return undefined;
+  return hits.length === 1 || hits[0].n > hits[1].n ? hits[0].id : undefined;
 }
 
 /** 英語の人か（WhatsApp から来た、または名前・最初の文に日本語の字が無い） */

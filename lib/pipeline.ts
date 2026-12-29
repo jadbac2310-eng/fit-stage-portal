@@ -31,7 +31,7 @@ import type { PipelineEntry, PipelineKind, PipelineSyncReport } from "./pipeline
  * 表がまだ無い・Gmail が読めないときも、画面は出す（理由を添える）。ログに個人の情報は出さない。
  */
 
-import { detectOwnerFromMail, type OwnerStaff } from "./pipeline-owner";
+import { detectOwnerFromMail, detectOwnerFromChat, detectOwnerFromInbound, type OwnerStaff } from "./pipeline-owner";
 import { canEditPipeline, OWNER_ALIASES } from "./pipeline-access";
 const TABLE = "pipeline_entries";
 const SYNC_EVERY_MS = 60_000;
@@ -328,14 +328,28 @@ async function runSync(refreshAfter?: number): Promise<PipelineSyncReport> {
   const leads = new Map<string, EntryFacts>();
   for (const f of leadFactsFromMail(src.threads ?? [], skipLead)) mergeFacts(leads, f);
   // LINE：アカウントと userId ごとに1行（古い順に読む）
+  const lineTexts = new Map<string, string[]>();
   for (const m of [...src.line].reverse()) {
     if (!m.lineUserId) continue;
     const at = new Date(m.sentAt).getTime();
+    if (m.text) {
+      const k = lineKey(m.account, m.lineUserId);
+      const a = lineTexts.get(k);
+      if (a) a.push(m.text); else lineTexts.set(k, [m.text]);
+    }
     mergeFacts(leads, {
       kind: "lead", source: m.account === "onsite" ? "line_onsite" : "line_store", key: lineKey(m.account, m.lineUserId),
       name: m.displayName, detail: clip(m.text ?? lineMessageTypeLabel(m.type, false), 100) || undefined,
       firstAtMs: at, lastInMs: at,
     });
+  }
+  // 公式LINE はこちらの返信が届かないので、お客さまがこちらを名前で呼んでいれば、それで担当を見抜く（2026-12-29）
+  if (src.staff.length > 0) {
+    for (const [k, texts] of lineTexts) {
+      const f = leads.get(k);
+      const who = f ? detectOwnerFromInbound(texts, src.staff) : undefined;
+      if (f && who) f.ownerSeen = who;
+    }
   }
   // WhatsApp：お客さまの番号ごとに1行（お客さまから1通も届いていない番号は入れない）。
   // アプリからこちらが送った返信（smb_message_echoes）も届くので、返信済み・最後のやりとりは自動で決まる。
@@ -346,6 +360,10 @@ async function runSync(refreshAfter?: number): Promise<PipelineSyncReport> {
       contactedSeen: contactedAfter(g.outTimes, g.firstInMs) || undefined,
       pitch: isSalesPitch(g.allText) || undefined,
     });
+    // こちらの返信の語尾の名前 → 無ければ、お客さまがこちらを名前で呼んでいるか（2026-12-29）
+    const wf = leads.get(whatsappKey(g.waId));
+    const who = src.staff.length > 0 ? (detectOwnerFromChat(g.outTexts, src.staff) ?? detectOwnerFromInbound([g.allText], src.staff)) : undefined;
+    if (wf && who) wf.ownerSeen = who;
   }
   // HP のお問い合わせ
   for (const c of src.contactForms) {

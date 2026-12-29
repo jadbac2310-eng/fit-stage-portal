@@ -146,6 +146,8 @@ export interface WaLeadFacts {
   /** お客さまの文をつないだもの（営業の見分け用） */
   allText: string;
   outTimes: number[];
+  /** こちらから送った文（自動の返事は除く。古い順）。語尾の名前から担当を見抜く（2026-12-29） */
+  outTexts: string[];
   firstInMs?: number;
 }
 
@@ -163,7 +165,7 @@ export function groupWaLeads(rows: Pick<WaRow, "wa_id" | "direction" | "profile_
     const at = new Date(r.sent_at).getTime();
     if (!Number.isFinite(at) || !r.wa_id) continue;
     let g = by.get(r.wa_id);
-    if (!g) { g = { waId: r.wa_id, firstAtMs: at, allText: "", outTimes: [] }; by.set(r.wa_id, g); }
+    if (!g) { g = { waId: r.wa_id, firstAtMs: at, allText: "", outTimes: [], outTexts: [] }; by.set(r.wa_id, g); }
     g.firstAtMs = Math.min(g.firstAtMs, at);
     if (r.direction === "in") {
       if (r.profile_name && !g.name) g.name = r.profile_name;
@@ -176,6 +178,7 @@ export function groupWaLeads(rows: Pick<WaRow, "wa_id" | "direction" | "profile_
       if (g.lastInMs !== undefined && at >= g.lastInMs && at - g.lastInMs <= WA_AUTO_REPLY_MS) continue;
       g.lastOutMs = Math.max(g.lastOutMs ?? 0, at);
       g.outTimes.push(at);
+      if (r.text && g.outTexts.length < 60) g.outTexts.push(r.text);
     }
   }
   return [...by.values()].filter((g) => g.firstInMs !== undefined);

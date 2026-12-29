@@ -65,3 +65,23 @@ test("空白の無い日本語の名前は、姓（先頭2字）・名でも当�
   assert.equal(O.detectOwnerFromMail("Thanks for reaching out!\nHana", st), "desk");
   assert.equal(O.detectOwnerFromMail("はなこです。日程をお送りします。\n\n代表：代表 太郎", st), "desk");
 });
+
+test("WhatsApp：こちらの返信の語尾の名前から見抜く（新しい返信が先）。自動の返事は数えない", async () => {
+  assert.equal(O.detectOwnerFromChat(["Thanks! We have a slot on Friday.\nSam", "See you then."], staff), "sam");
+  assert.equal(O.detectOwnerFromChat(["ご連絡ありがとうございます。受付 花子", "Great, see you! - Sam"], staff), "sam");
+  assert.equal(O.detectOwnerFromChat(["OK", "See you"], staff), undefined);
+  const W = await jiti.import("../lib/whatsapp-logic.ts");
+  const g = W.groupWaLeads([
+    { wa_id: "8190", direction: "in", profile_name: "J", text: "Hi", sent_at: "2026-12-28T00:00:00Z" },
+    { wa_id: "8190", direction: "out", profile_name: null, text: "Thank you for contacting FIT STAGE (auto)", sent_at: "2026-12-28T00:00:02Z" },
+    { wa_id: "8190", direction: "out", profile_name: null, text: "Hello! Friday works. Sam", sent_at: "2026-12-28T01:00:00Z" },
+  ])[0];
+  assert.deepEqual(g.outTexts, ["Hello! Friday works. Sam"]);
+});
+
+test("公式LINE：お客さまがこちらを名前で呼んでいれば、その人。呼んでいなければ決めない", () => {
+  assert.equal(O.detectOwnerFromInbound(["花子さん、ありがとうございます。", "金曜でお願いします"], staff), "desk");
+  assert.equal(O.detectOwnerFromInbound(["Thanks Sam!"], staff), "sam");
+  assert.equal(O.detectOwnerFromInbound(["花子です。体験したいです"], staff), undefined); // お客さま自身の名前
+  assert.equal(O.detectOwnerFromInbound(["花子さん", "Hi Sam"], staff), undefined); // 2人が同じ数
+});
