@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { createJiti } from "jiti";
 
 const jiti = createJiti(import.meta.url);
-const { hpNotifyTargets } = await jiti.import("../lib/line-notify.ts");
+const { hpNotifyTargets, withNominatedTrainer } = await jiti.import("../lib/line-notify.ts");
 
 const base = { lineUserId: "U", lineNotify: true };
 const members = [
@@ -40,4 +40,19 @@ test("日本語の字があれば日本語の担当だけ", () => {
 test("日本語の字が1つも無ければ両方の担当へ", () => {
   assert.equal(japaneseFormLang("John Smith", "I want to lose weight", undefined, ""), "both");
   assert.deepEqual(ids(hpNotifyTargets(members, "customer", "X_UNUSED_ENV", "both")), ["noguchi", "owner", "sam"]);
+});
+
+// 2026-12-29 尚樹「サム指名で庄内の体験が来たのに、俺にしか届かへん。あいみとサムにも」
+test("指名されたトレーナーにも送る（日本語のフォームでサムが指名されたとき）", () => {
+  const t = hpNotifyTargets(members, "customer", "X_UNUSED_ENV", "ja");
+  assert.deepEqual(ids(withNominatedTrainer(t, members, "sam")), ["noguchi", "owner", "sam"]);
+});
+
+test("指名が無い・もう宛先にいる・LINE を連携していない人は足さない", () => {
+  const t = hpNotifyTargets(members, "customer", "X_UNUSED_ENV", "ja");
+  assert.deepEqual(ids(withNominatedTrainer(t, members, null)), ["noguchi", "owner"]);
+  assert.deepEqual(ids(withNominatedTrainer(t, members, "noguchi")), ["noguchi", "owner"]);
+  const noLine = [...members, { id: "karl", isAdmin: false, lineUserId: null, lineNotify: true }];
+  assert.deepEqual(ids(withNominatedTrainer(t, noLine, "karl")), ["noguchi", "owner"]);
+  assert.deepEqual(ids(withNominatedTrainer(t, members, "nobody")), ["noguchi", "owner"]);
 });

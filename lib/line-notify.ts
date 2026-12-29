@@ -95,6 +95,20 @@ export function hpNotifyTargets<T extends Pick<Member, "id" | "isAdmin" | "lineU
   });
 }
 
+/**
+ * 宛先に、お客様が指名したトレーナーを足す（2026-12-29 尚樹「サム指名で庄内の体験が来たのに、俺にしか届かへん。あいみとサムにも」）。
+ * LINE を連携していない人・もう宛先に入っている人は足さない。
+ */
+export function withNominatedTrainer<T extends Pick<Member, "id" | "lineUserId" | "lineNotify">>(
+  targets: T[],
+  members: T[],
+  nominatedId: string | null | undefined,
+): T[] {
+  if (!nominatedId || targets.some((m) => m.id === nominatedId)) return targets;
+  const m = members.find((x) => x.id === nominatedId);
+  return m && canNotifyByLine(m) ? [...targets, m] : targets;
+}
+
 /** ひらがな・カタカナ・漢字が1字でもあれば true（全角・半角とも） */
 export function hasJapaneseText(...parts: (string | null | undefined)[]): boolean {
   return /[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\uff66-\uff9f]/.test(parts.filter(Boolean).join(" "));

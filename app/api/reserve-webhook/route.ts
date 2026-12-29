@@ -5,7 +5,7 @@ import { addTrialLesson } from "@/lib/trial-lessons";
 import { getStores } from "@/lib/stores";
 import { getMembers } from "@/lib/members";
 import { pushLineMessage } from "@/lib/line";
-import { portalUrl, hpNotifyTargets, japaneseFormLang, BOTH_LANG_NOTE } from "@/lib/line-notify";
+import { portalUrl, hpNotifyTargets, withNominatedTrainer, japaneseFormLang, BOTH_LANG_NOTE } from "@/lib/line-notify";
 import { channelLabel } from "@/lib/acquisition-channel";
 import { matchStoreByName, matchMemberByName } from "@/lib/reserve-match";
 
@@ -132,28 +132,32 @@ function buildNote(b: Body, secondISO: string | null): string {
 }
 
 /** 予約が入ったことを管理者のLINEへ通知する（失敗しても申込は成功扱い） */
-async function notifyAdmins(customerName: string, storeName: string | undefined, firstISO: string | null, extra?: { formLabel?: string; place?: string; people?: string; lang?: "ja" | "en" | "both" }) {
+async function notifyAdmins(customerName: string, storeName: string | undefined, firstISO: string | null, extra?: { formLabel?: string; place?: string; people?: string; lang?: "ja" | "en" | "both"; trainerLabel?: string; nominatedId?: string | null }) {
   if ((process.env.LINE_NOTIFY_RESERVATION ?? "").trim().toLowerCase() === "off") return;
   try {
     const members = await getMembers();
     // 既定は管理者全員（RESERVE_NOTIFY_MEMBER_IDS で明示も可）＋担当者マスタで「お客さまの通知」にした人（野口）
     const lang = extra?.lang ?? "ja";
-    const targets = hpNotifyTargets(members, "customer", "RESERVE_NOTIFY_MEMBER_IDS", lang);
+    // お客様が指名したトレーナーにも送る（2026-12-29〜。日本語のフォームでサムが指名されても、サムに届いていなかった）
+    const targets = withNominatedTrainer(hpNotifyTargets(members, "customer", "RESERVE_NOTIFY_MEMBER_IDS", lang), members, extra?.nominatedId);
     if (targets.length === 0) return;
 
-    const text = [
+    const base = [
       extra?.formLabel ? `📝 ${extra.formLabel}の記入が届きました` : lang === "en" ? "🔔 体験レッスンの申込が入りました（英語のフォーム）" : "🔔 体験レッスンの申込が入りました",
       `お名前: ${customerName}`,
       storeName ? `希望店舗: ${storeName}` : null,
       extra?.place ? `場所: ${extra.place}` : null,
       extra?.people ? `人数: ${extra.people}` : null,
       firstISO ? `${extra?.formLabel ? "日時" : "希望日時"}: ${jstLabel(firstISO)}` : null,
-      "",
-      portalUrl("/lessons/trial"),
-      lang === "both" ? `\n${BOTH_LANG_NOTE}` : null,
-    ].filter(Boolean).join("\n");
+      extra?.trainerLabel ? `希望トレーナー: ${extra.trainerLabel}` : null,
+    ].filter(Boolean);
+    const tail = ["", portalUrl("/lessons/trial"), lang === "both" ? `\n${BOTH_LANG_NOTE}` : null].filter((v) => v !== null);
+    const textFor = (id: string) =>
+      [...base, id === extra?.nominatedId ? "※ あなたを指名した申込です。希望の日時に行けるかを確かめてください。" : null, ...tail]
+        .filter((v) => v !== null)
+        .join("\n");
 
-    await Promise.all(targets.map((m) => pushLineMessage(m.lineUserId!, text)));
+    await Promise.all(targets.map((m) => pushLineMessage(m.lineUserId!, textFor(m.id))));
   } catch (e) {
     console.error("[reserve-webhook] LINE通知に失敗", e);
   }
@@ -188,6 +192,7 @@ export async function POST(req: NextRequest) {
   }
 
   const english = body.lang === "en";
+  let nominatedId: string | null = null;
   const firstISO = jstLocalToISO(body.preferred_at_1);
   const secondISO = jstLocalToISO(body.preferred_at_2);
 
@@ -214,6 +219,7 @@ export async function POST(req: NextRequest) {
       // 店舗が選ばれていれば店舗を優先する（「出張」で来ていても、江坂店などで受けるなら店舗の体験）
       const onsite = !store && body.delivery_mode === "onsite";
       const trainer = matchMemberByName(body.trainer, members);
+      nominatedId = trainer?.id ?? null;
 
       await addTrialLesson({
         customerId: customer.id,
@@ -252,6 +258,8 @@ export async function POST(req: NextRequest) {
       formLabel: body.form_label?.trim() || undefined,
       place: body.place?.trim() || undefined,
       people: body.form_label?.trim() ? body.people?.trim() || undefined : undefined,
+      trainerLabel: body.trainer?.trim() || undefined,
+      nominatedId,
       // お客様が書いた欄（お名前・ご要望・日程の補足・持病などの中身・場所）に日本語の字が1つも無ければ、両方の担当へ（2026-12-19〜）
       // 英語のフォームからは英語のお客さまの担当（サム）へ（2026-12-19〜）
       lang: english ? "en" : japaneseFormLang(fullName, body.goal, body.schedule_note, body.health_detail, body.place),
