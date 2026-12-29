@@ -31,6 +31,8 @@ import type { PipelineEntry, PipelineKind, PipelineSyncReport } from "./pipeline
  * 表がまだ無い・Gmail が読めないときも、画面は出す（理由を添える）。ログに個人の情報は出さない。
  */
 
+import { detectOwnerFromMail, type OwnerStaff } from "./pipeline-owner";
+import { canEditPipeline, OWNER_ALIASES } from "./pipeline-access";
 const TABLE = "pipeline_entries";
 const SYNC_EVERY_MS = 60_000;
 const LINE_DAYS = 60;
@@ -41,7 +43,7 @@ function isMissingTable(error: { code?: string; message?: string } | null | unde
   return error.code === "42P01" || error.code === "PGRST205" || /does not exist|could not find the table/i.test(error.message ?? "");
 }
 
-const COLS = "id, kind, source, dedupe_key, name, email, phone, area, detail, first_at, last_in_at, last_out_at, contacted, contacted_manual, interview_at, interview_manual, status, status_manual, memo, hidden, gmail_thread_ids";
+const COLS = "id, kind, source, dedupe_key, name, email, phone, area, detail, first_at, last_in_at, last_out_at, contacted, contacted_manual, interview_at, interview_manual, status, status_manual, memo, hidden, gmail_thread_ids, owner_member_id, owner_manual";
 
 type DbRow = StoredRow & { memo: string | null };
 
@@ -66,6 +68,8 @@ function toEntry(r: DbRow): PipelineEntry {
     statusManual: r.status_manual,
     memo: r.memo ?? undefined,
     hidden: r.hidden,
+    ownerId: r.owner_member_id ?? undefined,
+    ownerManual: !!r.owner_manual,
   };
 }
 
@@ -98,11 +102,14 @@ interface MailIndex {
   inByAddr: Map<string, number[]>;
   /** 相手のアドレス → こちらから送った時刻 */
   outByAddr: Map<string, number[]>;
+  /** 相手のアドレス → こちらのメールの文で見抜いた担当（いちばん新しいメール） */
+  ownerByAddr: Map<string, { at: number; id: string }>;
 }
 
-function indexMail(threads: InboxThread[]): MailIndex {
+function indexMail(threads: InboxThread[], staff: OwnerStaff[]): MailIndex {
   const inByAddr = new Map<string, number[]>();
   const outByAddr = new Map<string, number[]>();
+  const ownerByAddr = new Map<string, { at: number; id: string }>();
   const push = (m: Map<string, number[]>, k: string, v: number) => {
     const a = m.get(k);
     if (a) a.push(v); else m.set(k, [v]);
@@ -111,9 +118,12 @@ function indexMail(threads: InboxThread[]): MailIndex {
     for (const m of th.messages) {
       const at = new Date(m.at).getTime();
       if (m.kind === "outgoing") {
+        const who = staff.length > 0 ? detectOwnerFromMail(m.text ?? "", staff) : undefined;
         for (const a of th.recipients?.[m.id] ?? []) {
           const e = normEmail(a);
-          if (e) push(outByAddr, e, at);
+          if (!e) continue;
+          push(outByAddr, e, at);
+          if (who && at >= (ownerByAddr.get(e)?.at ?? 0)) ownerByAddr.set(e, { at, id: who });
         }
       } else if (m.kind === "human") {
         const e = normEmail(m.fromAddress);
@@ -121,7 +131,7 @@ function indexMail(threads: InboxThread[]): MailIndex {
       }
     }
   }
-  return { inByAddr, outByAddr };
+  return { inByAddr, outByAddr, ownerByAddr };
 }
 
 /** 同じ鍵の事実を1つにまとめる（届いた日は早いほう、最後のやりとりは遅いほう、文字は先に分かったほう） */
@@ -202,6 +212,8 @@ type Sources = {
   contactForms: { from_address: string | null; from_name: string | null; subject: string | null; body_text: string | null; received_at: string; message_key: string }[];
   events: ScheduleEvent[];
   memberEmails: Set<string>;
+  /** メールの文から担当を見抜くときの候補（管理者と受付の担当） */
+  staff: OwnerStaff[];
   customers: { id: string; email: string; status: string }[];
   whatsapp: Awaited<ReturnType<typeof getWhatsappMessages>>;
   /** 電話番号のある顧客（WhatsApp の人を番号で顧客とつなぐ） */
@@ -260,6 +272,7 @@ async function readSources(now: number, refreshAfter?: number): Promise<Sources>
     mailProblem: mail === null ? "unknown" : mail.ok ? undefined : mail.reason,
     line, contactForms, events, whatsapp, customerPhones,
     memberEmails: new Set(members.map((m) => normEmail(m.email)).filter(Boolean)),
+    staff: members.filter((m) => canEditPipeline(m)).map((m) => ({ id: m.id, name: m.name, email: m.email, isOwner: m.isOwner, aliases: OWNER_ALIASES[m.id] })),
     customers,
   };
 }
@@ -303,7 +316,7 @@ async function runSync(refreshAfter?: number): Promise<PipelineSyncReport> {
 
   const byKey = new Map<string, DbRow>(rows.map((r) => [`${r.kind}|${r.dedupe_key}`, r]));
   const applicantEmails = new Set(rows.filter((r) => r.kind === "applicant").map((r) => normEmail(r.email)).filter(Boolean));
-  const mail = indexMail(src.threads ?? []);
+  const mail = indexMail(src.threads ?? [], src.staff);
 
   // 1) 応募者
   const applicants = new Map<string, EntryFacts>();
@@ -382,6 +395,8 @@ async function runSync(refreshAfter?: number): Promise<PipelineSyncReport> {
       if (ins.length > 0) f.lastInMs = Math.max(f.lastInMs ?? 0, ...ins);
       if (outs.length > 0) f.lastOutMs = Math.max(...outs);
       if (contactedAfter(outs, firstAt)) f.contactedSeen = true;
+      const who = mail.ownerByAddr.get(email);
+      if (who) f.ownerSeen = who.id;
     }
     if (f.kind === "applicant") {
       const name = row?.name || f.name || "";
@@ -510,6 +525,29 @@ export async function setPipelineStatus(id: string, status: string | "auto"): Pr
     return;
   }
   await update(id, { status, status_manual: true });
+}
+
+/** 担当を手で決める。null で「自動」に戻す（担当は空になり、また見抜く） */
+export async function setPipelineOwner(id: string, memberId: string | null): Promise<void> {
+  const row = await getRow(id);
+  if (!row) throw new PipelineNotFound();
+  await update(id, memberId ? { owner_member_id: memberId, owner_manual: true } : { owner_member_id: null, owner_manual: false });
+}
+
+/**
+ * ポータルでその行を動かした人（返信済みを押した・メモを書いた・顧客と体験を登録した・やりとり完了にした）を担当にする。
+ * 公式LINE・WhatsApp はこちらの返信にだれが打ったかの印が無いので、これで担当を決める。手で決めた担当は変えない。失敗しても止めない。
+ */
+export async function touchPipelineOwner(id: string, actorId: string | undefined): Promise<void> {
+  if (!actorId) return;
+  try {
+    const row = await getRow(id);
+    if (!row || row.owner_manual || row.owner_member_id === actorId) return;
+    await update(id, { owner_member_id: actorId });
+  } catch (e) {
+    const code = (e as { code?: string } | null)?.code;
+    console.error(`[pipeline] 担当を入れられませんでした${code ? ` (code=${code})` : ""}`);
+  }
 }
 
 export async function setPipelineContacted(id: string, contacted: boolean): Promise<void> {

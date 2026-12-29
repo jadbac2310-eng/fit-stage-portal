@@ -336,6 +336,10 @@ export interface StoredRow {
   interview_manual: boolean;
   status: string;
   status_manual: boolean;
+  /** 担当（members.id）。空＝まだ分からない（2026-12-29〜） */
+  owner_member_id?: string | null;
+  /** 担当を手で決めた（自動で変えない） */
+  owner_manual?: boolean;
   hidden: boolean;
   gmail_thread_ids: string[] | null;
 }
@@ -363,6 +367,8 @@ export interface EntryFacts {
   joined?: boolean;
   /** 会社からの売り込み（営業）。新しく入れるときは「外した行」にする（isSalesPitch） */
   pitch?: boolean;
+  /** こちらから送ったメールの文で見抜いた担当（members.id） */
+  ownerSeen?: string;
   threadIds?: string[];
 }
 
@@ -401,6 +407,7 @@ export function newRow(f: EntryFacts, now: number): Record<string, unknown> {
     interview_at: iso(interviewAtMs),
     status: statusFor(f.kind, contacted, interviewAtMs, f, now),
     gmail_thread_ids: [...new Set(f.threadIds ?? [])],
+    owner_member_id: f.ownerSeen ?? null,
     ...(f.pitch ? { hidden: true } : {}),
   };
 }
@@ -448,6 +455,9 @@ export function patchRow(row: StoredRow, f: EntryFacts, now: number): Record<str
   if (reopened) p.status_manual = false;
   const next = advanceStatus(row.kind, reopened ? "talking" : row.status, auto, row.status_manual);
   if (next !== row.status) p.status = next;
+
+  // 担当：メールで見抜いた人は、まだ空のときだけ入れる（手で決めた担当・ポータルで動いた人の担当を上書きしない）
+  if (f.ownerSeen && !row.owner_member_id && !row.owner_manual) p.owner_member_id = f.ownerSeen;
 
   const threads = row.gmail_thread_ids ?? [];
   const add = (f.threadIds ?? []).filter((t) => !threads.includes(t));

@@ -1,14 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getCurrentMember, requireAdmin } from "@/lib/members";
+import { getCurrentMember, getMembers, requireAdmin } from "@/lib/members";
 import { canEditPipeline } from "@/lib/pipeline-access";
 import { runAction, ActionError, type ActionResult } from "@/lib/run-action";
 import { notifyMembersByLine, jstDateLabel, jstTimeStr } from "@/lib/line-notify";
 import { isStatusOf, APPLICANT_MANUAL_SOURCES, LEAD_MANUAL_SOURCES, type PipelineKind } from "@/lib/pipeline-types";
 import {
   syncPipeline, setPipelineStatus, setPipelineContacted, setPipelineInterview, setPipelineMemo, setPipelineHidden, syncInterviewEvent,
-  addPipelineApplicant, PipelineNotFound, PipelineDuplicate, getPipelineBasics, markPipelineTrial,
+  addPipelineApplicant, PipelineNotFound, PipelineDuplicate, getPipelineBasics, markPipelineTrial, setPipelineOwner, touchPipelineOwner,
 } from "@/lib/pipeline";
 import { sourceLabel } from "@/lib/pipeline-types";
 import { addCustomer } from "@/lib/customers";
@@ -29,10 +29,11 @@ async function requireMember(): Promise<void> {
   if (!(await getCurrentMember())) throw new ActionError("ログインし直してください");
 }
 
-async function requireEditor(): Promise<void> {
+async function requireEditor(): Promise<{ id: string }> {
   const me = await getCurrentMember();
   if (!me) throw new ActionError("ログインし直してください");
   if (!canEditPipeline(me)) throw new ActionError("見るだけの権限です（直せるのは、サム・野口・管理者です）");
+  return { id: me.id };
 }
 
 async function guard(body: () => Promise<void>): Promise<void> {
@@ -64,16 +65,30 @@ export async function refreshPipelineAction(): Promise<ActionResult> {
 
 export async function setStatusAction(id: string, kind: PipelineKind, status: string): Promise<ActionResult> {
   return runAction(async () => {
-    await requireEditor();
+    const me = await requireEditor();
     if (status !== "auto" && !isStatusOf(kind, status)) throw new ActionError("状況の値が正しくありません");
     await guard(() => setPipelineStatus(id, status));
+    if (status === "closed") await touchPipelineOwner(id, me.id);
+  });
+}
+
+/** 担当を手で決める（memberId が "auto" なら自動に戻す） */
+export async function setOwnerAction(id: string, memberId: string): Promise<ActionResult> {
+  return runAction(async () => {
+    await requireEditor();
+    if (memberId !== "auto") {
+      const m = (await getMembers()).find((x) => x.id === memberId);
+      if (!m) throw new ActionError("担当者が見つかりません");
+    }
+    await guard(() => setPipelineOwner(id, memberId === "auto" ? null : memberId));
   });
 }
 
 export async function setContactedAction(id: string, contacted: boolean): Promise<ActionResult> {
   return runAction(async () => {
-    await requireEditor();
+    const me = await requireEditor();
     await guard(() => setPipelineContacted(id, contacted));
+    if (contacted) await touchPipelineOwner(id, me.id);
   });
 }
 
@@ -112,8 +127,9 @@ export async function setInterviewAction(id: string, local: string, schedule?: {
 
 export async function setMemoAction(id: string, memo: string): Promise<ActionResult> {
   return runAction(async () => {
-    await requireEditor();
+    const me = await requireEditor();
     await guard(() => setPipelineMemo(id, memo ?? ""));
+    if ((memo ?? "").trim()) await touchPipelineOwner(id, me.id);
   });
 }
 
@@ -224,6 +240,7 @@ export async function createTrialFromLeadAction(
 
     await markPipelineTrial(id, { email: email || undefined, phone: phone || undefined })
       .catch((e) => console.error("[pipeline] 体験予約済みにできません", e));
+    await touchPipelineOwner(id, (await getCurrentMember())?.id);
 
     await logActivity({
       action: "create", entityType: "trial_lesson", entityId: trial.id,

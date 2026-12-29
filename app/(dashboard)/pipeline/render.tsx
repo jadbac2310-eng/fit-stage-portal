@@ -14,6 +14,7 @@ import { whatsappWebhookKey } from "@/lib/whatsapp-key";
 import { createAdminClient } from "@/lib/supabase";
 import { getStores } from "@/lib/stores";
 import { loadTrialFlow } from "@/lib/trial-flow-load";
+import { guessOwner } from "@/lib/pipeline-owner";
 
 /** 管理者に出す「WhatsApp をつなぐ」の中身（受け口の URL と、最後に届いた時刻） */
 async function lastWebhookHit(): Promise<{ at: string; summary: string } | undefined> {
@@ -110,6 +111,13 @@ export async function renderPipeline(
     report = { ...report, failed: true };
   }
 
+  // 担当（2026-12-29〜）：名前を出すための一覧と、まだ分からない行の「見込み」（受付の担当。保存しない）
+  const allMembers = await getMembers().catch(() => []);
+  const people = Object.fromEntries(allMembers.map((m) => [m.id, m.name]));
+  const desk = allMembers.filter((m) => canEditPipeline(m) && !m.isAdmin);
+  const ownerOptions = allMembers.filter((m) => canEditPipeline(m)).map((m) => ({ id: m.id, name: m.name }));
+  entries = entries.map((e) => (e.ownerId ? e : { ...e, ownerGuessId: guessOwner(e, desk) }));
+
   const renderedAt = new Date().getTime();
   const chats = kind === "lead" ? await whatsappChats(entries, lang === "en") : {};
   const waSetup = kind === "lead" && isAdmin ? await whatsappSetup() : undefined;
@@ -135,6 +143,8 @@ export async function renderPipeline(
     <PipelineView
       trialOptions={trialOptions}
       trialFlow={trialFlow}
+      people={people}
+      ownerOptions={ownerOptions}
       isAdmin={isAdmin}
       canEdit={canEditPipeline(me)}
       entries={entries}

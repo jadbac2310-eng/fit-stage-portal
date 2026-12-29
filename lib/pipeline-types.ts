@@ -117,6 +117,12 @@ export interface PipelineEntry {
   statusManual: boolean;
   memo?: string;
   hidden: boolean;
+  /** 担当（members.id）。メールの文・ポータルで動いた人・手で決めた人 */
+  ownerId?: string;
+  /** 担当を手で決めた */
+  ownerManual?: boolean;
+  /** 担当がまだ分からない行の見込み（受付の担当。保存していない） */
+  ownerGuessId?: string;
 }
 
 /** 画面を開いたときの取り込みの結果 */

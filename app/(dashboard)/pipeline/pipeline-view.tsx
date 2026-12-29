@@ -15,7 +15,7 @@ import {
 import { nextStep, nextStepRank, stageIndex, type NextStep } from "@/lib/pipeline-logic";
 import type { WaChatLine } from "@/lib/whatsapp-logic";
 import {
-  addApplicantAction, refreshPipelineAction, setContactedAction, setHiddenAction, setInterviewAction, setMemoAction, setStatusAction,
+  addApplicantAction, refreshPipelineAction, setContactedAction, setHiddenAction, setInterviewAction, setMemoAction, setOwnerAction, setStatusAction,
 } from "./actions";
 import { TrialFromLead, type TrialOptions } from "./trial-from-lead";
 import { TrialFlowBox } from "./trial-flow-box";
@@ -133,10 +133,14 @@ function useAction() {
 
 export function PipelineView({
   isAdmin, canEdit, entries, kind, showHidden, tableMissing, mailProblem, failed, now, chats = {}, waSetup,
-  staff = [], interviewEvents = {}, currentMemberId, trialOptions, trialFlow,
+  staff = [], interviewEvents = {}, currentMemberId, trialOptions, trialFlow, people = {}, ownerOptions = [],
 }: {
   /** 「顧客と体験を登録」で選ぶ担当者と店舗（新規のお客さまだけ。2026-12-21） */
   trialOptions?: TrialOptions;
+  /** 担当の名前（members.id → 名前） */
+  people?: Record<string, string>;
+  /** 担当に選べる人（管理者と受付の担当） */
+  ownerOptions?: Staff[];
   /** 日程が決まった人の「体験までの流れ」（新規のお客さまだけ） */
   trialFlow?: TrialFlowData;
   /** 面談の予定に入れる人を選ぶための担当者の一覧（トレーナー応募だけ） */
@@ -167,6 +171,9 @@ export function PipelineView({
   const tab = kind;
   const [filter, setFilter] = useState<Filter>("all");
   const [stage, setStage] = useState<string | null>(null);
+  /** 担当で絞る（"" ＝全員。見込みの担当も数える） */
+  const [owner, setOwner] = useState("");
+  const ownerOf = (e: PipelineEntry) => e.ownerId ?? e.ownerGuessId ?? "";
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const refresh = useAction();
@@ -177,6 +184,7 @@ export function PipelineView({
   const shown = ofTab
     .filter((e) => matches(e, filter, now) && (stage === null || e.status === stage))
     .filter((e) => !(stage === null && filter === "all" && inUpper(e)))
+    .filter((e) => !owner || ownerOf(e) === owner)
     .map((e) => ({ e, s: nextStep(e, now) }))
     .sort((a, b) => {
       const r = nextStepRank(a.s) - nextStepRank(b.s);
@@ -312,6 +320,20 @@ export function PipelineView({
                 </button>
               );
             })}
+            {(() => {
+              const ids = [...new Set(ofTab.map(ownerOf).filter(Boolean))];
+              if (ids.length === 0) return null;
+              return (
+                <label className="inline-flex items-center gap-1 text-xs font-bold text-gray-700">
+                  {t("担当", "Owner")}
+                  <select value={owner} onChange={(ev) => setOwner(ev.target.value)} className="border border-[var(--portal-line)] bg-white px-1.5 py-1 text-xs font-bold">
+                    <option value="">{t("全員", "Everyone")}</option>
+                    {currentMemberId && ids.includes(currentMemberId) && <option value={currentMemberId}>{t("自分", "Me")}</option>}
+                    {ids.filter((id) => id !== currentMemberId).map((id) => <option key={id} value={id}>{people[id] ?? "?"}</option>)}
+                  </select>
+                </label>
+              );
+            })()}
             <span className="ml-auto flex items-center gap-2">
               {isAdmin && (
                 <Link href={hiddenHref} className="text-[11px] text-gray-500 underline">
@@ -344,6 +366,7 @@ export function PipelineView({
                   <Row
                     key={e.id} e={e} step={s} isAdmin={isAdmin} canEdit={canEdit} lang={lang} t={t} chat={chats[e.id]}
                     staff={staff} ev={interviewEvents[e.id]} currentMemberId={currentMemberId} trialOptions={trialOptions}
+                    people={people} ownerOptions={ownerOptions}
                     open={open === e.id} onToggle={() => setOpen(open === e.id ? null : e.id)}
                   />
                 ))}
@@ -405,7 +428,8 @@ function LastContact({ e, lang, t }: { e: PipelineEntry; lang: Lang; t: T }) {
   );
 }
 
-function Row({ e, step, isAdmin, canEdit, lang, t, open, onToggle, chat, staff, ev, currentMemberId, trialOptions }: {
+function Row({ e, step, isAdmin, canEdit, lang, t, open, onToggle, chat, staff, ev, currentMemberId, trialOptions, people = {}, ownerOptions = [] }: {
+  people?: Record<string, string>; ownerOptions?: Staff[];
   e: PipelineEntry; step: NextStep; isAdmin: boolean; canEdit: boolean; lang: Lang; t: T; open: boolean; onToggle: () => void; chat?: WaChatLine[];
   staff?: Staff[]; ev?: { ownerId: string; participantIds: string[] }; currentMemberId?: string; trialOptions?: TrialOptions;
 }) {
@@ -425,6 +449,16 @@ function Row({ e, step, isAdmin, canEdit, lang, t, open, onToggle, chat, staff, 
         <div className="hidden md:block text-xs tabular-nums text-gray-700">{jst(e.firstAt, lang)}</div>
         <div className="min-w-0">
           <span className={cn("inline-block border font-bold whitespace-nowrap text-xs px-2 py-0.5 mb-1", sourceTone(e.source))}>{sourceLabel(e.source, en)}</span>
+          {/* 担当（2026-12-29 尚樹「担当誰とかってパッと見れるように」）。分かっている人は紺、見込みは点線 */}
+          {e.ownerId && people[e.ownerId] ? (
+            <span className="ml-1 inline-block border border-[var(--portal-navy)] bg-white px-2 py-0.5 text-xs font-bold text-navy-900 whitespace-nowrap">
+              {t("担当 ", "Owner: ")}{people[e.ownerId]}
+            </span>
+          ) : e.ownerGuessId && people[e.ownerGuessId] ? (
+            <span className="ml-1 inline-block border border-dashed border-gray-400 bg-white px-2 py-0.5 text-xs font-bold text-gray-500 whitespace-nowrap">
+              {t("担当（見込み）", "Owner (likely): ")}{people[e.ownerGuessId]}
+            </span>
+          ) : null}
           <div className="flex items-baseline gap-2">
             <span className="font-bold text-gray-900 text-sm break-words min-w-0">{e.name || t("（名前なし）", "(no name)")}</span>
             <span className={cn(badge, "md:hidden ml-auto", statusTone(e.kind, e.status))}>{statusLabel(e.kind, e.status, en)}</span>
@@ -481,7 +515,7 @@ function Row({ e, step, isAdmin, canEdit, lang, t, open, onToggle, chat, staff, 
         <div className="hidden md:block"><LastContact e={e} lang={lang} t={t} /></div>
         <ChevronDown size={16} className={cn("hidden md:block text-gray-400 mt-0.5 transition-transform", open && "rotate-180")} />
       </button>
-      {open && <Editor e={e} isAdmin={isAdmin} canEdit={canEdit} lang={lang} t={t} chat={chat} staff={staff} ev={ev} currentMemberId={currentMemberId} trialOptions={trialOptions} />}
+      {open && <Editor names={people} ownerOptions={ownerOptions} e={e} isAdmin={isAdmin} canEdit={canEdit} lang={lang} t={t} chat={chat} staff={staff} ev={ev} currentMemberId={currentMemberId} trialOptions={trialOptions} />}
     </li>
   );
 }
@@ -555,7 +589,8 @@ function Chat({ lines, lang, t }: { lines: WaChatLine[]; lang: Lang; t: T }) {
 
 type Staff = { id: string; name: string };
 
-function Editor({ e, isAdmin, canEdit, lang, t, chat, staff = [], ev, currentMemberId, trialOptions }: {
+function Editor({ e, isAdmin, canEdit, lang, t, chat, staff = [], ev, currentMemberId, trialOptions, names = {}, ownerOptions = [] }: {
+  names?: Record<string, string>; ownerOptions?: Staff[];
   e: PipelineEntry; isAdmin: boolean; canEdit: boolean; lang: Lang; t: T; chat?: WaChatLine[];
   staff?: Staff[]; ev?: { ownerId: string; participantIds: string[] }; currentMemberId?: string;
   trialOptions?: TrialOptions;
@@ -617,6 +652,27 @@ function Editor({ e, isAdmin, canEdit, lang, t, chat, staff = [], ev, currentMem
       )}
       <fieldset disabled={!canEdit} className="m-0 min-w-0 border-0 p-0">
       <div className="grid gap-3 md:grid-cols-2">
+        <label className="block">
+          <span className="block text-[11px] font-bold text-gray-600 mb-1">{t("担当", "Owner")}</span>
+          <select
+            className={cn(field, "w-full")} disabled={act.pending}
+            value={e.ownerManual && e.ownerId ? e.ownerId : "auto"}
+            onChange={(ev2) => act.run(() => setOwnerAction(e.id, ev2.target.value))}
+          >
+            <option value="auto">
+              {e.ownerId && !e.ownerManual
+                ? t(`自動（いま：${names[e.ownerId] ?? "?"}）`, `Automatic (now: ${names[e.ownerId] ?? "?"})`)
+                : e.ownerGuessId
+                  ? t(`自動（見込み：${names[e.ownerGuessId] ?? "?"}）`, `Automatic (likely: ${names[e.ownerGuessId] ?? "?"})`)
+                  : t("自動", "Automatic")}
+            </option>
+            {ownerOptions.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+          </select>
+          <span className="block text-[10px] text-gray-500 mt-0.5">
+            {t("自動：メールは返信の文の名前から。LINE・WhatsApp は「返信済み」を押した人・体験を登録した人・メモを書いた人。選ぶと、その人で止まります。",
+              "Automatic: for email, from the name in our reply; for LINE/WhatsApp, whoever pressed \"Replied\", registered the trial or wrote the memo. Picking a name locks it.")}
+          </span>
+        </label>
         <label className="block">
           <span className="block text-[11px] font-bold text-gray-600 mb-1">{t("状況", "Status")}</span>
           <select
