@@ -101,6 +101,39 @@ export interface TrialFlowMonth {
   done: number;
   /** そのうち成約 */
   signed: number;
+  /** そのうち見送り */
+  lost: number;
+  /** その月の体験の合計（取り消しは数えない） */
+  total: number;
+}
+
+/** 結果が入った体験（月の帯の下に、たたんで出す） */
+export interface TrialFlowDone {
+  id: string;
+  customerId: string;
+  name: string;
+  scheduledAt: string;
+  place: string;
+  trainer: string;
+  signed: boolean;
+}
+
+/** 結果が入った体験（成約・見送り）。新しい順 */
+export function buildFlowDone(trials: TrialFlowInput[]): TrialFlowDone[] {
+  return trials
+    .filter((t) => t.status !== "cancelled" && t.contracted !== null)
+    .map((t) => ({
+      id: t.id, customerId: t.customerId, name: t.customerName, scheduledAt: t.scheduledAt,
+      place: t.location?.trim() || "", trainer: t.trainerMemberName ?? "", signed: t.contracted === true,
+    }))
+    .sort((a, b) => Date.parse(b.scheduledAt) - Date.parse(a.scheduledAt));
+}
+
+/** 全部の月の合計 */
+export function sumFlowMonths(months: TrialFlowMonth[]): Omit<TrialFlowMonth, "key"> {
+  const z = { upcoming: 0, waiting: 0, done: 0, signed: 0, lost: 0, total: 0 };
+  for (const m of months) { z.upcoming += m.upcoming; z.waiting += m.waiting; z.done += m.done; z.signed += m.signed; z.lost += m.lost; z.total += m.total; }
+  return z;
 }
 
 /**
@@ -111,14 +144,15 @@ export function buildFlowMonths(trials: TrialFlowInput[], now: number): TrialFlo
   const by = new Map<string, TrialFlowMonth>();
   const get = (key: string) => {
     let m = by.get(key);
-    if (!m) { m = { key, upcoming: 0, waiting: 0, done: 0, signed: 0 }; by.set(key, m); }
+    if (!m) { m = { key, upcoming: 0, waiting: 0, done: 0, signed: 0, lost: 0, total: 0 }; by.set(key, m); }
     return m;
   };
   get(flowMonthKey(now));
   for (const t of trials) {
     if (t.status === "cancelled") continue;
     const m = get(flowMonthKey(t.scheduledAt));
-    if (t.contracted !== null) { m.done++; if (t.contracted) m.signed++; }
+    m.total++;
+    if (t.contracted !== null) { m.done++; if (t.contracted) m.signed++; else m.lost++; }
     else if (Date.parse(t.scheduledAt) + 3600_000 < now) m.waiting++;
     else m.upcoming++;
   }

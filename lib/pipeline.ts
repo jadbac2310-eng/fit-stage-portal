@@ -499,6 +499,16 @@ export async function setPipelineStatus(id: string, status: string | "auto"): Pr
     await update(id, { status: base, status_manual: false });
     return;
   }
+  // やりとり完了：ここまで対応した、の意味。返信済みにし、いまを「こちらから送った時刻」として残す
+  // （そのあと相手からまた届くと、取り込みで「やりとり中」に戻る。2026-12-29）
+  if (row.kind === "lead" && status === "closed") {
+    const nowIso = new Date().toISOString();
+    await update(id, {
+      status, status_manual: true, contacted: true, contacted_manual: true,
+      ...(!row.last_out_at || row.last_out_at < nowIso ? { last_out_at: nowIso } : {}),
+    });
+    return;
+  }
   await update(id, { status, status_manual: true });
 }
 

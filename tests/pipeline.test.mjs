@@ -289,3 +289,29 @@ test("売り込み（営業）の見分け", async () => {
   assert.equal(newRow({ ...base, pitch: true }, 1).hidden, true);
   assert.equal("hidden" in newRow(base, 1), false);
 });
+
+test("やりとり完了（お客さま）：体験・入会が入れば先へ進む。ほかはそのまま。次にやることは「完了」", () => {
+  assert.equal(L.advanceStatus("lead", "closed", "talking", true), "closed");
+  assert.equal(L.advanceStatus("lead", "closed", "new", true), "closed");
+  assert.equal(L.advanceStatus("lead", "closed", "trial", true), "trial");
+  assert.equal(L.advanceStatus("lead", "closed", "joined", true), "joined");
+  assert.equal(L.nextStep({ kind: "lead", status: "closed", contacted: true }, Date.now()).code, "done");
+  assert.deepEqual(L.stageIndex("lead", "closed"), { index: -1, total: 4 });
+});
+
+test("やりとり完了にした人から、また届いたら「やりとり中」に戻す。届いていなければ戻さない", () => {
+  const now = Date.parse("2026-12-29T09:00:00Z");
+  const row = {
+    kind: "lead", source: "line_store", dedupe_key: "line:store:U1", name: "x", email: null, phone: null, area: null, detail: null,
+    first_at: "2026-12-20T00:00:00.000Z", last_in_at: "2026-12-20T00:00:00.000Z", last_out_at: "2026-12-21T00:00:00.000Z",
+    contacted: true, contacted_manual: true, interview_at: null, interview_manual: false,
+    status: "closed", status_manual: true, gmail_thread_ids: [],
+  };
+  const f = { kind: "lead", source: "line_store", key: row.dedupe_key };
+  assert.equal(L.patchRow(row, { ...f, lastInMs: Date.parse("2026-12-20T00:00:00Z") }, now), null);
+  const back = L.patchRow(row, { ...f, lastInMs: Date.parse("2026-12-28T00:00:00Z") }, now);
+  assert.equal(back.status, "talking");
+  assert.equal(back.status_manual, false);
+  // 体験の予約が入ったら、体験予約済みへ
+  assert.equal(L.patchRow(row, { ...f, trial: true }, now).status, "trial");
+});

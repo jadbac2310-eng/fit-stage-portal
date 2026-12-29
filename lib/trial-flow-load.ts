@@ -2,9 +2,9 @@ import { createAdminClient } from "./supabase";
 import { getTrialLessonsInRange } from "./trial-lessons";
 import { getConsentRecords } from "./consent-records";
 import { getTrialConfirmMailSent, getTrialConfirmations, isTrialConfirmed } from "./activity-logs";
-import { buildFlowMonths, buildTrialFlowRows, flowSince, isFlowTarget, type TrialFlowMonth, type TrialFlowRow } from "./trial-flow";
+import { buildFlowDone, buildFlowMonths, buildTrialFlowRows, flowSince, isFlowTarget, type TrialFlowDone, type TrialFlowMonth, type TrialFlowRow } from "./trial-flow";
 
-export interface TrialFlowData { rows: TrialFlowRow[]; months: TrialFlowMonth[] }
+export interface TrialFlowData { rows: TrialFlowRow[]; months: TrialFlowMonth[]; done: TrialFlowDone[] }
 
 /**
  * 体験までの流れ（新規のお客さまの画面の上に出す）。
@@ -15,8 +15,9 @@ export async function loadTrialFlow(now: number = Date.now()): Promise<TrialFlow
   const to = new Date(now + 183 * 86400_000).toISOString();
   const all = await getTrialLessonsInRange(new Date(since).toISOString(), to);
   const months = buildFlowMonths(all, now);
+  const done = buildFlowDone(all);
   const trials = all.filter((t) => isFlowTarget(t, now, since));
-  if (trials.length === 0) return { rows: [], months };
+  if (trials.length === 0) return { rows: [], months, done };
   const ids = [...new Set(trials.map((t) => t.customerId))];
   const [custRes, consents, mailSent, confirmations] = await Promise.all([
     createAdminClient().from("customers").select("id, email, english_price_from").in("id", ids.slice(0, 500)),
@@ -37,5 +38,5 @@ export async function loadTrialFlow(now: number = Date.now()): Promise<TrialFlow
     now, since, customers, mailSent, confirmed,
     consents: consents.records.map((r) => ({ customerId: r.customerId, fullName: r.fullName, counseling: r.counseling })),
   });
-  return { rows, months };
+  return { rows, months, done };
 }

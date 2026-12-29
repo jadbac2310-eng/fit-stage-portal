@@ -302,6 +302,8 @@ export function autoLeadStatus(f: { replied: boolean; trial?: boolean; joined?: 
 export function advanceStatus(kind: PipelineKind, current: string, auto: string, _statusManual: boolean): string {
   // 手で選んだ状況でも、連絡・面談の日時が進めば前へ進める（2026-12-23 サム「手で選ぶと自動で変わらない」）。止まるのは採用・見送りだけ。
   void _statusManual;
+  // やりとり完了（お客さま）：体験の予約・入会が入ったときだけ先へ進む。ほかはそのまま（2026-12-29）
+  if (kind === "lead" && current === "closed") return auto === "trial" || auto === "joined" ? auto : "closed";
   if (TERMINAL[kind].includes(current)) return current;
   // 面談が延期になった（日時をあとにずらした）ときは、「面談済み」から「面談予定」に戻す（2026-12-23 尚樹「もし面談が延期になったら？」）
   if (kind === "applicant" && current === "interviewed" && auto === "scheduled") return "scheduled";
@@ -440,7 +442,11 @@ export function patchRow(row: StoredRow, f: EntryFacts, now: number): Record<str
   }
 
   const auto = statusFor(row.kind, contacted, row.kind === "applicant" ? interviewMs : undefined, f, now);
-  const next = advanceStatus(row.kind, row.status, auto, row.status_manual);
+  // 「やりとり完了」にした人から、そのあとまた届いたら「やりとり中」に戻す（見落とさないため。2026-12-29）
+  const reopened = row.kind === "lead" && row.status === "closed"
+    && lastIn !== undefined && lastIn !== ms(row.last_in_at) && lastIn > (lastOut ?? 0);
+  if (reopened) p.status_manual = false;
+  const next = advanceStatus(row.kind, reopened ? "talking" : row.status, auto, row.status_manual);
   if (next !== row.status) p.status = next;
 
   const threads = row.gmail_thread_ids ?? [];
@@ -478,7 +484,7 @@ export function nextStep(
   e: { kind: PipelineKind; status: string; contacted: boolean; lastInAt?: string; lastOutAt?: string; interviewAt?: string },
   now: number,
 ): NextStep {
-  if (TERMINAL[e.kind].includes(e.status) || (e.kind === "lead" && e.status === "joined") || (e.kind === "applicant" && e.status === "hired")) {
+  if (TERMINAL[e.kind].includes(e.status) || (e.kind === "lead" && (e.status === "joined" || e.status === "closed")) || (e.kind === "applicant" && e.status === "hired")) {
     return { code: "done", ours: false };
   }
   const inMs = e.lastInAt ? Date.parse(e.lastInAt) : 0;
@@ -512,6 +518,6 @@ export function nextStepRank(s: NextStep): number {
 /** 進み具合の目盛り（いま何段目か／全部で何段か。見送りは -1） */
 export function stageIndex(kind: PipelineKind, status: string): { index: number; total: number } {
   const steps = kind === "applicant" ? ["new", "contacted", "scheduled", "interviewed", "hired"] : ["new", "talking", "trial", "joined"];
-  if (status === "declined") return { index: -1, total: steps.length };
+  if (status === "declined" || status === "closed") return { index: -1, total: steps.length };
   return { index: Math.max(0, steps.indexOf(status)), total: steps.length };
 }

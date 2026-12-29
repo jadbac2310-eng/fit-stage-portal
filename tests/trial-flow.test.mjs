@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { createJiti } from "jiti";
 
 const jiti = createJiti(import.meta.url);
-const { buildTrialFlowRows, isFlowTarget, buildFlowMonths, flowMonthKey, flowSince } = await jiti.import("../lib/trial-flow.ts");
+const { buildTrialFlowRows, isFlowTarget, buildFlowMonths, flowMonthKey, flowSince, buildFlowDone, sumFlowMonths } = await jiti.import("../lib/trial-flow.ts");
 
 const NOW = Date.parse("2026-12-29T09:00:00Z");
 const day = 86400_000;
@@ -102,10 +102,11 @@ test("月ごとの数：これから・結果待ち・結果ずみ（成約）�
     trial({ id: "f", scheduledAt: "2027-01-06T09:30:00Z", status: "cancelled" }),
   ], NOW);
   assert.deepEqual(months, [
-    { key: "2026-12", upcoming: 1, waiting: 1, done: 2, signed: 1 },
-    { key: "2027-01", upcoming: 1, waiting: 0, done: 0, signed: 0 },
+    { key: "2026-12", upcoming: 1, waiting: 1, done: 2, signed: 1, lost: 1, total: 4 },
+    { key: "2027-01", upcoming: 1, waiting: 0, done: 0, signed: 0, lost: 0, total: 1 },
   ]);
-  assert.deepEqual(buildFlowMonths([], NOW), [{ key: "2026-12", upcoming: 0, waiting: 0, done: 0, signed: 0 }]);
+  assert.deepEqual(sumFlowMonths(months), { upcoming: 2, waiting: 1, done: 2, signed: 1, lost: 1, total: 5 });
+  assert.deepEqual(buildFlowMonths([], NOW), [{ key: "2026-12", upcoming: 0, waiting: 0, done: 0, signed: 0, lost: 0, total: 0 }]);
 });
 
 test("月は日本時間で分ける。読み始めは、14日前が入っている月の1日（日本時間）", () => {
@@ -117,4 +118,14 @@ test("月は日本時間で分ける。読み始めは、14日前が入ってい
   const old = trial({ scheduledAt: "2026-12-03T02:00:00Z" });
   assert.equal(isFlowTarget(old, NOW), false);
   assert.equal(isFlowTarget(old, NOW, flowSince(NOW)), true);
+});
+
+test("結果が出た体験：成約・見送りだけを新しい順に。取り消し・結果がまだの体験は入れない", () => {
+  const d = buildFlowDone([
+    trial({ id: "a", scheduledAt: "2026-12-05T02:00:00Z", contracted: true, status: "completed" }),
+    trial({ id: "b", scheduledAt: "2026-12-10T02:00:00Z", contracted: false, status: "completed" }),
+    trial({ id: "c", scheduledAt: "2026-12-22T12:00:00Z" }),
+    trial({ id: "d", scheduledAt: "2026-12-12T02:00:00Z", contracted: true, status: "cancelled" }),
+  ]);
+  assert.deepEqual(d.map((x) => [x.id, x.signed]), [["b", false], ["a", true]]);
 });

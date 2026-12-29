@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Check } from "lucide-react";
 import { useLang, useT } from "@/components/i18n/lang-provider";
 import { cn } from "@/lib/cn";
-import { flowMonthKey, type FlowNext, type TrialFlowMonth, type TrialFlowRow } from "@/lib/trial-flow";
+import { flowMonthKey, sumFlowMonths, type FlowNext, type TrialFlowDone, type TrialFlowMonth, type TrialFlowRow } from "@/lib/trial-flow";
 
 /**
  * 日程が決まった人の「体験までの流れ」（2026-12-29 尚樹「どこから来たとしても一つにまとまって、その一連の流れで管理できるように」）。
@@ -57,8 +57,32 @@ function action(r: TrialFlowRow, t: T): { href: string; label: string } | null {
 
 /** 赤くする印＝いま送るもの（次にやることと同じ。先の順番の印は灰色のまま） */
 const HOT: Partial<Record<FlowNext, string[]>> = {
-  sheet: ["intake", "consent"], consent: ["consent"], mail: ["mail"], remail: ["mail"], tell: ["mail"],
+  sheet: ["intake", "consent"], consent: ["consent"], mail: ["mail"], remail: ["mail"], tell: ["mail"], result: ["result"],
 };
+
+/** 数字の1マス（月の帯・いちばん上の合計で同じ形） */
+function Num({ label, n, tone }: { label: string; n: number; tone?: "red" | "green" | "gray" | "navy" }) {
+  return (
+    <span className={cn(
+      "inline-flex items-baseline gap-1 border bg-white px-1.5 py-0.5 text-[11px] font-bold",
+      tone === "red" ? "border-red-300 text-red-700" : tone === "green" ? "border-emerald-300 text-emerald-800"
+        : tone === "gray" ? "border-gray-300 text-gray-600" : "border-[var(--portal-navy)] text-navy-900",
+    )}>
+      {label}<span className="text-sm tabular-nums">{n}</span>
+    </span>
+  );
+}
+
+function Nums({ m, t }: { m: { upcoming: number; waiting: number; signed: number; lost: number }; t: T }) {
+  return (
+    <>
+      <Num label={t("これから", "Upcoming")} n={m.upcoming} />
+      {m.waiting > 0 && <Num label={t("結果待ち", "Result needed")} n={m.waiting} tone="red" />}
+      <Num label={t("成約", "Signed")} n={m.signed} tone="green" />
+      <Num label={t("見送り", "Not signed")} n={m.lost} tone="gray" />
+    </>
+  );
+}
 
 function Step({ ok, label, note, warn }: { ok: boolean; label: string; note?: string; warn?: boolean }) {
   return (
@@ -79,30 +103,36 @@ function Step({ ok, label, note, warn }: { ok: boolean; label: string; note?: st
 const MONTH_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const monthName = (key: string, en: boolean) => { const m = Number(key.slice(5)); return en ? MONTH_EN[m - 1] : `${m}月`; };
 
-export function TrialFlowBox({ rows, months }: { rows: TrialFlowRow[]; months: TrialFlowMonth[] }) {
+export function TrialFlowBox({ rows, months, done }: { rows: TrialFlowRow[]; months: TrialFlowMonth[]; done: TrialFlowDone[] }) {
   const t = useT();
   const en = useLang() === "en";
   const ours = rows.filter((r) => r.ours).length;
   // 月ごとにまとめる（2026-12-29 尚樹「12月体験予定1月体験予定とか全部分かるように」）。体験が無い月も、数の行だけ出す
-  const groups = months.map((m) => ({ m, list: rows.filter((r) => flowMonthKey(r.scheduledAt) === m.key) }));
-  const stat = (m: TrialFlowMonth) => [
-    t(`これから ${m.upcoming}`, `Upcoming ${m.upcoming}`),
-    m.waiting > 0 ? t(`結果待ち ${m.waiting}`, `Result needed ${m.waiting}`) : "",
-    t(`結果ずみ ${m.done}`, `Done ${m.done}`) + (m.done > 0 ? t(`（成約 ${m.signed}）`, ` (signed ${m.signed})`) : ""),
-  ].filter(Boolean).join(en ? " · " : "・");
+  const groups = months.map((m) => ({
+    m,
+    list: rows.filter((r) => flowMonthKey(r.scheduledAt) === m.key),
+    finished: done.filter((d) => flowMonthKey(d.scheduledAt) === m.key),
+  }));
+  const all = sumFlowMonths(months);
 
   return (
     <section className="bg-white border border-[var(--portal-line)]">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b-2 border-[var(--portal-navy)] px-3 py-2">
         <h2 className="text-sm font-bold text-navy-900">■ {t("日程が決まった人（体験まで）", "Trial booked (up to the trial)")}</h2>
-        <span className="text-xs font-bold tabular-nums text-gray-600">
-          {t(`${rows.length}人`, `${rows.length}`)}{ours > 0 && <span className="ml-2 text-red-600">{t(`こちらの番 ${ours}`, `Our move ${ours}`)}</span>}
+        {ours > 0 && <span className="text-xs font-bold tabular-nums text-red-600">{t(`こちらの番 ${ours}人`, `Our move ${ours}`)}</span>}
+      </div>
+      {/* いちばん上：全部の月の合計（2026-12-29 尚樹「トータルで何ぼか、全部の総計も分かりやすく」） */}
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-[var(--portal-line)] bg-gold-50 px-3 py-2">
+        <span className="text-xs font-bold text-navy-900">
+          {t(`${monthName(months[0]?.key ?? "", false)}からの体験 全部で`, "All trials: ")}
+          <span className="mx-1 text-lg tabular-nums">{all.total}</span>{t("件", "")}
         </span>
+        <Nums m={all} t={t} />
       </div>
       <p className="px-3 pt-2 text-[11px] leading-relaxed text-gray-600">
         {t(
-          "HP の体験予約フォーム・電話・LINE・WhatsApp、どこから来た人も、体験を登録するとここに並びます。左から順に「目的・体の状態 → 同意 → 確定メール → お客さまの確認」。体験予約フォームから来た人は、目的と同意がもう入っています。",
-          "Anyone with a trial registered appears here, whether they came by the website form, phone, LINE or WhatsApp. Left to right: purpose & health → consent → confirmation email → client's confirmation. People from the website booking form already have purpose and consent filled in.",
+          "HP の体験予約フォーム・電話・LINE・WhatsApp、どこから来た人も、体験を登録するとここに並びます。左から順に「目的・体の状態 → 同意 → 確定メール → お客さまの確認 → 体験 → 結果」。体験予約フォームから来た人は、目的と同意がもう入っています。",
+          "Anyone with a trial registered appears here, whether they came by the website form, phone, LINE or WhatsApp. Left to right: purpose & health → consent → confirmation email → client's confirmation → trial → result. People from the website booking form already have purpose and consent filled in.",
         )}
         {t(" 月ごとに、体験の日が近い順に並びます。", " Grouped by month, soonest first.")}
       </p>
@@ -112,7 +142,7 @@ export function TrialFlowBox({ rows, months }: { rows: TrialFlowRow[]; months: T
             key={m.key} href={`#trial-${m.key}`}
             className="border border-[var(--portal-navy)] bg-white px-2 py-1 text-xs font-bold tabular-nums text-navy-900"
           >
-            {monthName(m.key, en)} <span className="text-blue-700">{t(`これから ${m.upcoming}`, `${m.upcoming} upcoming`)}</span>
+            {monthName(m.key, en)} <span className="text-blue-700">{t(`計${m.total}件`, `${m.total} total`)}</span>
             {m.waiting > 0 && <span className="ml-1 text-red-600">{t(`結果待ち ${m.waiting}`, `${m.waiting} to record`)}</span>}
           </a>
         ))}
@@ -123,16 +153,21 @@ export function TrialFlowBox({ rows, months }: { rows: TrialFlowRow[]; months: T
         <span className="inline-flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 border border-gray-300 bg-white" />{t("まだ（順番待ち）", "Not yet")}</span>
       </p>
       <div className="space-y-3 p-3">
-        {groups.map(({ m, list }) => (
+        {groups.map(({ m, list, finished }) => (
           <div key={m.key} id={`trial-${m.key}`} className="scroll-mt-20">
             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 bg-navy-900 px-2.5 py-1.5 text-white">
-              <h3 className="text-sm font-bold">{t(`${monthName(m.key, false)}の体験`, `${monthName(m.key, true)} trials`)}</h3>
-              <span className="text-[11px] font-bold tabular-nums text-gold-500">{stat(m)}</span>
+              <h3 className="text-sm font-bold">
+                {t(`${monthName(m.key, false)}の体験`, `${monthName(m.key, true)} trials`)}
+                <span className="ml-2 text-gold-500">{t("計", "")}<span className="mx-0.5 text-base tabular-nums">{m.total}</span>{t("件", " total")}</span>
+              </h3>
               <Link href="/lessons/trial" className="ml-auto text-[11px] underline">{t("体験レッスンで全部見る", "See all in Trial lessons")}</Link>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5 border border-t-0 border-[var(--portal-line)] bg-gray-50 px-2.5 py-1.5">
+              <Nums m={m} t={t} />
             </div>
             {list.length === 0 ? (
               <p className="border border-t-0 border-[var(--portal-line)] px-3 py-3 text-center text-xs text-gray-500">
-                {t("この月に、準備中の体験はありません。", "No trials being prepared in this month.")}
+                {t("この月に、これからの体験はありません。", "No upcoming trials in this month.")}
               </p>
             ) : (
         <ul className="mt-2 space-y-2">
@@ -174,6 +209,8 @@ export function TrialFlowBox({ rows, months }: { rows: TrialFlowRow[]; months: T
                     note={r.mail === "sent" && r.mailAt ? md(r.mailAt) : r.mail === "resend" ? t("送り直し", "resend") : !r.hasEmail ? t("アドレスなし", "no address") : undefined}
                   />
                   <Step ok={r.confirmed} label={t("お客さまの確認", "Client confirmed")} />
+                  <Step ok={r.past} label={t("体験", "Trial")} />
+                  <Step ok={false} label={t("結果（成約・見送り）", "Result")} warn={hot.includes("result")} />
                 </div>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <p className={cn("text-xs font-bold", r.ours ? "text-red-600" : r.next === "ready" ? "text-emerald-700" : "text-blue-700")}>
@@ -189,6 +226,29 @@ export function TrialFlowBox({ rows, months }: { rows: TrialFlowRow[]; months: T
             );
           })}
         </ul>
+            )}
+            {/* 結果が出た体験（成約・見送り）。たたんで出す（2026-12-29 尚樹「お客様の確認の後の成約とかも分かるように」） */}
+            {finished.length > 0 && (
+              <details className="mt-2 border border-[var(--portal-line)] bg-white">
+                <summary className="cursor-pointer select-none px-3 py-2 text-xs font-bold text-navy-900">
+                  {t(`結果が出た体験を見る（${finished.length}件：成約 ${m.signed}・見送り ${m.lost}）`, `Finished trials (${finished.length}: signed ${m.signed}, not signed ${m.lost})`)}
+                </summary>
+                <ul className="divide-y divide-[var(--portal-line)] border-t border-[var(--portal-line)]">
+                  {finished.map((d) => (
+                    <li key={d.id} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 px-3 py-2">
+                      <span className={cn(
+                        "border px-1.5 py-0.5 text-[11px] font-bold",
+                        d.signed ? "border-emerald-600 bg-emerald-600 text-white" : "border-gray-300 bg-gray-100 text-gray-600",
+                      )}>
+                        {d.signed ? t("成約", "Signed") : t("見送り", "Not signed")}
+                      </span>
+                      <span className="text-xs font-bold tabular-nums text-gray-700">{when(d.scheduledAt, en)}</span>
+                      <Link href={`/master/customers/${d.customerId}`} className="text-sm font-bold text-gray-900 underline decoration-gray-300 underline-offset-2">{d.name}</Link>
+                      <span className="text-[11px] text-gray-500">{[d.place, d.trainer].filter(Boolean).join("・")}</span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
             )}
           </div>
         ))}

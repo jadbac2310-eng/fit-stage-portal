@@ -7,8 +7,11 @@ export type PipelineKind = "applicant" | "lead";
 export const APPLICANT_STATUSES = ["new", "contacted", "scheduled", "interviewed", "hired", "declined"] as const;
 export type ApplicantStatus = (typeof APPLICANT_STATUSES)[number];
 
-/** 新規のお客さまの状況（DB の値）。new→talking→trial→joined と自動で進む。declined は手で決める */
-export const LEAD_STATUSES = ["new", "talking", "trial", "joined", "declined"] as const;
+/**
+ * 新規のお客さまの状況（DB の値）。new→talking→trial→joined と自動で進む。closed・declined は手で決める。
+ * closed＝やりとり完了（質問に答えて終わった、など。2026-12-29 尚樹）。また届くと talking に戻り、体験・入会が入れば先へ進む。
+ */
+export const LEAD_STATUSES = ["new", "talking", "trial", "joined", "closed", "declined"] as const;
 export type LeadStatus = (typeof LEAD_STATUSES)[number];
 
 export const STATUS_LABELS: Record<PipelineKind, Record<string, { ja: string; en: string }>> = {
@@ -25,6 +28,7 @@ export const STATUS_LABELS: Record<PipelineKind, Record<string, { ja: string; en
     talking:  { ja: "やりとり中",   en: "In touch" },
     trial:    { ja: "体験予約済み", en: "Trial booked" },
     joined:   { ja: "入会",         en: "Joined" },
+    closed:   { ja: "やりとり完了", en: "Closed" },
     declined: { ja: "見送り",       en: "Not this time" },
   },
 };

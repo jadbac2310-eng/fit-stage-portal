@@ -55,6 +55,7 @@ const badge = "inline-block border font-bold whitespace-nowrap text-[10px] px-1 
 
 function statusTone(kind: PipelineKind, s: string): string {
   if (s === "declined") return "bg-gray-100 text-gray-500 border-gray-300";
+  if (s === "closed") return "bg-gray-100 text-gray-700 border-gray-400";
   if (s === "hired" || s === "joined") return "bg-emerald-600 text-white border-emerald-600";
   if (s === "new") return "bg-red-50 text-red-700 border-red-300";
   if ((kind === "applicant" && s === "scheduled") || (kind === "lead" && s === "trial")) return "bg-gold-50 text-gold-600 border-gold-500";
@@ -62,7 +63,7 @@ function statusTone(kind: PipelineKind, s: string): string {
   return "bg-blue-50 text-blue-800 border-blue-300";
 }
 
-const TERMINAL: Record<PipelineKind, string[]> = { applicant: ["hired", "declined"], lead: ["joined", "declined"] };
+const TERMINAL: Record<PipelineKind, string[]> = { applicant: ["hired", "declined"], lead: ["joined", "closed", "declined"] };
 
 type Filter = "all" | "ours" | "todo" | "nodate" | "closed";
 
@@ -200,7 +201,7 @@ export function PipelineView({
       { key: "all", label: t("すべて", "All") },
       { key: "ours", label: t("こちらの番", "Our move") },
       { key: "todo", label: t("未返信", "Not replied") },
-      { key: "closed", label: t("入会・見送り", "Joined / closed") },
+      { key: "closed", label: t("入会・完了・見送り", "Joined / closed") },
     ];
 
   const base = tab === "applicant" ? "/recruits" : "/leads";
@@ -264,7 +265,7 @@ export function PipelineView({
 
           {waSetup && <WhatsappSetup s={waSetup} lang={lang} t={t} />}
 
-          {tab === "lead" && trialFlow && <TrialFlowBox rows={trialFlow.rows} months={trialFlow.months} />}
+          {tab === "lead" && trialFlow && <TrialFlowBox rows={trialFlow.rows} months={trialFlow.months} done={trialFlow.done} />}
           {tab === "lead" && trialFlow && (
             <h2 className="border-b-2 border-[var(--portal-navy)] pb-1 pt-2 text-sm font-bold text-navy-900">
               ■ {t("まだ日程が決まっていない人（問い合わせ）", "No date yet (enquiries)")}
@@ -279,8 +280,8 @@ export function PipelineView({
                 const on = stage === st;
                 return (
                   <span key={st} className="inline-flex items-center gap-1">
-                    {i > 0 && st !== "declined" && <span className="text-gray-300 text-xs">→</span>}
-                    {st === "declined" && <span className="mx-1 h-4 w-px bg-gray-300" />}
+                    {i > 0 && st !== "declined" && st !== "closed" && <span className="text-gray-300 text-xs">→</span>}
+                    {(st === "closed" || (st === "declined" && !stageOrder.includes("closed"))) && <span className="mx-1 h-4 w-px bg-gray-300" />}
                     <button
                       type="button" onClick={() => setStage(on ? null : st)}
                       className={cn(
@@ -591,8 +592,24 @@ function Editor({ e, isAdmin, canEdit, lang, t, chat, staff = [], ev, currentMem
         </details>
       ) : <p className="text-xs text-gray-600 whitespace-pre-wrap break-words">{e.detail}</p>)}
 
-      {!applicant && canEdit && trialOptions && !["trial", "joined", "declined"].includes(e.status) && (
+      {!applicant && canEdit && trialOptions && !["trial", "joined", "closed", "declined"].includes(e.status) && (
         <TrialFromLead e={e} options={trialOptions} lang={lang} t={t} />
+      )}
+      {/* 体験にも入会にもならずに終わったやりとりを、1回押して片づける（2026-12-29 尚樹「やり取り完了みたいなのも」） */}
+      {!applicant && canEdit && (e.status === "new" || e.status === "talking") && (
+        <div className="flex flex-wrap items-center gap-2 border border-[var(--portal-line)] bg-white px-3 py-2">
+          <button
+            type="button" disabled={act.pending}
+            onClick={() => { if (window.confirm(t(`${e.name || "この方"}とのやりとりを「完了」にしますか？`, `Mark the conversation with ${e.name || "this person"} as closed?`))) act.run(() => setStatusAction(e.id, e.kind, "closed")); }}
+            className="border border-gray-500 bg-white px-3 py-1.5 text-xs font-bold text-gray-800 disabled:opacity-50"
+          >
+            {t("やりとり完了にする", "Mark as closed")}
+          </button>
+          <span className="text-[11px] text-gray-500">
+            {t("質問に答えて終わった、など。一覧の下に回ります。また連絡が届くと、自動で「やりとり中」に戻ります。",
+              "For chats that ended (e.g. a question answered). It moves to the bottom, and comes back to \"In touch\" if they write again.")}
+          </span>
+        </div>
       )}
 
       {!canEdit && (
