@@ -19,7 +19,7 @@ import {
 } from "./actions";
 import { TrialFromLead, type TrialOptions } from "./trial-from-lead";
 import { TrialFlowBox } from "./trial-flow-box";
-import type { TrialFlowRow } from "@/lib/trial-flow";
+import type { TrialFlowData } from "@/lib/trial-flow-load";
 
 /**
  * 応募者・新規のお客さまの画面。
@@ -137,7 +137,7 @@ export function PipelineView({
   /** 「顧客と体験を登録」で選ぶ担当者と店舗（新規のお客さまだけ。2026-12-21） */
   trialOptions?: TrialOptions;
   /** 日程が決まった人の「体験までの流れ」（新規のお客さまだけ） */
-  trialFlow?: TrialFlowRow[];
+  trialFlow?: TrialFlowData;
   /** 面談の予定に入れる人を選ぶための担当者の一覧（トレーナー応募だけ） */
   staff?: Staff[];
   /** この画面で作った面談の予定の持ち主と参加者（応募者の id ごと） */
@@ -264,7 +264,7 @@ export function PipelineView({
 
           {waSetup && <WhatsappSetup s={waSetup} lang={lang} t={t} />}
 
-          {tab === "lead" && trialFlow && <TrialFlowBox rows={trialFlow} />}
+          {tab === "lead" && trialFlow && <TrialFlowBox rows={trialFlow.rows} months={trialFlow.months} />}
           {tab === "lead" && trialFlow && (
             <h2 className="border-b-2 border-[var(--portal-navy)] pb-1 pt-2 text-sm font-bold text-navy-900">
               ■ {t("まだ日程が決まっていない人（問い合わせ）", "No date yet (enquiries)")}

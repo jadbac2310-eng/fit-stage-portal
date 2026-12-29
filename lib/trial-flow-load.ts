@@ -2,14 +2,21 @@ import { createAdminClient } from "./supabase";
 import { getTrialLessonsInRange } from "./trial-lessons";
 import { getConsentRecords } from "./consent-records";
 import { getTrialConfirmMailSent, getTrialConfirmations, isTrialConfirmed } from "./activity-logs";
-import { buildTrialFlowRows, isFlowTarget, type TrialFlowRow } from "./trial-flow";
+import { buildFlowMonths, buildTrialFlowRows, flowSince, isFlowTarget, type TrialFlowMonth, type TrialFlowRow } from "./trial-flow";
 
-/** 体験までの流れ（新規のお客さまの画面の上に出す）。14日前〜半年先の体験だけ読む */
-export async function loadTrialFlow(now: number = Date.now()): Promise<TrialFlowRow[]> {
-  const from = new Date(now - 14 * 86400_000).toISOString();
+export interface TrialFlowData { rows: TrialFlowRow[]; months: TrialFlowMonth[] }
+
+/**
+ * 体験までの流れ（新規のお客さまの画面の上に出す）。
+ * 14日前が入っている月の1日〜半年先の体験だけ読む（月ごとの数を月まるごとで出すため）。
+ */
+export async function loadTrialFlow(now: number = Date.now()): Promise<TrialFlowData> {
+  const since = flowSince(now);
   const to = new Date(now + 183 * 86400_000).toISOString();
-  const trials = (await getTrialLessonsInRange(from, to)).filter((t) => isFlowTarget(t, now));
-  if (trials.length === 0) return [];
+  const all = await getTrialLessonsInRange(new Date(since).toISOString(), to);
+  const months = buildFlowMonths(all, now);
+  const trials = all.filter((t) => isFlowTarget(t, now, since));
+  if (trials.length === 0) return { rows: [], months };
   const ids = [...new Set(trials.map((t) => t.customerId))];
   const [custRes, consents, mailSent, confirmations] = await Promise.all([
     createAdminClient().from("customers").select("id, email, english_price_from").in("id", ids.slice(0, 500)),
@@ -26,8 +33,9 @@ export async function loadTrialFlow(now: number = Date.now()): Promise<TrialFlow
     const c = confirmations[t.id];
     if (c) confirmed[t.id] = isTrialConfirmed(c, t.scheduledAt) ? "now" : "stale";
   }
-  return buildTrialFlowRows(trials, {
-    now, customers, mailSent, confirmed,
+  const rows = buildTrialFlowRows(trials, {
+    now, since, customers, mailSent, confirmed,
     consents: consents.records.map((r) => ({ customerId: r.customerId, fullName: r.fullName, counseling: r.counseling })),
   });
+  return { rows, months };
 }

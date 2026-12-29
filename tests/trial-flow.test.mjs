@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { createJiti } from "jiti";
 
 const jiti = createJiti(import.meta.url);
-const { buildTrialFlowRows, isFlowTarget } = await jiti.import("../lib/trial-flow.ts");
+const { buildTrialFlowRows, isFlowTarget, buildFlowMonths, flowMonthKey, flowSince } = await jiti.import("../lib/trial-flow.ts");
 
 const NOW = Date.parse("2026-12-29T09:00:00Z");
 const day = 86400_000;
@@ -90,4 +90,31 @@ test("日時の近い順に並ぶ", () => {
     trial({ id: "a", scheduledAt: new Date(NOW + 1 * day).toISOString() }),
   ], ctx());
   assert.deepEqual(rows.map((r) => r.id), ["a", "b"]);
+});
+
+test("月ごとの数：これから・結果待ち・結果ずみ（成約）。取り消しは数えない。今月は0件でも出る", () => {
+  const months = buildFlowMonths([
+    trial({ id: "a", scheduledAt: "2026-12-05T02:00:00Z", contracted: true, status: "completed" }),
+    trial({ id: "b", scheduledAt: "2026-12-10T02:00:00Z", contracted: false, status: "completed" }),
+    trial({ id: "c", scheduledAt: "2026-12-22T12:00:00Z" }),
+    trial({ id: "d", scheduledAt: "2026-12-31T01:00:00Z" }),
+    trial({ id: "e", scheduledAt: "2027-01-05T09:30:00Z" }),
+    trial({ id: "f", scheduledAt: "2027-01-06T09:30:00Z", status: "cancelled" }),
+  ], NOW);
+  assert.deepEqual(months, [
+    { key: "2026-12", upcoming: 1, waiting: 1, done: 2, signed: 1 },
+    { key: "2027-01", upcoming: 1, waiting: 0, done: 0, signed: 0 },
+  ]);
+  assert.deepEqual(buildFlowMonths([], NOW), [{ key: "2026-12", upcoming: 0, waiting: 0, done: 0, signed: 0 }]);
+});
+
+test("月は日本時間で分ける。読み始めは、14日前が入っている月の1日（日本時間）", () => {
+  assert.equal(flowMonthKey("2026-12-31T15:30:00Z"), "2027-01"); // 日本時間 1/1 0:30
+  assert.equal(flowMonthKey("2026-12-31T14:30:00Z"), "2026-12");
+  assert.equal(new Date(flowSince(NOW)).toISOString(), "2026-11-30T15:00:00.000Z"); // 12/1 0:00 JST
+  assert.equal(new Date(flowSince(Date.parse("2027-01-05T00:00:00Z"))).toISOString(), "2026-11-30T15:00:00.000Z");
+  // 月の1日から読むので、14日より前の「結果がまだ」の体験も出す
+  const old = trial({ scheduledAt: "2026-12-03T02:00:00Z" });
+  assert.equal(isFlowTarget(old, NOW), false);
+  assert.equal(isFlowTarget(old, NOW, flowSince(NOW)), true);
 });

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Check } from "lucide-react";
 import { useLang, useT } from "@/components/i18n/lang-provider";
 import { cn } from "@/lib/cn";
-import type { FlowNext, TrialFlowRow } from "@/lib/trial-flow";
+import { flowMonthKey, type FlowNext, type TrialFlowMonth, type TrialFlowRow } from "@/lib/trial-flow";
 
 /**
  * 日程が決まった人の「体験までの流れ」（2026-12-29 尚樹「どこから来たとしても一つにまとまって、その一連の流れで管理できるように」）。
@@ -76,10 +76,20 @@ function Step({ ok, label, note, warn }: { ok: boolean; label: string; note?: st
   );
 }
 
-export function TrialFlowBox({ rows }: { rows: TrialFlowRow[] }) {
+const MONTH_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const monthName = (key: string, en: boolean) => { const m = Number(key.slice(5)); return en ? MONTH_EN[m - 1] : `${m}月`; };
+
+export function TrialFlowBox({ rows, months }: { rows: TrialFlowRow[]; months: TrialFlowMonth[] }) {
   const t = useT();
   const en = useLang() === "en";
   const ours = rows.filter((r) => r.ours).length;
+  // 月ごとにまとめる（2026-12-29 尚樹「12月体験予定1月体験予定とか全部分かるように」）。体験が無い月も、数の行だけ出す
+  const groups = months.map((m) => ({ m, list: rows.filter((r) => flowMonthKey(r.scheduledAt) === m.key) }));
+  const stat = (m: TrialFlowMonth) => [
+    t(`これから ${m.upcoming}`, `Upcoming ${m.upcoming}`),
+    m.waiting > 0 ? t(`結果待ち ${m.waiting}`, `Result needed ${m.waiting}`) : "",
+    t(`結果ずみ ${m.done}`, `Done ${m.done}`) + (m.done > 0 ? t(`（成約 ${m.signed}）`, ` (signed ${m.signed})`) : ""),
+  ].filter(Boolean).join(en ? " · " : "・");
 
   return (
     <section className="bg-white border border-[var(--portal-line)]">
@@ -94,17 +104,39 @@ export function TrialFlowBox({ rows }: { rows: TrialFlowRow[] }) {
           "HP の体験予約フォーム・電話・LINE・WhatsApp、どこから来た人も、体験を登録するとここに並びます。左から順に「目的・体の状態 → 同意 → 確定メール → お客さまの確認」。体験予約フォームから来た人は、目的と同意がもう入っています。",
           "Anyone with a trial registered appears here, whether they came by the website form, phone, LINE or WhatsApp. Left to right: purpose & health → consent → confirmation email → client's confirmation. People from the website booking form already have purpose and consent filled in.",
         )}
+        {t(" 月ごとに、体験の日が近い順に並びます。", " Grouped by month, soonest first.")}
       </p>
+      <div className="flex flex-wrap gap-1.5 px-3 pt-2">
+        {months.map((m) => (
+          <a
+            key={m.key} href={`#trial-${m.key}`}
+            className="border border-[var(--portal-navy)] bg-white px-2 py-1 text-xs font-bold tabular-nums text-navy-900"
+          >
+            {monthName(m.key, en)} <span className="text-blue-700">{t(`これから ${m.upcoming}`, `${m.upcoming} upcoming`)}</span>
+            {m.waiting > 0 && <span className="ml-1 text-red-600">{t(`結果待ち ${m.waiting}`, `${m.waiting} to record`)}</span>}
+          </a>
+        ))}
+      </div>
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 pt-1.5 text-[11px] font-bold text-gray-600">
         <span className="inline-flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 border border-emerald-400 bg-emerald-100" />{t("済み", "Done")}</span>
         <span className="inline-flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 border border-red-400 bg-red-100" />{t("いま送るもの", "Send now")}</span>
         <span className="inline-flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 border border-gray-300 bg-white" />{t("まだ（順番待ち）", "Not yet")}</span>
       </p>
-      {rows.length === 0 ? (
-        <p className="px-3 py-5 text-center text-sm text-gray-500">{t("いま、準備中の体験はありません。", "No trials being prepared right now.")}</p>
-      ) : (
-        <ul className="space-y-2 p-3">
-          {rows.map((r) => {
+      <div className="space-y-3 p-3">
+        {groups.map(({ m, list }) => (
+          <div key={m.key} id={`trial-${m.key}`} className="scroll-mt-20">
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 bg-navy-900 px-2.5 py-1.5 text-white">
+              <h3 className="text-sm font-bold">{t(`${monthName(m.key, false)}の体験`, `${monthName(m.key, true)} trials`)}</h3>
+              <span className="text-[11px] font-bold tabular-nums text-gold-500">{stat(m)}</span>
+              <Link href="/lessons/trial" className="ml-auto text-[11px] underline">{t("体験レッスンで全部見る", "See all in Trial lessons")}</Link>
+            </div>
+            {list.length === 0 ? (
+              <p className="border border-t-0 border-[var(--portal-line)] px-3 py-3 text-center text-xs text-gray-500">
+                {t("この月に、準備中の体験はありません。", "No trials being prepared in this month.")}
+              </p>
+            ) : (
+        <ul className="mt-2 space-y-2">
+          {list.map((r) => {
             const a = action(r, t);
             const hot = HOT[r.next] ?? [];
             return (
@@ -157,7 +189,10 @@ export function TrialFlowBox({ rows }: { rows: TrialFlowRow[] }) {
             );
           })}
         </ul>
-      )}
+            )}
+          </div>
+        ))}
+      </div>
     </section>
   );
 }

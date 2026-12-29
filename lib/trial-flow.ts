@@ -59,6 +59,8 @@ export interface TrialFlowRow {
 
 export interface TrialFlowContext {
   now: number;
+  /** これより前の体験は出さない（空なら14日前） */
+  since?: number;
   customers: Record<string, { email?: string | null; english?: boolean }>;
   /** 同意の記録（顧客とつながっているもの・いないもの） */
   consents: { customerId?: string; fullName: string; counseling?: string | null }[];
@@ -69,11 +71,58 @@ export interface TrialFlowContext {
 
 const norm = (s: string) => s.replace(/[\s　]/g, "");
 
-/** 出す体験：取り消していない・結果がまだ入っていない・14日前より新しい */
-export function isFlowTarget(t: TrialFlowInput, now: number): boolean {
+/** 出す体験：取り消していない・結果がまだ入っていない・since（空なら14日前）より新しい */
+export function isFlowTarget(t: TrialFlowInput, now: number, since: number = now - 14 * 86400_000): boolean {
   if (t.status === "cancelled") return false;
   if (t.contracted !== null) return false;
-  return Date.parse(t.scheduledAt) >= now - 14 * 86400_000;
+  return Date.parse(t.scheduledAt) >= since;
+}
+
+/** 日本時間の「YYYY-MM」 */
+export function flowMonthKey(iso: string | number): string {
+  const d = new Date((typeof iso === "number" ? iso : Date.parse(iso)) + 9 * 3600_000);
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+/** 14日前が入っている月の1日 0:00（日本時間）。月ごとの数を月まるごとで出すため、ここから読む */
+export function flowSince(now: number): number {
+  const d = new Date(now - 14 * 86400_000 + 9 * 3600_000);
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) - 9 * 3600_000;
+}
+
+export interface TrialFlowMonth {
+  /** YYYY-MM（日本時間） */
+  key: string;
+  /** これからの体験 */
+  upcoming: number;
+  /** 終わったのに契約結果が入っていない */
+  waiting: number;
+  /** 契約結果が入った（成約・見送り） */
+  done: number;
+  /** そのうち成約 */
+  signed: number;
+}
+
+/**
+ * 月ごとの体験の数（2026-12-29 尚樹「12月体験予定1月体験予定とか全部分かるように」）。
+ * 取り消した体験は数えない。今月は、体験が1件も無くても出す。
+ */
+export function buildFlowMonths(trials: TrialFlowInput[], now: number): TrialFlowMonth[] {
+  const by = new Map<string, TrialFlowMonth>();
+  const get = (key: string) => {
+    let m = by.get(key);
+    if (!m) { m = { key, upcoming: 0, waiting: 0, done: 0, signed: 0 }; by.set(key, m); }
+    return m;
+  };
+  get(flowMonthKey(now));
+  for (const t of trials) {
+    if (t.status === "cancelled") continue;
+    const m = get(flowMonthKey(t.scheduledAt));
+    if (t.contracted !== null) { m.done++; if (t.contracted) m.signed++; }
+    else if (Date.parse(t.scheduledAt) + 3600_000 < now) m.waiting++;
+    else m.upcoming++;
+  }
+  return [...by.values()].sort((a, b) => a.key.localeCompare(b.key));
 }
 
 export function buildTrialFlowRows(trials: TrialFlowInput[], ctx: TrialFlowContext): TrialFlowRow[] {
@@ -88,7 +137,7 @@ export function buildTrialFlowRows(trials: TrialFlowInput[], ctx: TrialFlowConte
     }
   }
   return trials
-    .filter((t) => isFlowTarget(t, ctx.now))
+    .filter((t) => isFlowTarget(t, ctx.now, ctx.since))
     .map((t): TrialFlowRow => {
       const cust = ctx.customers[t.customerId] ?? {};
       const hasEmail = !!cust.email?.trim();
