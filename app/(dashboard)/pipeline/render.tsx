@@ -13,6 +13,7 @@ import { headers } from "next/headers";
 import { whatsappWebhookKey } from "@/lib/whatsapp-key";
 import { createAdminClient } from "@/lib/supabase";
 import { getStores } from "@/lib/stores";
+import { loadTrialFlow } from "@/lib/trial-flow-load";
 
 /** 管理者に出す「WhatsApp をつなぐ」の中身（受け口の URL と、最後に届いた時刻） */
 async function lastWebhookHit(): Promise<{ at: string; summary: string } | undefined> {
@@ -112,6 +113,8 @@ export async function renderPipeline(
   const renderedAt = new Date().getTime();
   const chats = kind === "lead" ? await whatsappChats(entries, lang === "en") : {};
   const waSetup = kind === "lead" && isAdmin ? await whatsappSetup() : undefined;
+  // 日程が決まった人の「体験までの流れ」（2026-12-29〜。読めなくても画面は出す）
+  const trialFlow = kind === "lead" ? await loadTrialFlow(renderedAt).catch(() => undefined) : undefined;
   // 面談の予定に入れる人を選ぶための一覧と、この画面で作った予定の参加者（2026-12-18〜）
   const [staff, interviewEvents] = kind === "applicant"
     ? await Promise.all([
@@ -131,6 +134,7 @@ export async function renderPipeline(
   return (
     <PipelineView
       trialOptions={trialOptions}
+      trialFlow={trialFlow}
       isAdmin={isAdmin}
       canEdit={canEditPipeline(me)}
       entries={entries}

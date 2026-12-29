@@ -18,6 +18,8 @@ import {
   addApplicantAction, refreshPipelineAction, setContactedAction, setHiddenAction, setInterviewAction, setMemoAction, setStatusAction,
 } from "./actions";
 import { TrialFromLead, type TrialOptions } from "./trial-from-lead";
+import { TrialFlowBox } from "./trial-flow-box";
+import type { TrialFlowRow } from "@/lib/trial-flow";
 
 /**
  * 応募者・新規のお客さまの画面。
@@ -130,10 +132,12 @@ function useAction() {
 
 export function PipelineView({
   isAdmin, canEdit, entries, kind, showHidden, tableMissing, mailProblem, failed, now, chats = {}, waSetup,
-  staff = [], interviewEvents = {}, currentMemberId, trialOptions,
+  staff = [], interviewEvents = {}, currentMemberId, trialOptions, trialFlow,
 }: {
   /** 「顧客と体験を登録」で選ぶ担当者と店舗（新規のお客さまだけ。2026-12-21） */
   trialOptions?: TrialOptions;
+  /** 日程が決まった人の「体験までの流れ」（新規のお客さまだけ） */
+  trialFlow?: TrialFlowRow[];
   /** 面談の予定に入れる人を選ぶための担当者の一覧（トレーナー応募だけ） */
   staff?: Staff[];
   /** この画面で作った面談の予定の持ち主と参加者（応募者の id ごと） */
@@ -167,8 +171,11 @@ export function PipelineView({
   const refresh = useAction();
 
   const ofTab = useMemo(() => entries.filter((e) => e.kind === tab), [entries, tab]);
+  // 体験を登録した人は、上の「日程が決まった人」の箱に出るので、下の一覧の「すべて」からは外す（「体験予約済み」を押せば出る。2026-12-29）
+  const inUpper = (e: PipelineEntry) => tab === "lead" && !!trialFlow && e.status === "trial";
   const shown = ofTab
     .filter((e) => matches(e, filter, now) && (stage === null || e.status === stage))
+    .filter((e) => !(stage === null && filter === "all" && inUpper(e)))
     .map((e) => ({ e, s: nextStep(e, now) }))
     .sort((a, b) => {
       const r = nextStepRank(a.s) - nextStepRank(b.s);
@@ -206,8 +213,8 @@ export function PipelineView({
         sub={tab === "applicant"
           ? t("トレーナーに応募してきた人。連絡・面談の日程・採用までを、開くたびに Gmail・スケジュールから自動で更新します",
             "People who applied to be trainers. Contact, interview dates and hiring are updated from Gmail and the schedule each time you open this page")
-          : t("LINE・メール・お問い合わせで話している、まだ顧客でない人。開くたびに Gmail・公式LINE・お問い合わせから自動で更新します",
-            "People talking to us on LINE, email or the contact form who are not clients yet. Updated from Gmail, LINE and the contact form each time you open this page")}
+          : t("問い合わせから体験までを、ここ1か所で。上＝日程が決まった人（体験まで）、下＝まだ日程が決まっていない人（問い合わせ）",
+            "From first contact to the trial, in one place. Top: trial booked. Bottom: still talking (no date yet)")}
         right={
           <button
             type="button" disabled={refresh.pending || tableMissing}
@@ -257,6 +264,13 @@ export function PipelineView({
 
           {waSetup && <WhatsappSetup s={waSetup} lang={lang} t={t} />}
 
+          {tab === "lead" && trialFlow && <TrialFlowBox rows={trialFlow} />}
+          {tab === "lead" && trialFlow && (
+            <h2 className="border-b-2 border-[var(--portal-navy)] pb-1 pt-2 text-sm font-bold text-navy-900">
+              ■ {t("まだ日程が決まっていない人（問い合わせ）", "No date yet (enquiries)")}
+            </h2>
+          )}
+
           <div className="bg-white border border-[var(--portal-line)] px-3 py-2">
             <p className="text-[11px] font-bold text-gray-600 mb-1.5">{t("いまどこまで進んでいるか（押すと、その人だけ出ます）", "Where everyone is (tap to show only them)")}</p>
             <div className="flex flex-wrap items-center gap-1">
@@ -284,7 +298,7 @@ export function PipelineView({
 
           <div className="flex flex-wrap items-center gap-1.5">
             {filters.map((f) => {
-              const n = ofTab.filter((e) => matches(e, f.key, now)).length;
+              const n = ofTab.filter((e) => matches(e, f.key, now) && !(f.key === "all" && inUpper(e))).length;
               return (
                 <button
                   key={f.key} type="button" onClick={() => setFilter(f.key)}

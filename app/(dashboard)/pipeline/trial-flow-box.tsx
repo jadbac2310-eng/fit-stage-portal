@@ -1,0 +1,152 @@
+"use client";
+
+import Link from "next/link";
+import { Check } from "lucide-react";
+import { useLang, useT } from "@/components/i18n/lang-provider";
+import { cn } from "@/lib/cn";
+import type { FlowNext, TrialFlowRow } from "@/lib/trial-flow";
+
+/**
+ * 日程が決まった人の「体験までの流れ」（2026-12-29 尚樹「どこから来たとしても一つにまとまって、その一連の流れで管理できるように」）。
+ * 新規のお客さまの画面の上に出す。HP の体験予約フォーム・電話・LINE・同意の記録、どこから入った体験でも同じ形で並ぶ。
+ * 見るだけの箱（送る・直すは、それぞれの画面へのボタンで行く）。
+ */
+
+const WD_JA = ["日", "月", "火", "水", "木", "金", "土"];
+const WD_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+function when(iso: string, en: boolean): string {
+  const d = new Date(Date.parse(iso) + 9 * 3600_000);
+  const hm = `${d.getUTCHours()}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
+  return en
+    ? `${WD_EN[d.getUTCDay()]} ${d.getUTCMonth() + 1}/${d.getUTCDate()} ${hm}`
+    : `${d.getUTCMonth() + 1}/${d.getUTCDate()}(${WD_JA[d.getUTCDay()]}) ${hm}`;
+}
+
+function md(iso: string): string {
+  const d = new Date(Date.parse(iso) + 9 * 3600_000);
+  return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`;
+}
+
+type T = (ja: string, en: string) => string;
+
+function nextText(n: FlowNext, t: T): string {
+  switch (n) {
+    case "result": return t("体験が終わりました → 契約結果を入れる", "Trial finished → record the result");
+    case "sheet": return t("カウンセリングシートを送る（同意もこれ1つで済みます）", "Send the counselling sheet (it also covers the consent)");
+    case "consent": return t("同意のリンクを送る", "Send the consent link");
+    case "mail": return t("確定メールを送る", "Send the confirmation email");
+    case "remail": return t("日時を変えたので、確定メールを送り直す", "The time changed → send the confirmation email again");
+    case "tell": return t("メールアドレスが無い → LINE・電話で日時と場所を伝える", "No email address → tell them the time and place by LINE or phone");
+    case "wait_confirm": return t("お客さまの確認待ち（押されなければ、前日に電話）", "Waiting for the client to confirm (if not, call the day before)");
+    default: return t("準備完了。当日を待つだけ", "All set. Just wait for the day");
+  }
+}
+
+function action(r: TrialFlowRow, t: T): { href: string; label: string } | null {
+  const trial = `/lessons/trial?q=${encodeURIComponent(r.name)}`;
+  switch (r.next) {
+    case "result": return { href: trial, label: t("体験レッスンを開く", "Open trial lessons") };
+    case "sheet": return { href: "/send?type=sheet", label: t("シートのリンクを出す", "Get the sheet link") };
+    case "consent": return { href: "/send?type=agree", label: t("同意のリンクを出す", "Get the consent link") };
+    case "mail":
+    case "remail": return { href: trial, label: t("確定メールの画面へ", "Go to the confirmation email") };
+    default: return null;
+  }
+}
+
+function Step({ ok, label, note, warn }: { ok: boolean; label: string; note?: string; warn?: boolean }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 border px-1.5 py-0.5 text-[11px] font-bold whitespace-nowrap",
+        ok ? "border-emerald-300 bg-emerald-50 text-emerald-800"
+          : warn ? "border-red-300 bg-red-50 text-red-700"
+            : "border-gray-200 bg-white text-gray-400",
+      )}
+    >
+      {ok && <Check size={11} strokeWidth={3} />}
+      {label}{note ? `・${note}` : ""}
+    </span>
+  );
+}
+
+export function TrialFlowBox({ rows }: { rows: TrialFlowRow[] }) {
+  const t = useT();
+  const en = useLang() === "en";
+  const ours = rows.filter((r) => r.ours).length;
+
+  return (
+    <section className="bg-white border border-[var(--portal-line)]">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b-2 border-[var(--portal-navy)] px-3 py-2">
+        <h2 className="text-sm font-bold text-navy-900">■ {t("日程が決まった人（体験まで）", "Trial booked (up to the trial)")}</h2>
+        <span className="text-xs font-bold tabular-nums text-gray-600">
+          {t(`${rows.length}人`, `${rows.length}`)}{ours > 0 && <span className="ml-2 text-red-600">{t(`こちらの番 ${ours}`, `Our move ${ours}`)}</span>}
+        </span>
+      </div>
+      <p className="px-3 pt-2 text-[11px] leading-relaxed text-gray-600">
+        {t(
+          "HP の体験予約フォーム・電話・LINE・WhatsApp、どこから来た人も、体験を登録するとここに並びます。左から順に「目的・体の状態 → 同意 → 確定メール → お客さまの確認」。体験予約フォームから来た人は、目的と同意がもう入っています。",
+          "Anyone with a trial registered appears here, whether they came by the website form, phone, LINE or WhatsApp. Left to right: purpose & health → consent → confirmation email → client's confirmation. People from the website booking form already have purpose and consent filled in.",
+        )}
+      </p>
+      {rows.length === 0 ? (
+        <p className="px-3 py-5 text-center text-sm text-gray-500">{t("いま、準備中の体験はありません。", "No trials being prepared right now.")}</p>
+      ) : (
+        <ul className="space-y-2 p-3">
+          {rows.map((r) => {
+            const a = action(r, t);
+            return (
+              <li
+                key={r.id}
+                className={cn(
+                  "border border-[var(--portal-line)] border-l-4 px-3 py-2.5",
+                  r.ours ? "border-l-red-500" : r.next === "ready" ? "border-l-emerald-500" : "border-l-[var(--portal-navy)]",
+                )}
+              >
+                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                  <span className="text-sm font-bold tabular-nums text-navy-900">{when(r.scheduledAt, en)}</span>
+                  <span className="text-xs text-gray-600">
+                    {[r.place || (r.deliveryMode === "onsite" ? t("出張", "On-site") : r.deliveryMode === "online" ? t("オンライン", "Online") : ""), r.trainer].filter(Boolean).join("・")}
+                  </span>
+                </div>
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <Link href={`/master/customers/${r.customerId}`} className="text-base font-bold text-gray-900 underline decoration-gray-300 underline-offset-2">
+                    {r.name}
+                  </Link>
+                  {r.fromForm && <span className="bg-gold-500 px-1.5 py-0.5 text-[10px] font-bold text-white">{t("HPの体験予約フォーム", "Website booking form")}</span>}
+                  {r.english && <span className="border border-gray-300 px-1.5 py-0.5 text-[10px] font-bold text-gray-600">English</span>}
+                  {r.wishOnly && (
+                    <span className="border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                      {t("日時はお客さまの希望のまま", "Time is the client's request")}
+                    </span>
+                  )}
+                </div>
+                <div className="mt-2 flex flex-wrap gap-1">
+                  <Step ok={r.intake} label={t("目的・体の状態", "Purpose & health")} />
+                  <Step ok={r.consent} label={t("同意", "Consent")} warn={!r.consent} />
+                  <Step
+                    ok={r.mail === "sent"} warn={r.mail !== "sent" && r.hasEmail}
+                    label={t("確定メール", "Confirmation email")}
+                    note={r.mail === "sent" && r.mailAt ? md(r.mailAt) : r.mail === "resend" ? t("送り直し", "resend") : !r.hasEmail ? t("アドレスなし", "no address") : undefined}
+                  />
+                  <Step ok={r.confirmed} label={t("お客さまの確認", "Client confirmed")} />
+                </div>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <p className={cn("text-xs font-bold", r.ours ? "text-red-600" : r.next === "ready" ? "text-emerald-700" : "text-blue-700")}>
+                    {r.ours ? "▶ " : ""}{nextText(r.next, t)}
+                  </p>
+                  {a && (
+                    <Link href={a.href} className="ml-auto border border-[var(--portal-navy)] bg-navy-900 px-2.5 py-1.5 text-xs font-bold text-white">
+                      {a.label} →
+                    </Link>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
