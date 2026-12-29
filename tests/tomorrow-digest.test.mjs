@@ -59,3 +59,35 @@ test("確認・同意の行は、あいみさんには日本語・サムには�
   assert.deepEqual(forLangs(rows, (r) => r.c, eng, { ja: false, en: true }).map((r) => r.c), ["en1"]);
   assert.deepEqual(forLangs(rows, (r) => r.c, eng, { ja: true, en: true }).map((r) => r.c), ["ja1", "en1"]);
 });
+
+test("代表向け：自分の1日を時間順に1本。場所は「｜」のあと、URL は次の行。店舗・レンタルジムの件数を最後に", async () => {
+  const { formatOwnerDigest, splitPlaceUrls } = await jiti.import("../lib/tomorrow-digest.ts");
+  const mine = [
+    { startAt: "2026-12-30T09:00:00Z", endAt: "2026-12-30T10:00:00Z", title: "京阪総合サービス株式会社", place: "レンタルジム Light Fitness京橋", venue: "レンタルジム Light Fitness京橋" },
+    { startAt: "2026-12-30T02:30:00Z", endAt: "2026-12-30T03:30:00Z", title: "田仲さん 面談", ...splitPlaceUrls("https://meet.google.com/abc-defg-hij") },
+    { startAt: "2026-12-29T23:30:00Z", endAt: "2026-12-30T00:30:00Z", title: "良川洋美", place: "庄内店", venue: "庄内店" },
+    { startAt: "2026-12-30T01:00:00Z", endAt: "2026-12-30T02:00:00Z", title: "岸本光子", place: "江坂店" },
+    { startAt: "2026-12-30T14:00:00Z", title: "会食", ...splitPlaceUrls("GEAR") },
+  ];
+  const others = [
+    { startAt: "2026-12-30T04:00:00Z", endAt: "2026-12-30T05:00:00Z", title: "見本様（体験）", place: "庄内店", venue: "庄内店", who: "Ancora Samuel" },
+  ];
+  assert.equal(formatOwnerDigest("12/30(水)", mine, others), [
+    "📅 明日 12/30(水) の予定",
+    "", "■ 自分の予定（時間順・5件）",
+    "08:30〜09:30 良川洋美｜庄内店",
+    "10:00〜11:00 岸本光子｜江坂店",
+    "11:30〜12:30 田仲さん 面談",
+    "　https://meet.google.com/abc-defg-hij",
+    "18:00〜19:00 京阪総合サービス株式会社｜レンタルジム Light Fitness京橋",
+    "23:00 会食｜GEAR",
+    "", "■ ほかの人のレッスン・体験（時間順・1件）",
+    "13:00〜14:00 見本様（体験）｜庄内店｜Ancora Samuel",
+    "", "■ 庄内店・曽根城山店・レンタルジムを使う回",
+    "レンタルジム Light Fitness京橋：1件",
+    "庄内店：2件",
+  ].join("\n"));
+  assert.equal(formatOwnerDigest("12/30(水)", [], []), "");
+  assert.deepEqual(splitPlaceUrls("Google Meet https://meet.google.com/x-y-z"), { place: "Google Meet", urls: ["https://meet.google.com/x-y-z"] });
+  assert.deepEqual(splitPlaceUrls(""), { place: undefined, urls: [] });
+});

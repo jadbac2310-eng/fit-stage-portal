@@ -1,7 +1,7 @@
 // 前日18時の「明日の予定」LINE（2026-12-22 尚樹）。
 //
-// ・代表（is_owner）：明日の全員分のレッスン・体験を、場所ごとに1通（庄内店・曽根城山店 → レンタルジム → ほかの店舗 →
-//   出張 → オンライン）＋自分の個人予定。尚樹「庄内とソネ、あとレンタルジムが入ってる通知は欲しい」「どうせ送れたら全部」。
+// ・代表（is_owner）：自分の明日の1日を時間順に1本（レッスン・体験・個人予定をまぜる）→ ほかの人の回（時間順）→
+//   庄内店・曽根城山店・レンタルジムを使う回の件数。2026-12-29 尚樹「時系列もぐちゃぐちゃ」で、場所ごとの並びをやめた。
 // ・受付（担当者マスタの「日本語／英語のお客さまの LINE の通知」がオンの人。今はあいみさん・サム。12/22 尚樹「サムにも」）：自分の分を1通。
 //   予約の確認・同意がまだの体験は、あいみさんには日本語のお客さま、サムには英語のお客さま（顧客の「英語の料金を使い始める日」が入っている人）の分。
 //   面談・商談（個人予定の作成者・参加者）／担当営業の体験／調整担当・獲得者のお客さまのレッスン、
@@ -95,45 +95,115 @@ function eventLines(d: TomorrowData, memberId: string): DigestLine[] {
     .map((e) => ({ startAt: e.startAt, allDay: e.allDay, text: `${e.title}${e.location ? `＠${e.location}` : ""}` }));
 }
 
-/** 代表向け：明日の全員分を場所ごとに＋自分の個人予定 */
+// ─── 代表向けの1通（2026-12-29 尚樹「分かりにくい。時系列もぐちゃぐちゃ」で、場所ごと → 時間順に作り直した） ───
+
+export interface OwnerItem {
+  startAt: string;
+  endAt?: string;
+  allDay?: boolean;
+  /** お客さまの名前（体験は「（体験）」つき）・予定の題 */
+  title: string;
+  /** 場所（庄内店・出張・オンライン・レンタルジムの名前など） */
+  place?: string;
+  /** 予定の場所に入っていた URL（Google Meet など）。次の行に出す */
+  urls?: string[];
+  /** 担当（ほかの人の回だけ） */
+  who?: string;
+  /** 下の「庄内店・曽根城山店・レンタルジムを使う回」に数える名前 */
+  venue?: string;
+}
+
+/** 「08:30〜09:30」。終わりが無い・日をまたぐときは始まりだけ */
+function timeSpan(i: OwnerItem): string {
+  if (i.allDay) return "終日";
+  const s = jstTimeStr(i.startAt);
+  if (!i.endAt || jstDateStr(i.endAt) !== jstDateStr(i.startAt) || i.endAt <= i.startAt) return s;
+  return `${s}〜${jstTimeStr(i.endAt)}`;
+}
+function sortItems(items: OwnerItem[]): OwnerItem[] {
+  return [...items].sort((a, b) => (!!a.allDay !== !!b.allDay ? (a.allDay ? -1 : 1) : a.startAt.localeCompare(b.startAt)));
+}
+function itemLines(i: OwnerItem): string[] {
+  const head = [`${timeSpan(i)} ${i.title}`, i.place, i.who].filter(Boolean).join("｜");
+  return [head, ...(i.urls ?? []).map((u) => `　${u}`)];
+}
+
+/** 予定の場所の文から URL を抜く（「Google Meet https://…」→ 場所「Google Meet」＋ URL） */
+export function splitPlaceUrls(location: string | undefined | null): { place?: string; urls: string[] } {
+  const text = (location ?? "").trim();
+  const urls = text.match(/https?:\/\/[^\s　]+/g) ?? [];
+  const place = text.replace(/https?:\/\/[^\s　]+/g, " ").replace(/[\s　]+/g, " ").trim();
+  return { place: place || undefined, urls };
+}
+
+/**
+ * 代表向けの文。自分の1日を時間順に1本（レッスン・体験・個人予定をまぜる）→ ほかの人の回（時間順）→
+ * 庄内店・曽根城山店・レンタルジムを使う回の件数。全部空なら空文字。
+ */
+export function formatOwnerDigest(dateLabel: string, mine: OwnerItem[], others: OwnerItem[]): string {
+  if (mine.length === 0 && others.length === 0) return "";
+  const out = [`📅 明日 ${dateLabel} の予定`];
+  if (mine.length > 0) {
+    out.push("", `■ 自分の予定（時間順・${mine.length}件）`);
+    for (const i of sortItems(mine)) out.push(...itemLines(i));
+  }
+  if (others.length > 0) {
+    out.push("", `■ ほかの人のレッスン・体験（時間順・${others.length}件）`);
+    for (const i of sortItems(others)) out.push(...itemLines(i));
+  }
+  const venues = new Map<string, number>();
+  for (const i of [...mine, ...others]) if (i.venue) venues.set(i.venue, (venues.get(i.venue) ?? 0) + 1);
+  if (venues.size > 0) {
+    out.push("", "■ 庄内店・曽根城山店・レンタルジムを使う回");
+    for (const [name, n] of venues) out.push(`${name}：${n}件`);
+  }
+  return out.join("\n");
+}
+
+/** 代表向け：自分の1日を時間順に＋ほかの人の回＋店舗・レンタルジムを使う回の件数 */
 export async function buildOwnerDigest(now: Date, ownerId: string): Promise<string> {
   const d = await loadTomorrow(now);
   const [stores, gyms] = await Promise.all([getStores().catch(() => []), getRentalGyms().catch(() => [])]);
   const storeName = new Map(stores.map((s) => [s.id, s.name]));
   const gymName = new Map(gyms.map((g) => [g.id, g.name]));
+  const short = (name: string) => name.replace(/^FIT\s*STAGE\s*/i, "").trim() || name;
 
-  const groups = new Map<string, { rank: number; group: DigestGroup }>();
-  const put = (key: string, rank: number, title: string, l: DigestLine) => {
-    const e = groups.get(key) ?? { rank, group: { title, lines: [] } };
-    e.group.lines.push(l);
-    groups.set(key, e);
-  };
-  const place = (x: { storeId?: string; rentalGymId?: string; deliveryMode: string; location?: string }) => {
+  const place = (x: { storeId?: string; rentalGymId?: string; deliveryMode: string; location?: string }): { place: string; venue?: string } => {
     if (x.storeId && storeName.has(x.storeId)) {
-      const name = storeName.get(x.storeId)!;
-      const pri = PRIORITY_STORE_KEYS.some((k) => name.includes(k));
-      return { key: `store:${x.storeId}`, rank: placeRank(pri ? "priority-store" : "store"), title: name };
+      const name = short(storeName.get(x.storeId)!);
+      return { place: name, venue: PRIORITY_STORE_KEYS.some((k) => name.includes(k)) ? name : undefined };
     }
-    if (x.rentalGymId) return { key: `gym:${x.rentalGymId}`, rank: placeRank("rental"), title: `レンタルジム：${gymName.get(x.rentalGymId) ?? "（名前なし）"}` };
-    if (x.deliveryMode === "online") return { key: "online", rank: placeRank("online"), title: "オンライン" };
-    if (x.deliveryMode === "store") return { key: "store:none", rank: placeRank("store"), title: "店舗（店舗の指定なし）" };
-    return { key: "onsite", rank: placeRank("onsite"), title: "出張" };
+    if (x.rentalGymId) {
+      const name = gymName.get(x.rentalGymId) ?? "（名前なし）";
+      return { place: `レンタルジム ${name}`, venue: `レンタルジム ${name}` };
+    }
+    if (x.deliveryMode === "online") return { place: "オンライン" };
+    if (x.deliveryMode === "store") return { place: x.location?.trim() ? short(x.location.trim()) : "店舗" };
+    return { place: x.location?.trim() ? `出張・${x.location.trim()}` : "出張" };
   };
+
+  const mine: OwnerItem[] = [];
+  const others: OwnerItem[] = [];
   for (const l of d.lessons) {
-    const p = place(l);
-    const where = p.key === "onsite" && l.location ? `＠${l.location}` : "";
-    put(p.key, p.rank, p.title, { startAt: l.scheduledAt, text: `${l.customerName}／${l.trainerMemberName ?? "担当未設定"}${where}` });
+    const own = l.trainerMemberId === ownerId;
+    (own ? mine : others).push({
+      startAt: l.scheduledAt, endAt: l.endAt, title: l.customerName, ...place(l),
+      who: own ? undefined : (l.trainerMemberName ?? "担当未設定"),
+    });
   }
   for (const t of d.trials) {
-    const p = place(t);
-    const where = p.key === "onsite" && t.location ? `＠${t.location}` : "";
-    put(p.key, p.rank, p.title, { startAt: t.scheduledAt, text: `${t.customerName}（体験）／${t.trainerMemberName ?? "担当未設定"}${where}` });
+    const own = t.trainerMemberId === ownerId;
+    (own ? mine : others).push({
+      startAt: t.scheduledAt, endAt: new Date(new Date(t.scheduledAt).getTime() + 3600_000).toISOString(),
+      title: `${t.customerName}（体験）`, ...place(t),
+      who: own ? undefined : (t.trainerMemberName ?? "担当未設定"),
+    });
   }
-  const ordered = [...groups.values()].sort((a, b) => a.rank - b.rank || a.group.title.localeCompare(b.group.title)).map((g) => g.group);
-  const mine = eventLines(d, ownerId);
-  if (mine.length > 0) ordered.push({ title: "自分の予定", lines: mine });
-  const count = d.lessons.length + d.trials.length;
-  return formatGroups(`📅 明日 ${jstDateLabel(`${d.date}T00:00:00+09:00`)} の予定（レッスン・体験 ${count}件）`, ordered);
+  for (const e of d.events) {
+    if (e.memberId !== ownerId && !e.participantIds.includes(ownerId)) continue;
+    mine.push({ startAt: e.startAt, endAt: e.endAt, allDay: e.allDay, title: e.title, ...splitPlaceUrls(e.location) });
+  }
+  return formatOwnerDigest(jstDateLabel(`${d.date}T00:00:00+09:00`), mine, others);
 }
 
 /** 明日の体験で、確認事項の同意が届いていない人（同意の記録に、そのお客さまの記録が1つも無い） */
