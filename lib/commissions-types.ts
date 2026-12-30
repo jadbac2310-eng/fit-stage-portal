@@ -224,6 +224,8 @@ export const GLOBAL_TEAM_TRAINER_IDS: readonly string[] = [
   "71dcef8e-ba98-4243-a7c7-9da67a1c2fdb", // トーマス（2026-12-25 尚樹「つける」）
   "92d331a9-857b-4a65-bb8f-93462a5bd494", // Andrew Duncan（東京。2026-12-28 尚樹「つけるよ」）
   "6105ffd4-7246-43de-904f-8cb4287cd5cb", // Daniel Frith（東京。2026-12-28 尚樹「つけるよ」）
+  "14c33136-28f8-4b2e-981f-b17084e5c692", // Siyabonga Zulu（大阪。2026-12-30 尚樹「つける」）
+  "68142523-26d7-474d-a0f0-7159a5040c04", // Axel Gimenez（京都。2026-12-30 尚樹「つける」）
 ];
 export const GLOBAL_LEAD_ALLOWANCE = 10_000;
 export const GLOBAL_LEAD_ALLOWANCE_FROM_MONTH = "2027-01";
