@@ -55,7 +55,7 @@ export interface SalesLessonRow {
   fee:          number;
   commission:   number;
   /**
-   * "lead" ＝グローバルチーム統括の5%（12月までは英語のお客さまの回。2027年1月からは外国人スタッフの回は全部＋ほかの人は英語のお客さまの回。GLOBAL_TEAM_TRAINER_IDS）。
+   * "lead" ＝グローバルチーム統括の5%（12月までは英語のお客さまの回。2027年1月からはグローバルチームの回は全部＋サム本人の英語のお客さまの回。GLOBAL_TEAM_TRAINER_IDS）。
    * "acquirer" ＝獲得者、"coordinator" ＝調整担当（2027年1月からの回）。無ければ営業の10%（法人12%。12月までの回）。
    * "allowance" ＝グローバルチーム統括の月の手当（2027年1月から。GLOBAL_LEAD_ALLOWANCE）。
    */
@@ -602,10 +602,11 @@ export function buildSalesEntries(
       const fee = resolveLessonFee(l, ctx);
       let comm: number;
       if (isNewRulesDate(l.scheduledAt)) {
-        // 2027年1月から：外国人スタッフの回は全部、ほかの人は英語のお客さまの回だけ（GLOBAL_TEAM_TRAINER_IDS。2026-12-24 尚樹）
+        // 2027年1月から：グローバルチームの回は全部、統括（サム）本人の回は英語のお客さまの回。ほかのトレーナーの回には付けない（2026-12-30 尚樹「グローバルチームの回だけにして」）
         const fctCustomer = ctx.customers.some((c) => c.id === l.customerId && isFctCustomer(c));
         const byTeam = !!l.trainerMemberId && GLOBAL_TEAM_TRAINER_IDS.includes(l.trainerMemberId);
-        if (fctCustomer || !(byTeam || englishIds.has(l.customerId))) continue;
+        const ownEnglish = l.trainerMemberId === leadId && englishIds.has(l.customerId);
+        if (fctCustomer || !(byTeam || ownEnglish)) continue;
         if (ctx.roles && coordinatorFor(l.customerId, month, ctx.roles) === leadId) continue; // 調整担当の5%と二重にしない
         comm = pct(newRulesBase(l, fee, ctx), GLOBAL_LEAD_RATE * 100);
       } else {
@@ -629,7 +630,8 @@ export function buildSalesEntries(
     for (const tl of completedTrials.filter((t) => isoToMonth(t.scheduledAt) === month && isNewRulesDate(t.scheduledAt))) {
       if (fctCustomerIds.has(tl.customerId)) continue;
       const byTeam = !!tl.trainerMemberId && GLOBAL_TEAM_TRAINER_IDS.includes(tl.trainerMemberId);
-      if (!(byTeam || englishIds.has(tl.customerId))) continue;
+      const ownEnglish = tl.trainerMemberId === leadId && englishIds.has(tl.customerId);
+      if (!(byTeam || ownEnglish)) continue;
       if (ctx.roles && coordinatorFor(tl.customerId, month, ctx.roles) === leadId) continue;
       const fee = resolveTrialFee(tl, ctx);
       const comm = pct(newRulesBase({ ...tl, endAt: null }, fee, ctx), GLOBAL_LEAD_RATE * 100);

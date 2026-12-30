@@ -279,17 +279,19 @@ test("トーマスさんの回も、ルーク・カラム・カールと同じ�
   assert.equal(pay(sales([L({ trainerMemberId: TH })], c), SAM, "lead"), 495);
 });
 
-test("ほかのトレーナー（藤島さん）は英語のお客さまの回だけサムに5%。日本語のお客さまは付かない", () => {
+test("グローバルチームでないトレーナー（藤島さん）の回は、英語のお客さまでもサムに付かない（2026-12-30 尚樹）", () => {
   assert.equal(pay(sales([L({ trainerMemberId: FUJI })], tctx()), SAM, "lead"), 0);
-  assert.equal(pay(sales([L({ trainerMemberId: FUJI, customerId: "en" })], tctx()), SAM, "lead"), 495);
+  assert.equal(pay(sales([L({ trainerMemberId: FUJI, customerId: "en" })], tctx()), SAM, "lead"), 0);
+  assert.equal(pay(sales([L({ trainerMemberId: SAM })], tctx()), SAM, "lead"), 0); // サム本人でも日本語のお客さまは付かない
 });
 
 test("サム本人の Dakin さんの回（60%）にも統括の5%が付く。サムが調整担当のお客さまには重ねない", () => {
   assert.equal(pay(sales([LD({ trainerMemberId: SAM, amount: 9300 })], tctx()), SAM, "lead"), 465);
-  assert.equal(pay(sales([LD({ trainerMemberId: FUJI, amount: 9300 })], tctx()), SAM, "lead"), 465); // ほかのトレーナーの Dakin さんの回も5%
+  assert.equal(pay(sales([LD({ trainerMemberId: LUKE, amount: 9300 })], tctx()), SAM, "lead"), 465); // グローバルチームの Dakin さんの回も5%
+  assert.equal(pay(sales([LD({ trainerMemberId: FUJI, amount: 9300 })], tctx()), SAM, "lead"), 0);   // チーム以外の回には付かない
   assert.equal(pay(sales([L({ trainerMemberId: SAM, customerId: "en" })], tctx()), SAM, "lead"), 495); // ほかの英語のお客さまは 45%＋5%
   const c = tctx({ roles: roles({ coordinators: [{ customerId: "en", memberId: SAM, startMonth: "2027-01" }] }) });
-  assert.equal(pay(sales([L({ trainerMemberId: FUJI, customerId: "en" })], c), SAM, "lead"), 0);
+  assert.equal(pay(sales([L({ trainerMemberId: LUKE, customerId: "en" })], c), SAM, "lead"), 0);
 });
 
 test("統括の5%も場所代を引いた額から。FCT のお客さまには付かない", () => {
@@ -297,13 +299,14 @@ test("統括の5%も場所代を引いた額から。FCT のお客さまには�
   assert.equal(pay(sales([L({ trainerMemberId: LUKE, customerId: "fct" })], tctx()), SAM, "lead"), 0);
 });
 
-test("統括の5%は体験レッスンにも付く（外国人スタッフの体験・英語のお客さまの体験。2026-12-24 尚樹）", () => {
+test("統括の5%は体験レッスンにも付く（グローバルチームの体験・サム本人の英語のお客さまの体験）", () => {
   const TL = (o) => ({ id: `t-${Math.random()}`, customerId: "a", customerName: "A", deliveryMode: "onsite", course: null,
     status: "completed", scheduledAt: "2027-01-12T03:00:00Z", createdAt: "2027-01-01T00:00:00Z", trainerMemberId: LUKE, amount: 9900, note: "", ...o });
   const lead = (trials) => pay(C.buildSalesEntries([], [], "2027-01", tctx(), trials), SAM, "lead");
   assert.equal(lead([TL({})]), 495);                                   // ルークの体験
   assert.equal(lead([TL({ trainerMemberId: FUJI })]), 0);              // 藤島さん・日本語のお客さまの体験
-  assert.equal(lead([TL({ trainerMemberId: FUJI, customerId: "en" })]), 495); // 藤島さん・英語のお客さまの体験
+  assert.equal(lead([TL({ trainerMemberId: FUJI, customerId: "en" })]), 0); // 藤島さん・英語のお客さまの体験
+  assert.equal(lead([TL({ trainerMemberId: SAM, customerId: "en" })]), 495); // サム本人・英語のお客さまの体験
   assert.equal(lead([TL({ scheduledAt: "2026-12-20T03:00:00Z" })]), 0); // 12月の体験には付けない
 });
 
