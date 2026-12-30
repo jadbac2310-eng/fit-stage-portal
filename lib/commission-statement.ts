@@ -93,7 +93,7 @@ export function buildTrainerStatements(
     const lessonLines = e.lessons.map((l) => ({
       date: l.scheduledAt.slice(0, 10), customerName: l.customerName,
       label: l.kind === "allowance" ? "グローバルチーム統括の手当（月）"
-        : l.kind === "lead" ? `グローバル担当の特別手当 5%（${l.course || "—"}）`
+        : l.kind === "lead" ? `グローバル担当の特別手当 ${l.rate ?? 5}%（${l.course || "—"}）`
         : l.kind === "acquirer" ? `獲得者（${l.course || "—"}）`
         : l.kind === "coordinator" ? `お客さま担当（${l.course || "—"}）`
         : l.course || "—",

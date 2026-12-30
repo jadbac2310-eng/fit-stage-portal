@@ -228,6 +228,18 @@ export const GLOBAL_TEAM_TRAINER_IDS: readonly string[] = [
   "14c33136-28f8-4b2e-981f-b17084e5c692", // Siyabonga Zulu（大阪。2026-12-30 尚樹「つける」）
   "68142523-26d7-474d-a0f0-7159a5040c04", // Axel Gimenez（京都。2026-12-30 尚樹「つける」）
 ];
+/**
+ * グローバル手当の月ごとの決まり（2026-12-30 尚樹「40本を超えたら+8%、出張は+10%。ダキンはかわらない。サムも月4本はマスト」）。2027年1月の回から。
+ * - 本数：グローバルチーム全員＋統括本人の回（Dakin さんの回・体験・料金をいただいた当日キャンセル・オンラインも数える）。
+ * - 本数が BOOST_COUNT 以上の月は、その月の回の手当が 店舗・レンタルジム 8%・出張 10%。オンラインと Dakin さんのご家族の回は 5% のまま。
+ * - 上げると会社に残る額がマイナスになる回は、5% のまま（同日「あげるけど、会社がマイナスになるのは困る」）。
+ * - 統括本人の担当が MIN_OWN 本に届かない月は、手当（5%・8%・10%）を払わない。本人が担当した回の報酬と、月の手当1万円は払う。
+ */
+export const GLOBAL_LEAD_BOOST_COUNT = 40;
+export const GLOBAL_LEAD_BOOST_ONSITE_RATE = 0.10;
+export const GLOBAL_LEAD_BOOST_STORE_RATE = 0.08;
+export const GLOBAL_LEAD_MIN_OWN = 4;
+/** 統括の月の手当。金額は3か月ごとに相談して見直す（2026-12-30 尚樹） */
 export const GLOBAL_LEAD_ALLOWANCE = 10_000;
 export const GLOBAL_LEAD_ALLOWANCE_FROM_MONTH = "2027-01";
 

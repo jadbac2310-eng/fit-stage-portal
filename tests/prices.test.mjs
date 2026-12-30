@@ -68,10 +68,13 @@ test("お客さまごとの決まり（固定額・率）はそのまま先", ()
 
 test("1月からは営業の10%は付けない。サムの5%は、サム本人の英語のお客さまの回に付く（2026-12-30 尚樹）", () => {
   const jan = [at("en", "2027-01-05T05:00:00Z", "onsite", "luke"), at("en", "2027-01-06T05:00:00Z", "onsite", SAM)];
-  // 1月からサムに付くのは、本人の英語のお客さまの回の5%と、統括の月の手当（1万円）。
+  // 本人の回が1本だけなので、付くのは統括の月の手当（1万円）だけ。
   // jan[0] の担当 "luke" はグローバルチームの一覧の id ではないので、英語のお客さまでも付かない。営業の10%も付かない
   const samEntry = C.buildSalesEntries(jan, [], "2027-01", rctx).find((e) => e.memberId === SAM);
-  assert.deepEqual(samEntry?.lessons.map((l) => l.kind), ["lead", "allowance"]);
+  assert.deepEqual(samEntry?.lessons.map((l) => l.kind), ["allowance"]);
+  // 本人が月4本に届かない月は手当なし（2026-12-30 尚樹）。4本あれば、英語のお客さまの回の分が付く
+  const four = [6, 7, 8, 9].map((d) => at("en", `2027-01-0${d}T05:00:00Z`, "onsite", SAM));
+  assert.deepEqual(C.buildSalesEntries(four, [], "2027-01", rctx).find((e) => e.memberId === SAM)?.lessons.map((l) => l.kind), ["lead", "lead", "lead", "lead", "allowance"]);
   // サム本人が教えた出張の回は、Dakin さん以外のお客さまなら 45%（2026-12-23 尚樹「ダキンだけ 65%」）
   assert.equal(C.resolveLessonTrainerPay(SAM, jan[1], rctx).amount, 4500);
 });

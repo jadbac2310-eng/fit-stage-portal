@@ -16,7 +16,8 @@ import {
   STORE_PAIR_TRIAL_COURSE_NAME, isStorePairTrialPeriod,
   ONLINE_TRAINER_RATE, ONLINE_TRAINING_PAY, ONLINE_TRAINING_PAY_FROM, NEW_ONLINE_TRAINER_RATE, isOnlineTrainerRateLesson,
   NEW_CUSTOMER_TRAINER_RATE, NEW_CUSTOMER_ONLINE_RATE, isNewTermsCustomer, isAllNewRateDate,
-  GLOBAL_LEAD_RATE, GLOBAL_LEAD_MEMBER_ID, GLOBAL_LEAD_OWN_NO_VENUE_RATE, GLOBAL_LEAD_65_CUSTOMER_IDS, GLOBAL_TEAM_TRAINER_IDS, GLOBAL_LEAD_ALLOWANCE, GLOBAL_LEAD_ALLOWANCE_FROM_MONTH,
+  GLOBAL_LEAD_RATE, GLOBAL_LEAD_MEMBER_ID, GLOBAL_LEAD_OWN_NO_VENUE_RATE, GLOBAL_LEAD_65_CUSTOMER_IDS, GLOBAL_TEAM_TRAINER_IDS,
+  GLOBAL_LEAD_BOOST_COUNT, GLOBAL_LEAD_BOOST_ONSITE_RATE, GLOBAL_LEAD_BOOST_STORE_RATE, GLOBAL_LEAD_MIN_OWN, GLOBAL_LEAD_ALLOWANCE, GLOBAL_LEAD_ALLOWANCE_FROM_MONTH,
 } from "./commissions-types";
 import { isPairTrial } from "./trial-note";
 import {
@@ -60,7 +61,7 @@ export interface SalesLessonRow {
    * "allowance" ＝グローバルチーム統括の月の手当（2027年1月から。GLOBAL_LEAD_ALLOWANCE）。
    */
   kind?:        "lead" | "acquirer" | "coordinator" | "allowance";
-  /** 獲得者・調整担当の割合（%） */
+  /** 獲得者・調整担当・グローバル手当の割合（%） */
   rate?:        number;
   /** 調整担当で「達成後」の割合のとき */
   boosted?:     boolean;
@@ -519,6 +520,29 @@ export function buildTrainerEntries(
   return Array.from(map.values()).sort((a, b) => b.total - a.total);
 }
 
+/** グローバル手当の、その月の状態（GLOBAL_LEAD_BOOST_COUNT・GLOBAL_LEAD_MIN_OWN） */
+export function globalLeadMonth(lessons: Lesson[], completedTrials: TrialLesson[], month: string): { total: number; own: number; boosted: boolean; minMet: boolean } {
+  let total = 0, own = 0;
+  for (const r of [...lessons, ...completedTrials]) {
+    if (isoToMonth(r.scheduledAt) !== month || !r.trainerMemberId) continue;
+    const isLead = r.trainerMemberId === GLOBAL_LEAD_MEMBER_ID;
+    if (isLead) own++;
+    if (isLead || GLOBAL_TEAM_TRAINER_IDS.includes(r.trainerMemberId)) total++;
+  }
+  return { total, own, boosted: total >= GLOBAL_LEAD_BOOST_COUNT, minMet: own >= GLOBAL_LEAD_MIN_OWN };
+}
+
+/** グローバル手当の割合。left ＝料金から場所代とほかの人の報酬を引いた残り（上げてマイナスになる回は5%のまま） */
+function globalLeadRate(l: { customerId: string; place: Place; base: number; left: number }, boosted: boolean): number {
+  if (!boosted || l.place === "online" || GLOBAL_LEAD_65_CUSTOMER_IDS.includes(l.customerId)) return GLOBAL_LEAD_RATE;
+  const up = l.place === "onsite" ? GLOBAL_LEAD_BOOST_ONSITE_RATE : GLOBAL_LEAD_BOOST_STORE_RATE;
+  return l.left - pct(l.base, up * 100) < 0 ? GLOBAL_LEAD_RATE : up;
+}
+
+function resolveLessonTrainerPayOrZero(l: Lesson, ctx: CommissionContext): number {
+  return l.trainerMemberId && !isOwnerMember(l.trainerMemberId, ctx) ? resolveLessonTrainerPay(l.trainerMemberId, l, ctx).amount : 0;
+}
+
 /**
  * 選択月の営業歩合集計。
  * - lessons: 完了レッスン
@@ -598,9 +622,11 @@ export function buildSalesEntries(
   const leadId = GLOBAL_LEAD_MEMBER_ID;
   if (leadId && !isOwnerMember(leadId, ctx) && ctx.members.some((m) => m.id === leadId)) {
     const englishIds = new Set(ctx.customers.filter((c) => c.englishPriceFrom && !isFctCustomer(c)).map((c) => c.id));
+    const leadMonth = globalLeadMonth(lessons, completedTrials, month);
     for (const l of lessons.filter((l) => isoToMonth(l.scheduledAt) === month)) {
       const fee = resolveLessonFee(l, ctx);
       let comm: number;
+      let rate = GLOBAL_LEAD_RATE;
       if (isNewRulesDate(l.scheduledAt)) {
         // 2027年1月から：グローバルチームの回は全部、統括（サム）本人の回は英語のお客さまの回。ほかのトレーナーの回には付けない（2026-12-30 尚樹「グローバルチームの回だけにして」）
         const fctCustomer = ctx.customers.some((c) => c.id === l.customerId && isFctCustomer(c));
@@ -608,7 +634,13 @@ export function buildSalesEntries(
         const ownEnglish = l.trainerMemberId === leadId && englishIds.has(l.customerId);
         if (fctCustomer || !(byTeam || ownEnglish)) continue;
         if (ctx.roles && coordinatorFor(l.customerId, month, ctx.roles) === leadId) continue; // 調整担当の5%と二重にしない
-        comm = pct(newRulesBase(l, fee, ctx), GLOBAL_LEAD_RATE * 100);
+        if (!leadMonth.minMet) continue; // 統括本人が月4本に届かない月は払わない
+        const base = newRulesBase(l, fee, ctx);
+        const others = resolveLessonTrainerPayOrZero(l, ctx)
+          + (ctx.roles ? rolePaysForLesson({ customerId: l.customerId, scheduledAt: l.scheduledAt, place: placeOf(l), base }, ctx.roles)
+            .filter((r) => !isOwnerMember(r.memberId, ctx)).reduce((s, r) => s + r.amount, 0) : 0);
+        rate = globalLeadRate({ customerId: l.customerId, place: placeOf(l), base, left: fee - venueFeeOf(l) - others }, leadMonth.boosted);
+        comm = pct(base, rate * 100);
       } else {
         if (!englishIds.has(l.customerId) || !isAllNewRateDate(l.scheduledAt)) continue;
         comm = Math.round(fee * GLOBAL_LEAD_RATE);
@@ -617,7 +649,7 @@ export function buildSalesEntries(
       const entry = ensureEntry(leadId, memberName.get(leadId) ?? leadId);
       entry.lessons.push({
         lessonId: `lead-${l.id}`, customerName: l.customerName, customerType: customerTypeMap[l.customerId] ?? "individual",
-        course: l.course ?? "", scheduledAt: l.scheduledAt, fee, commission: comm, kind: "lead",
+        course: l.course ?? "", scheduledAt: l.scheduledAt, fee, commission: comm, kind: "lead", rate: Math.round(rate * 100),
       });
       entry.lessonTotal += comm;
       entry.total       += comm;
@@ -633,13 +665,19 @@ export function buildSalesEntries(
       const ownEnglish = tl.trainerMemberId === leadId && englishIds.has(tl.customerId);
       if (!(byTeam || ownEnglish)) continue;
       if (ctx.roles && coordinatorFor(tl.customerId, month, ctx.roles) === leadId) continue;
+      const leadMonth = globalLeadMonth(lessons, completedTrials, month);
+      if (!leadMonth.minMet) continue;
       const fee = resolveTrialFee(tl, ctx);
-      const comm = pct(newRulesBase({ ...tl, endAt: null }, fee, ctx), GLOBAL_LEAD_RATE * 100);
+      const base = newRulesBase({ ...tl, endAt: null }, fee, ctx);
+      const trainerPay = tl.trainerMemberId && !isOwnerMember(tl.trainerMemberId, ctx)
+        ? resolveTrainerPay(tl.trainerMemberId, tl.customerId, base, ctx, tl.scheduledAt).amount : 0;
+      const rate = globalLeadRate({ customerId: tl.customerId, place: placeOf(tl), base, left: fee - venueFeeOf(tl) - trainerPay }, leadMonth.boosted);
+      const comm = pct(base, rate * 100);
       if (comm <= 0) continue;
       const entry = ensureEntry(leadId, memberName.get(leadId) ?? leadId);
       entry.lessons.push({
         lessonId: `lead-trial-${tl.id}`, customerName: tl.customerName, customerType: customerTypeMap[tl.customerId] ?? "individual",
-        course: trialCourseLabel(tl.course), scheduledAt: tl.scheduledAt, fee, commission: comm, kind: "lead",
+        course: trialCourseLabel(tl.course), scheduledAt: tl.scheduledAt, fee, commission: comm, kind: "lead", rate: Math.round(rate * 100),
       });
       entry.lessonTotal += comm;
       entry.total       += comm;
