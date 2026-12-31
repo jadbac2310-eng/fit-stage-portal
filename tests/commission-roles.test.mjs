@@ -68,6 +68,16 @@ test("獲得者は出張10%・店舗5%、調整担当は5%", () => {
   assert.equal(pay(e, "sam", "coordinator"), 495 + 495);
 });
 
+test("お客様ごとに決めた獲得者の割合（店舗でも10%）。1月の回から・オンラインには付かない", () => {
+  const id = Object.keys(R.ACQUIRER_RATE_BY_CUSTOMER)[0];
+  const c = ctx({ customers: [...customers, { id, customerType: "individual", salesMemberId: "aimi" }], roles: roles({ acquirerByCustomer: { [id]: "aimi", a: "aimi" } }) });
+  assert.equal(pay(sales([L({ customerId: id, deliveryMode: "store" })], c), "aimi", "acquirer"), 990);
+  assert.equal(pay(sales([L({ deliveryMode: "store" })], c), "aimi", "acquirer"), 495); // ほかのお客様は 5% のまま
+  assert.equal(pay(sales([L({ customerId: id, deliveryMode: "online" })], c), "aimi"), 0);
+  // 12月の回は営業の10%（獲得者と二重にしない）
+  assert.equal(pay(sales([L({ customerId: id, deliveryMode: "store", scheduledAt: "2026-12-22T03:00:00Z" })], c, "2026-12"), "aimi"), 990);
+});
+
 test("法人も個人と同じ割合。営業の10%・12%は1月から付かない", () => {
   const c = ctx({ customers: customers.map((x) => x.id === "b" ? { ...x, salesMemberId: "aimi" } : x), roles: roles({ acquirerByCustomer: { b: "aimi" } }) });
   const e = sales([L({ customerId: "b" })], c);

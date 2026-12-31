@@ -20,6 +20,14 @@ export const EARLY_COORDINATOR_FROM: Record<string, string> = {
   "f8f24131-e149-47bb-99d1-cff42d8f9640": "2026-12", // 野口愛美
 };
 
+/**
+ * 獲得者の割合を、お客様ごとに決めているもの（お客様 id → %。オンラインには付けない）。
+ * 2026-12-31 尚樹「つけて良い。今と同じ割合で良い」：12月までの営業の10%を、1月からも獲得者として同じ10%で続ける1人。
+ */
+export const ACQUIRER_RATE_BY_CUSTOMER: Record<string, number> = {
+  "3fb08b9c-5f2d-4bb0-a368-fb6f59d765cd": 10,
+};
+
 /** 割合などの数字（commission_settings。表が無いときはこの値） */
 export interface RoleSettings {
   trainerRate: number;          // 担当トレーナー（%）
@@ -291,6 +299,7 @@ export function rolePaysForLesson(
     boosted = boostStates(counts, month, s)[month] === true;
   }
   const rates = roleRates(l.place, { hasAcquirer: acqActive, boosted }, s);
+  if (l.place !== "online") rates.acquirer = ACQUIRER_RATE_BY_CUSTOMER[l.customerId] ?? rates.acquirer;
 
   if (acqActive && acqId && acqId !== "other" && rates.acquirer > 0) {
     out.push({ memberId: acqId, kind: "acquirer", rate: rates.acquirer, amount: pct(l.base, rates.acquirer) });
