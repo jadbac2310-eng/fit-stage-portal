@@ -1,6 +1,8 @@
 "use client";
 
 import type { RoleContext } from "@/lib/commission-roles";
+import { isNewRulesDate } from "@/lib/commission-roles";
+import { GLOBAL_LEAD_MEMBER_ID } from "@/lib/commissions-types";
 import { useState, useMemo } from "react";
 import Link from "next/link";
 import { ChevronDown, ChevronUp, TrendingUp, Users, Award, Percent, ChevronRight, ListChecks, FileText, Clock, AlertTriangle, Wallet } from "lucide-react";
@@ -113,6 +115,11 @@ function TrainerTab({ entries, isAdmin, avatarOf }: { entries: TrainerEntry[]; i
       </div>
       {entries.map((entry) => (
         <SectionCard key={entry.memberId} name={entry.memberName} avatarUrl={avatarOf?.(entry.memberId)} total={entry.total}>
+          {entry.memberId === GLOBAL_LEAD_MEMBER_ID && entry.lessons.some((l) => isNewRulesDate(l.scheduledAt)) && (
+            <p className="mb-3 rounded-lg bg-gold-50 px-3 py-2 text-[11px] leading-relaxed text-gray-600">
+              {tt("ここは担当した報酬だけです。別に付くグローバル担当の5%などは、となりの「営業」のタブに出ます。", "This tab shows your session pay only. The extra Global lead 5% (or more) is in the Sales tab.")}
+            </p>
+          )}
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
@@ -173,6 +180,15 @@ function SalesTab({ entries, isAdmin, avatarOf }: { entries: SalesEntry[]; isAdm
           total={entry.total}
           subtitle={tt(`レッスン ${yen(entry.lessonTotal)} ＋ ボーナス ${yen(entry.bonusTotal)}`, `Lessons ${yen(entry.lessonTotal)} + bonus ${yen(entry.bonusTotal)}`)}
         >
+          {/* 統括（サム）：5%がどこに出るかの説明（2027-01-01） */}
+          {entry.memberId === GLOBAL_LEAD_MEMBER_ID && entry.lessons.some((l) => l.kind === "allowance") && (
+            <p className="mb-3 rounded-lg bg-gold-50 px-3 py-2 text-[11px] leading-relaxed text-gray-600">
+              {tt(
+                "「グローバル担当」の行は、担当した報酬とは別に付く5%などの手当です。本人の担当が月4本に届かない月は付きません（今月は、予定のレッスンも数えた見込みです）。",
+                "“Global lead” rows are the extra 5% (or more), paid on top of your own session pay in the trainer tab. It needs at least 4 of your own sessions a month; for the current month, booked sessions are counted too, so this is an estimate.",
+              )}
+            </p>
+          )}
           {/* レッスン歩合 */}
           {entry.lessons.length > 0 && (
             <div className="mb-4">
@@ -458,6 +474,7 @@ export function CommissionsClient({
   fctStores,
   adjustments,
   roles,
+  leadPlannedOwn,
   isAdmin,
   currentMemberId,
 }: {
@@ -478,6 +495,8 @@ export function CommissionsClient({
   adjustments?: CommissionAdjustment[];
   /** 2027年1月からの報酬（獲得者・調整担当・割合）。ページ側で見てよい分に絞り込み済み */
   roles?:       RoleContext;
+  /** 統括本人の今月の予定の本数（グローバル手当の「月4本」を途中で見るため） */
+  leadPlannedOwn?: Record<string, number>;
   isAdmin:      boolean;
   currentMemberId?: string;
 }) {
@@ -497,8 +516,8 @@ export function CommissionsClient({
   const tieredPrices = useMemo(() => tieredLessonPricesAll({ customers, lessons }), [customers, lessons]);
 
   const ctx = useMemo((): CommissionContext => (
-    { customers, sessionPasses, customerPlans, members, trainerRates, lessonFees, sessionPassPriceMap, fctStores: fctRates, tieredPrices, roles }
-  ), [customers, sessionPasses, customerPlans, members, trainerRates, lessonFees, sessionPassPriceMap, fctRates, tieredPrices, roles]);
+    { customers, sessionPasses, customerPlans, members, trainerRates, lessonFees, sessionPassPriceMap, fctStores: fctRates, tieredPrices, roles, leadPlannedOwn }
+  ), [customers, sessionPasses, customerPlans, members, trainerRates, lessonFees, sessionPassPriceMap, fctRates, tieredPrices, roles, leadPlannedOwn]);
 
   // 選択月のトレーナー集計（管理者は全員、それ以外は自分の分のみ）
   const trainerEntries = useMemo((): TrainerEntry[] => {

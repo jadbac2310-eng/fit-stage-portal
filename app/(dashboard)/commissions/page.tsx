@@ -11,6 +11,7 @@ import { getFctStores } from "@/lib/fct-stores";
 import { getCommissionAdjustments } from "@/lib/commission-adjustments";
 import { getRoleContext, roleContextForViewer } from "@/lib/commission-roles-data";
 import { isBillableLessonStatus } from "@/lib/lessons-types";
+import { leadPlannedOwnFor } from "@/lib/commissions";
 import { recentReadStart } from "@/lib/recent-months";
 import { CommissionsClient } from "./commissions-client";
 import { getLang } from "@/lib/i18n-server";
@@ -85,6 +86,7 @@ export default async function CommissionsPage() {
       fctStores={fctStores.map((f) => ({ id: f.id, rate: f.rate }))}
       adjustments={adjustments}
       roles={roleContextForViewer(roles, member.id, member.isAdmin)}
+      leadPlannedOwn={leadPlannedOwnFor(lessons, trialLessons, new Date())}
       isAdmin={member.isAdmin}
       currentMemberId={member.id}
     />

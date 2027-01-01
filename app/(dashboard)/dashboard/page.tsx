@@ -14,7 +14,8 @@ import { getAllCustomerPlans } from "@/lib/customer-plans";
 import { getAllPlans, buildLessonFeeMap } from "@/lib/plans-master";
 import { getMemberCustomerRates } from "@/lib/commission-rates";
 import { getFctStores } from "@/lib/fct-stores";
-import { buildTrainerEntries, buildSalesEntries, type CommissionContext, toCommissionMembers } from "@/lib/commissions";
+import { buildTrainerEntries, buildSalesEntries, leadPlannedOwnFor, type CommissionContext, toCommissionMembers } from "@/lib/commissions";
+import { GLOBAL_LEAD_MEMBER_ID } from "@/lib/commissions-types";
 import { isBillableLessonStatus } from "@/lib/lessons-types";
 import {
   pendingTrainerLessons, trainerCommissionInRange, trainerMonthProjection,
@@ -109,6 +110,7 @@ export default async function DashboardPage({
     fctStores: fctStores.map((f) => ({ id: f.id, rate: f.rate })),
     // 段階単価（まとめた人数の合計で単価が変わる契約）。請求書と同じ単価で歩合を出すため
     tieredPrices: tieredLessonPricesAll({ customers, lessons }),
+    leadPlannedOwn: leadPlannedOwnFor(lessons, trialLessons, new Date()),
   };
 
   // ─── 今月サマリー（個人向け） ──────────────────────────
@@ -156,7 +158,17 @@ export default async function DashboardPage({
   // 着地見込み: 今の確定 ＋ 完了待ち ＋ これからの予定
   const pendingTotal = pendingRows.reduce((s, r) => s + r.amount, 0);
   const projection = myId ? trainerMonthProjection(lessons, trialLessons, myId, mon, now, ctx) : { remaining: 0, count: 0 };
-  const forecast = myCommissionThisMonth + pendingTotal + projection.remaining;
+  // 統括（サム）だけ：まだ完了していない回のグローバル手当（5%など）も着地見込みに入れる（2027-01-01）
+  const leadOf = (ls: typeof lessons, ts: typeof trialLessons) =>
+    (buildSalesEntries(ls, [], mon, ctx, ts).find((e) => e.memberId === myId)?.lessons ?? [])
+      .filter((l) => l.kind === "lead").reduce((s, l) => s + l.commission, 0);
+  const leadRemaining = myId === GLOBAL_LEAD_MEMBER_ID
+    ? leadOf(
+        [...completedThisMonth, ...lessons.filter((l) => l.status === "scheduled" && isoToMonth(l.scheduledAt) === mon)],
+        [...completedTrialsThisMonth, ...trialLessons.filter((t) => t.status === "scheduled" && isoToMonth(t.scheduledAt) === mon)],
+      ) - leadOf(completedThisMonth, completedTrialsThisMonth)
+    : 0;
+  const forecast = myCommissionThisMonth + pendingTotal + projection.remaining + leadRemaining;
   // 着地見込みは「先月の最終結果」と比べる。月末にいくらになるかの話なので、同日までではなく先月まるごと
   const lastFull = lastMonthFullRange(now);
   const myLastMonthFinal = myId ? trainerCommissionInRange(lessons, trialLessons, myId, lastFull.from, lastFull.to, ctx) : 0;

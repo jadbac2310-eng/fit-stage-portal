@@ -126,6 +126,12 @@ export interface CommissionContext {
    * fixedAmount があるときは歩合率ではなく「1レッスンにつき○円」を払う。
    */
   trainerRates?: { memberId: string; customerId: string; rate: number; fixedAmount?: number }[];
+  /**
+   * 統括（サム）本人の、今月の「予定」の本数（月 → 本数。leadPlannedOwnFor で作る）。
+   * グローバル手当の「月4本」を、月の途中だけ 完了＋予定 で見るために使う（2027-01-01 サム「1月の Dakin さんの分が変わっていない」＝4本完了するまで5%が画面に出なかった）。
+   * 渡すのは画面（歩合管理・ダッシュボード）だけ。支払いの明細・過ぎた月は、完了した本数だけで決まる。
+   */
+  leadPlannedOwn?: Record<string, number>;
   /** プランマスタ由来のコース名→1回単価。未指定コースは固定単価表にフォールバック */
   lessonFees?:   Record<string, number>;
   /**
@@ -521,7 +527,7 @@ export function buildTrainerEntries(
 }
 
 /** グローバル手当の、その月の状態（GLOBAL_LEAD_BOOST_COUNT・GLOBAL_LEAD_MIN_OWN） */
-export function globalLeadMonth(lessons: Lesson[], completedTrials: TrialLesson[], month: string): { total: number; own: number; boosted: boolean; minMet: boolean } {
+export function globalLeadMonth(lessons: Lesson[], completedTrials: TrialLesson[], month: string, plannedOwn = 0): { total: number; own: number; boosted: boolean; minMet: boolean } {
   let total = 0, own = 0;
   for (const r of [...lessons, ...completedTrials]) {
     if (isoToMonth(r.scheduledAt) !== month || !r.trainerMemberId) continue;
@@ -529,7 +535,15 @@ export function globalLeadMonth(lessons: Lesson[], completedTrials: TrialLesson[
     if (isLead) own++;
     if (isLead || GLOBAL_TEAM_TRAINER_IDS.includes(r.trainerMemberId)) total++;
   }
-  return { total, own, boosted: total >= GLOBAL_LEAD_BOOST_COUNT, minMet: own >= GLOBAL_LEAD_MIN_OWN };
+  return { total, own, boosted: total >= GLOBAL_LEAD_BOOST_COUNT, minMet: own + plannedOwn >= GLOBAL_LEAD_MIN_OWN };
+}
+
+/** 統括本人の「今月の予定」の本数（日本時間の今月だけ。過ぎた月・先の月は入れない） */
+export function leadPlannedOwnFor(lessons: Pick<Lesson, "trainerMemberId" | "status" | "scheduledAt">[], trials: Pick<TrialLesson, "trainerMemberId" | "status" | "scheduledAt">[], now: Date): Record<string, number> {
+  const month = isoToMonth(now.toISOString());
+  const n = [...lessons, ...trials].filter((l) =>
+    l.trainerMemberId === GLOBAL_LEAD_MEMBER_ID && l.status === "scheduled" && isoToMonth(l.scheduledAt) === month).length;
+  return n > 0 ? { [month]: n } : {};
 }
 
 /** グローバル手当の割合。left ＝料金から場所代とほかの人の報酬を引いた残り（上げてマイナスになる回は5%のまま） */
@@ -622,7 +636,7 @@ export function buildSalesEntries(
   const leadId = GLOBAL_LEAD_MEMBER_ID;
   if (leadId && !isOwnerMember(leadId, ctx) && ctx.members.some((m) => m.id === leadId)) {
     const englishIds = new Set(ctx.customers.filter((c) => c.englishPriceFrom && !isFctCustomer(c)).map((c) => c.id));
-    const leadMonth = globalLeadMonth(lessons, completedTrials, month);
+    const leadMonth = globalLeadMonth(lessons, completedTrials, month, ctx.leadPlannedOwn?.[month] ?? 0);
     for (const l of lessons.filter((l) => isoToMonth(l.scheduledAt) === month)) {
       const fee = resolveLessonFee(l, ctx);
       let comm: number;
@@ -665,7 +679,7 @@ export function buildSalesEntries(
       const ownEnglish = tl.trainerMemberId === leadId && englishIds.has(tl.customerId);
       if (!(byTeam || ownEnglish)) continue;
       if (ctx.roles && coordinatorFor(tl.customerId, month, ctx.roles) === leadId) continue;
-      const leadMonth = globalLeadMonth(lessons, completedTrials, month);
+      const leadMonth = globalLeadMonth(lessons, completedTrials, month, ctx.leadPlannedOwn?.[month] ?? 0);
       if (!leadMonth.minMet) continue;
       const fee = resolveTrialFee(tl, ctx);
       const base = newRulesBase({ ...tl, endAt: null }, fee, ctx);

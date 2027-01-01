@@ -365,3 +365,17 @@ test("サムが連れてきたお客さまの回も上げる。会社に残る�
   const dear = { trainerMemberId: LUKE, customerId: "b", deliveryMode: "store", rentalGymFee: 7500 };
   assert.equal(leadPay([...many(36), L(dear)], c) - 36 * 990, 220);
 });
+
+test("グローバル手当の月4本：今月の途中は予定も数えて見込みで出す。予定を渡さなければ今までどおり完了だけ（2027-01-01）", async () => {
+  const T = await jiti.import("../lib/commissions-types.ts");
+  const S = T.GLOBAL_LEAD_MEMBER_ID, D = T.GLOBAL_LEAD_65_CUSTOMER_IDS[0];
+  const base = { customers: [{ id: D, customerType: "individual", englishPriceFrom: "2099-12-31" }], members: [{ id: S, name: "S" }], roles: roles() };
+  const mk = (i, status = "completed") => L({ id: `d${i}`, customerId: D, trainerMemberId: S, deliveryMode: "store", amount: 9000, status, scheduledAt: `2027-01-${String(i).padStart(2, "0")}T03:00:00Z` });
+  const done = [mk(1), mk(2)], planned = [mk(4, "scheduled"), mk(5, "scheduled"), { ...mk(6, "scheduled"), scheduledAt: "2027-02-01T03:00:00Z" }];
+  const lp = C.leadPlannedOwnFor([...done, ...planned], [], new Date("2027-01-02T03:00:00Z"));
+  assert.deepEqual(lp, { "2027-01": 2 });
+  assert.equal(pay(sales(done, ctx(base)), S, "lead"), 0);
+  assert.equal(pay(sales(done, ctx({ ...base, leadPlannedOwn: lp })), S, "lead"), 900);
+  // 過ぎた月は入れない
+  assert.deepEqual(C.leadPlannedOwnFor(planned.slice(0, 2), [], new Date("2027-02-02T03:00:00Z")), {});
+});
