@@ -1,9 +1,10 @@
 "use server";
-import { passwordProblem } from "@/lib/password-rules";
+import { initialPasswordProblem, passwordProblem } from "@/lib/password-rules";
+import { syncPortalState } from "@/lib/portal-state";
 import { localizeError } from "@/lib/run-action";
 
 import { revalidatePath } from "next/cache";
-import { addMember, updateMember, deleteMember, getMember, getCurrentIsAdmin, getCurrentMember, requireAdmin } from "@/lib/members";
+import { addMember, updateMember, deleteMember, getMember, getMemberByAuthUserId, getCurrentIsAdmin, getCurrentMember, requireAdmin } from "@/lib/members";
 import { saveMemberAvatar, deleteMemberAvatar } from "@/lib/upload";
 import { createAdminClient } from "@/lib/supabase";
 import { logActivity } from "@/lib/activity-logs";
@@ -92,6 +93,20 @@ function readPayDay(formData: FormData): number {
   return normalizePayDay(Number(raw));
 }
 
+/** 最初のパスワードの印。本人が自分で決めるまで、ほかの画面は開けない（lib/portal-gate.ts） */
+const FIRST_PASSWORD = { portal: "must_set" };
+
+/** 同じメールのアカウントがもうあるとき。ほかの担当者のものなら断る */
+async function takeOverAuthUser(email: string, password: string): Promise<{ id: string } | { error: string }> {
+  const admin = createAdminClient();
+  const { data: list } = await admin.auth.admin.listUsers({ perPage: 1000 });
+  const found = list?.users.find((u) => u.email?.toLowerCase() === email.toLowerCase());
+  if (!found) return { error: "アカウントが見つかりません" };
+  if (await getMemberByAuthUserId(found.id)) return { error: "このメールアドレスは、ほかの担当者が使っています" };
+  const { error } = await admin.auth.admin.updateUserById(found.id, { password, app_metadata: FIRST_PASSWORD, ban_duration: "none" });
+  return error ? { error: error.message } : { id: found.id };
+}
+
 export async function createMember(formData: FormData): Promise<{ error: string } | void> {
   await requireAdmin();
   const name = (formData.get("name") as string)?.trim();
@@ -106,7 +121,7 @@ export async function createMember(formData: FormData): Promise<{ error: string 
   const callerIsAdmin = await getCurrentIsAdmin();
   const isAdmin = callerIsAdmin && formData.get("isAdmin") === "on";
 
-  const pwProblem1 = password ? passwordProblem(password, email) : null;
+  const pwProblem1 = password ? initialPasswordProblem(password) : null;
   if (pwProblem1) return { error: await localizeError(pwProblem1) };
 
   const avatarFile = formData.get("avatar") as File | null;
@@ -125,14 +140,15 @@ export async function createMember(formData: FormData): Promise<{ error: string 
       email,
       password,
       email_confirm: true,
+      app_metadata: FIRST_PASSWORD,
     });
     if (!error && data.user) {
       authUserId = data.user.id;
     } else if (error?.message?.includes("already been registered")) {
-      // Auth user already exists — look up and link
-      const { data: list } = await admin.auth.admin.listUsers();
-      const existing = list?.users.find((u) => u.email === email);
-      if (existing) authUserId = existing.id;
+      // 同じメールのアカウントがもうある。入れたパスワードに付け替えて（前の持ち主のパスワードを残さない）つなぐ
+      const r = await takeOverAuthUser(email, password);
+      if ("error" in r) return { error: await localizeError(`ログイン用アカウントの作成に失敗しました: ${r.error}`) };
+      authUserId = r.id;
     } else if (error) {
       // 認証アカウントの作成に失敗したら担当者は作らず、エラーを返す
       return { error: await localizeError(`ログイン用アカウントの作成に失敗しました: ${error.message}`) };
@@ -164,6 +180,8 @@ export async function updateMemberAction(id: string, formData: FormData): Promis
   const [existing, callerIsAdmin, currentMember] = await Promise.all([getMember(id), getCurrentIsAdmin(), getCurrentMember()]);
   if (!callerIsAdmin && currentMember?.id !== id) throw new Error("権限がありません");
   const isAdmin = callerIsAdmin ? formData.get("isAdmin") === "on" : existing?.isAdmin ?? false;
+  // 管理者がほかの人に付けるのは「最初のパスワード」。本人が次に開いたとき、自分で決める画面が出る（2027-01-01）
+  const setsForOther = callerIsAdmin && currentMember?.id !== id;
   const training = callerIsAdmin ? decideTraining(formData, existing) : undefined;
   const newRate  = callerIsAdmin ? readNewRate(formData) : undefined;
   // チームと通知の受け持ちは管理者だけ。欄が無いフォームからは触らない（2026-12-18〜）
@@ -182,7 +200,7 @@ export async function updateMemberAction(id: string, formData: FormData): Promis
   const lessonReminder = formData.get("lessonReminder") === "on";
   const lineNotify     = formData.get("lineNotify")     === "on";
 
-  const pwProblem2 = newPassword ? passwordProblem(newPassword, email ?? existing?.email) : null;
+  const pwProblem2 = !newPassword ? null : setsForOther ? initialPasswordProblem(newPassword) : passwordProblem(newPassword, email ?? existing?.email);
   if (pwProblem2) return { error: await localizeError(pwProblem2) };
 
   const avatarFile = formData.get("avatar") as File | null;
@@ -201,8 +219,10 @@ export async function updateMemberAction(id: string, formData: FormData): Promis
     const admin = createAdminClient();
     if (authUserId) {
       const { error } = await admin.auth.admin.updateUserById(authUserId, {
-        ...(newPassword && { password: newPassword }),
+        password: newPassword,
         ...(email && { email }),
+        // 止めてあるアカウントも、ここでパスワードを入れ直せば使えるようになる
+        ...(setsForOther && { app_metadata: FIRST_PASSWORD, ban_duration: "none" }),
       });
       if (error) return { error: await localizeError(`ログイン用アカウントの更新に失敗しました: ${error.message}`) };
     } else if (email) {
@@ -210,13 +230,14 @@ export async function updateMemberAction(id: string, formData: FormData): Promis
         email,
         password: newPassword,
         email_confirm: true,
+        app_metadata: FIRST_PASSWORD,
       });
       if (!error && data.user) {
         authUserId = data.user.id;
       } else if (error?.message?.includes("already been registered")) {
-        const { data: list } = await admin.auth.admin.listUsers();
-        const found = list?.users.find((u) => u.email === email);
-        if (found) authUserId = found.id;
+        const r = await takeOverAuthUser(email, newPassword);
+        if ("error" in r) return { error: await localizeError(`ログイン用アカウントの作成に失敗しました: ${r.error}`) };
+        authUserId = r.id;
       } else if (error) {
         return { error: await localizeError(`ログイン用アカウントの作成に失敗しました: ${error.message}`) };
       }
@@ -248,6 +269,8 @@ export async function updateMemberAction(id: string, formData: FormData): Promis
     ...(avatarUrl  !== undefined && { avatarUrl }),
     ...(authUserId !== existing?.authUserId && { authUserId }),
   });
+  // 管理者にした・外したときは、ログインの印も合わせる（lib/portal-gate.ts）
+  if (authUserId) await syncPortalState(authUserId, isAdmin);
   // 住所・電話番号（2026-12-20〜）。管理者か本人だけ（上で確かめ済み）。欄が無いフォームからは触らない
   const priv = readMemberPrivate(formData);
   if (priv) await saveMemberPrivate(id, priv);

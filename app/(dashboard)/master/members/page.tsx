@@ -6,7 +6,7 @@ import { canReception } from "@/lib/pipeline-access";
 import { getMemberContracts } from "@/lib/member-contracts";
 import { MembersClient } from "./members-client";
 import { getOwnContractSummary } from "@/lib/member-contracts";
-import { getOwnSharedContractFiles } from "@/lib/member-contract-files";
+import { getOwnContractFiles } from "@/lib/member-contract-files";
 import { OwnContractFiles } from "@/components/own-contract-files";
 import { CONTRACT_STATUSES } from "@/lib/member-contracts-types";
 import { getLang } from "@/lib/i18n-server";
@@ -42,11 +42,12 @@ export default async function MembersPage() {
     };
   }
   // 本人には、自分の契約の「状態」と「足りない情報」だけを見せる（契約管理。2026-12-21。代表は契約管理の画面で見る）
-  const [own, lang, ownFiles] = await Promise.all([
+  const [own, lang] = await Promise.all([
     currentMember && !currentMember.isOwner ? getOwnContractSummary(currentMember.id) : Promise.resolve(undefined),
     getLang(),
-    currentMember && !currentMember.isOwner ? getOwnSharedContractFiles(currentMember.id) : Promise.resolve([]),
   ]);
+  // 契約書の PDF は、締結済みの本人にだけ（自分の分だけ。2027-01-01）
+  const ownFiles = own && currentMember ? await getOwnContractFiles(currentMember.id, own.status) : [];
   const en = lang === "en";
   const st = own ? CONTRACT_STATUSES.find((s) => s.value === own.status) : undefined;
   return (

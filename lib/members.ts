@@ -2,6 +2,7 @@ import { cache } from "react";
 import { createAdminClient, createAuthClient } from "./supabase";
 import { ActionError } from "./action-result";
 import { DEFAULT_COMMISSION_PAY_DAY, normalizePayDay } from "./commission-pay-date";
+import { portalStateOf } from "./portal-gate";
 
 export interface Member {
   id: string;
@@ -277,16 +278,17 @@ export function adminMfaRequired(): boolean {
   return (process.env.ADMIN_MFA ?? "").trim().toLowerCase() !== "off";
 }
 
-/** ログインしている人と、2段階認証が済んでいるか（aal2）。2段階認証の画面（/mfa）が使う */
-export async function getSessionMember(): Promise<{ member: Member | null; aal2: boolean }> {
+/** ログインしている人と、2段階認証が済んでいるか（aal2）・最初のパスワードのままか（mustSet）。/mfa・/first-password が使う */
+export async function getSessionMember(): Promise<{ member: Member | null; aal2: boolean; mustSet: boolean }> {
   const supabase = await createAuthClient();
   // getUser() だと毎回 認証サーバーへの往復が1回増える（middleware でも確かめているので2回目）。
   // getClaims() は鍵が公開鍵方式なら手元で確かめる（違えば getUser() と同じ問い合わせになるだけ）。2026-12-01
   const { data } = await supabase.auth.getClaims();
   const userId = data?.claims?.sub;
-  if (!userId) return { member: null, aal2: false };
+  if (!userId) return { member: null, aal2: false, mustSet: false };
   const aal2 = (data?.claims as { aal?: string } | undefined)?.aal === "aal2";
-  return { member: await getMemberByAuthUserId(userId), aal2 };
+  const mustSet = portalStateOf(data?.claims?.app_metadata) === "must_set";
+  return { member: await getMemberByAuthUserId(userId), aal2, mustSet };
 }
 
 /** 管理者なのに2段階認証が済んでいない（/mfa へ送る） */
@@ -295,7 +297,9 @@ export function needsMfa(m: Pick<Member, "isAdmin"> | null, aal2: boolean): bool
 }
 
 async function getCurrentMemberUncached(): Promise<Member | null> {
-  const { member, aal2 } = await getSessionMember();
+  const { member, aal2, mustSet } = await getSessionMember();
+  // 最初のパスワードのままの人は、自分で決めるまでログインしていない扱い（入口の middleware.ts でも止めている）
+  if (mustSet) return null;
   // 管理者で2段階認証がまだなら、ログインしていない扱い（画面・サーバーアクションのどちらからも使えない）
   if (needsMfa(member, aal2)) return null;
   return member;

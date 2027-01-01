@@ -10,7 +10,7 @@ import {
   APPENDIX_TYPES, CONTRACT_STATUSES, NATIONALITIES, WORK_RESTRICTIONS,
   labelOf, contractAlerts, contractSortKey,
 } from "@/lib/member-contracts-types";
-import { type ContractFile, CONTRACT_FILE_KINDS, matchContractFile, formatSize } from "@/lib/member-contract-files-types";
+import { type ContractFile, CONTRACT_FILE_KINDS, memberCanSeeContractFiles, matchContractFile, formatSize } from "@/lib/member-contract-files-types";
 import {
   saveContractAction, uploadContractFileAction, updateContractFileAction, deleteContractFileAction, openContractFileAction,
 } from "./actions";
@@ -306,7 +306,10 @@ function ContractFiles({ row, filesReady, onSigned }: { row: ContractRow; filesR
     <div className="rounded-xl border border-gray-200 p-3 space-y-3">
       <div>
         <p className="text-sm font-bold text-gray-900">契約書の PDF</p>
-        <p className="text-xs text-gray-500">鍵の付いた保管場所に入ります。見られるのは代表だけです（「本人にも見せる」にした PDF だけ、本人が自分の画面で開けます）。</p>
+        <p className="text-xs text-gray-500">鍵の付いた保管場所に入ります。見られるのは代表と、契約の状態が「締結済み」になった本人（自分の分だけ）です。</p>
+        <p className={cn("mt-1 text-xs font-bold", memberCanSeeContractFiles(row.contract?.status) ? "text-emerald-700" : "text-gray-500")}>
+          {memberCanSeeContractFiles(row.contract?.status) ? "締結済み：本人も見られます" : "まだ締結していないので、本人には見えません"}
+        </p>
       </div>
       {!filesReady && <p className="text-sm text-amber-800">保管場所がまだありません（SQL の反映待ち）。</p>}
 
@@ -325,11 +328,6 @@ function ContractFiles({ row, filesReady, onSigned }: { row: ContractRow; filesR
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-3">
                 <button type="button" onClick={() => openFile(f.id, setError)} className="rounded-lg bg-gray-900 px-3 py-1.5 text-xs font-bold text-white">開く</button>
-                <label className="flex items-center gap-1 text-xs text-gray-700">
-                  <input type="checkbox" checked={f.sharedWithMember} disabled={pending}
-                    onChange={(e) => run(() => updateContractFileAction(f.id, { shared: e.target.checked }))} />
-                  本人にも見せる
-                </label>
                 <select className="rounded border border-gray-300 px-2 py-1 text-xs" value={f.kind} disabled={pending}
                   onChange={(e) => run(() => updateContractFileAction(f.id, { kind: e.target.value }))}>
                   {CONTRACT_FILE_KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
@@ -360,7 +358,7 @@ function ContractFiles({ row, filesReady, onSigned }: { row: ContractRow; filesR
           {pending ? "保存中…" : "入れる"}
         </button>
       </div>
-      <p className="text-xs text-gray-500">「署名ずみ」を入れると、契約の状態が「締結済み」になります（締結日が空なら今日の日付）。</p>
+      <p className="text-xs text-gray-500">「署名ずみ」を入れるか、締結日を入れて保存すると、契約の状態が「締結済み」になり、本人も見られるようになります。</p>
       {error && <p className="text-sm text-red-600">{error}</p>}
     </div>
   );

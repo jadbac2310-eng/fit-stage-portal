@@ -30,3 +30,9 @@ test("大きさの表示", () => {
   assert.equal(T.formatSize(591641), "578KB");
   assert.equal(T.formatSize(1220756), "1.2MB");
 });
+
+test("本人が契約書を開けるのは、契約が「締結済み」のときだけ（2027-01-01）", async () => {
+  const { memberCanSeeContractFiles } = await createJiti(import.meta.url).import("../lib/member-contract-files-types.ts");
+  assert.equal(memberCanSeeContractFiles("signed"), true);
+  for (const s of ["sent", "preparing", "waiting_info", undefined, null]) assert.equal(memberCanSeeContractFiles(s), false);
+});

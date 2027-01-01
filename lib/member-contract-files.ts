@@ -1,5 +1,5 @@
 import { createAdminClient } from "./supabase";
-import { type ContractFile, type ContractFileKind, isContractFileKind } from "./member-contract-files-types";
+import { type ContractFile, type ContractFileKind, isContractFileKind, memberCanSeeContractFiles } from "./member-contract-files-types";
 
 /**
  * 契約書の PDF の保存と読み出し（サーバーだけ。2026-12-26）。
@@ -16,10 +16,9 @@ type Row = {
   file_path: string;
   file_name: string;
   size_bytes: number | null;
-  shared_with_member: boolean | null;
   uploaded_at: string;
 };
-const COLS = "id, member_id, kind, file_path, file_name, size_bytes, shared_with_member, uploaded_at";
+const COLS = "id, member_id, kind, file_path, file_name, size_bytes, uploaded_at";
 
 function fromDb(r: Row): ContractFile {
   return {
@@ -28,7 +27,6 @@ function fromDb(r: Row): ContractFile {
     kind: (isContractFileKind(r.kind) ? r.kind : "draft") as ContractFileKind,
     fileName: r.file_name,
     sizeBytes: r.size_bytes ?? undefined,
-    sharedWithMember: !!r.shared_with_member,
     uploadedAt: r.uploaded_at,
   };
 }
@@ -45,10 +43,11 @@ export async function getContractFilesMap(): Promise<{ ready: boolean; map: Reco
   return { ready: true, map };
 }
 
-/** 本人に見せる分（「本人にも見せる」にしたものだけ） */
-export async function getOwnSharedContractFiles(memberId: string): Promise<ContractFile[]> {
+/** 本人に見せる分（契約が「締結済み」の人だけ。自分の分は全部） */
+export async function getOwnContractFiles(memberId: string, status?: string): Promise<ContractFile[]> {
+  if (!memberCanSeeContractFiles(status)) return [];
   const { data, error } = await createAdminClient().from("member_contract_files").select(COLS)
-    .eq("member_id", memberId).eq("shared_with_member", true).order("uploaded_at", { ascending: false });
+    .eq("member_id", memberId).order("uploaded_at", { ascending: false });
   if (error) return [];
   return ((data ?? []) as Row[]).map(fromDb);
 }
@@ -90,11 +89,6 @@ export async function saveContractFile(input: {
     return { error: error.message, tableMissing: missing };
   }
   return {};
-}
-
-export async function setContractFileShared(id: string, shared: boolean): Promise<{ error?: string }> {
-  const { error } = await createAdminClient().from("member_contract_files").update({ shared_with_member: shared }).eq("id", id);
-  return error ? { error: error.message } : {};
 }
 
 export async function setContractFileKind(id: string, kind: ContractFileKind): Promise<{ error?: string }> {

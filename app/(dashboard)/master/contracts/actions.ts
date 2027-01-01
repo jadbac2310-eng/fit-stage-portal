@@ -9,9 +9,9 @@ import {
   type MemberContract, isContractStatus, nextContractStatus,
   APPENDIX_TYPES, NATIONALITIES, WORK_RESTRICTIONS, jstToday,
 } from "@/lib/member-contracts-types";
-import { isContractFileKind, CONTRACT_FILE_MAX_BYTES } from "@/lib/member-contract-files-types";
+import { isContractFileKind, memberCanSeeContractFiles, CONTRACT_FILE_MAX_BYTES } from "@/lib/member-contract-files-types";
 import {
-  saveContractFile, getContractFile, setContractFileShared, setContractFileKind, deleteContractFile, contractFileUrl,
+  saveContractFile, getContractFile, setContractFileKind, deleteContractFile, contractFileUrl,
 } from "@/lib/member-contract-files";
 
 /** 契約管理を直せるのは代表（オーナー）だけ（2026-12-21 尚樹） */
@@ -60,7 +60,14 @@ export async function saveContractAction(input: MemberContract): Promise<ActionR
 }
 
 // ── 契約書の PDF（2026-12-26 尚樹「契約書もさ、ポータルに保存できない？」） ──
-// 入れる・消す・本人に見せるかを変えるのは代表だけ。開けるのは代表と、「本人にも見せる」にした PDF の本人だけ。
+// 入れる・消すのは代表だけ。開けるのは代表（全員分）と、契約が「締結済み」の本人（自分の分だけ。2027-01-01）。
+
+/** 署名ずみの PDF が入ったら、契約の状態を「締結済み」にする（締結日が空なら今日） */
+async function markSigned(memberId: string, byId: string): Promise<void> {
+  const prev = await getMemberContract(memberId);
+  if (prev?.status === "signed" && prev.signedOn) return;
+  await saveMemberContract({ ...(prev ?? { memberId, status: "preparing" }), memberId, status: "signed", signedOn: prev?.signedOn ?? jstToday() }, byId);
+}
 
 export async function uploadContractFileAction(form: FormData): Promise<ActionResult> {
   return runAction(async () => {
@@ -81,31 +88,22 @@ export async function uploadContractFileAction(form: FormData): Promise<ActionRe
     const r = await saveContractFile({ memberId, kind, fileName: file.name || "契約書.pdf", bytes, uploadedBy: me.id });
     if (r.tableMissing) throw new ActionError("保管場所がまだありません（SQL の反映待ち）");
     if (r.error) throw new ActionError("保存できませんでした");
-    // 署名ずみの PDF を入れたら、契約の状態を「締結済み」にする（締結日が空なら今日）
-    if (kind === "signed") {
-      const prev = await getMemberContract(memberId);
-      if (prev?.status !== "signed" || !prev?.signedOn) {
-        await saveMemberContract({ ...(prev ?? { memberId, status: "preparing" }), memberId, status: "signed", signedOn: prev?.signedOn ?? jstToday() }, me.id);
-      }
-    }
+    if (kind === "signed") await markSigned(memberId, me.id);
     await logActivity({ action: "member.contract_file", entityType: "member", entityId: memberId, summary: kind === "signed" ? "署名ずみの契約書を保存" : "契約書（署名前）を保存", memberId: me.id, memberName: me.name });
     revalidatePath("/master/contracts"); revalidatePath("/master/members");
   });
 }
 
-export async function updateContractFileAction(id: string, patch: { shared?: boolean; kind?: string }): Promise<ActionResult> {
+export async function updateContractFileAction(id: string, patch: { kind?: string }): Promise<ActionResult> {
   return runAction(async () => {
     const me = await requireOwner();
     const f = await getContractFile(id);
     if (!f) throw new ActionError("見つかりません。画面を読み込み直してください");
-    if (patch.shared !== undefined) {
-      const r = await setContractFileShared(id, !!patch.shared);
-      if (r.error) throw new ActionError("保存できませんでした");
-    }
     if (patch.kind !== undefined) {
       if (!isContractFileKind(patch.kind)) throw new ActionError("署名前か署名ずみかを選んでください");
       const r = await setContractFileKind(id, patch.kind);
       if (r.error) throw new ActionError("保存できませんでした");
+      if (patch.kind === "signed") await markSigned(f.memberId, me.id);
     }
     await logActivity({ action: "member.contract_file", entityType: "member", entityId: f.memberId, summary: "契約書の PDF の設定を変更", memberId: me.id, memberName: me.name });
     revalidatePath("/master/contracts"); revalidatePath("/master/members");
@@ -124,12 +122,12 @@ export async function deleteContractFileAction(id: string): Promise<ActionResult
   });
 }
 
-/** 開くための URL（1分だけ使える）。代表は全員分、本人は「本人にも見せる」にした自分の分だけ */
+/** 開くための URL（1分だけ使える）。代表は全員分、本人は、契約が「締結済み」なら自分の分だけ */
 export async function openContractFileAction(id: string): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
   const me = await getCurrentMember();
   if (!me) return { ok: false, error: await localizeError("ログインし直してください") };
   const f = await getContractFile(id);
-  const allowed = !!f && (me.isOwner || (f.memberId === me.id && f.sharedWithMember));
+  const allowed = !!f && (me.isOwner || (f.memberId === me.id && memberCanSeeContractFiles((await getMemberContract(me.id))?.status)));
   if (!allowed) return { ok: false, error: await localizeError("見つかりません。画面を読み込み直してください") };
   const r = await contractFileUrl(id);
   if (!r.url) return { ok: false, error: await localizeError("開けませんでした") };

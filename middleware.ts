@@ -1,5 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
+import { createClient } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
+import { gateRedirect, isAlwaysAllowed, portalStateOf, type PortalState } from "@/lib/portal-gate";
 
 const PUBLIC_PATHS = [
   "/login",
@@ -17,6 +19,21 @@ const PUBLIC_PATHS = [
   "/trial-confirm",      // お客様が体験の確定メールの「予約を確認しました」から開く（署名つきリンクで検証）
   "/survey",             // お客様がアンケートのリンクから開く（リンクの合言葉で1回分だけ。lib/surveys.ts）
 ];
+
+/**
+ * ログインの情報に印が無い・最初のパスワードのままの人だけ、いまの印を読み直す
+ * （印を付ける前からのログインと、パスワードを決めた直後のほかの端末のため。ふだんは呼ばれない）。
+ */
+async function freshPortalState(userId: string): Promise<PortalState | undefined> {
+  const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data, error } = await admin.auth.admin.getUserById(userId);
+  if (error || !data.user) return undefined;
+  const until = (data.user as { banned_until?: string }).banned_until;
+  if (until && Date.parse(until) > Date.now()) return undefined;
+  return portalStateOf(data.user.app_metadata);
+}
 
 export async function middleware(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
@@ -48,9 +65,25 @@ export async function middleware(request: NextRequest) {
   const user = data?.claims?.sub ? { id: data.claims.sub } : null;
 
   const { pathname } = request.nextUrl;
-  if (!user && !PUBLIC_PATHS.some((p) => pathname.startsWith(p))) {
+  const isPublic = PUBLIC_PATHS.some((p) => pathname.startsWith(p));
+  // 送り先。null なら通す
+  let to: string | null = null;
+  if (!isPublic) {
+    if (!user) to = "/login";
+    else if (!isAlwaysAllowed(pathname)) {
+      // 担当者として登録のある人だけを通す（2027-01-01。lib/portal-gate.ts）
+      let state = portalStateOf(data?.claims?.app_metadata);
+      if (!state || state === "must_set") state = await freshPortalState(user.id);
+      to = gateRedirect(state, {
+        aal2: (data?.claims as { aal?: string } | undefined)?.aal === "aal2",
+        adminMfa: (process.env.ADMIN_MFA ?? "").trim().toLowerCase() !== "off",
+      });
+    }
+  }
+  if (to) {
     const url = request.nextUrl.clone();
-    url.pathname = "/login";
+    url.pathname = to;
+    url.search = "";
     const redirectResponse = NextResponse.redirect(url);
     // getClaims() で更新されたセッションクッキーをリダイレクトにも引き継ぐ。
     // これを怠るとブラウザとサーバーのトークンがずれ、セッションが早期終了しうる（＝突然ログアウト）。

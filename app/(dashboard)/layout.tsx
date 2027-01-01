@@ -13,6 +13,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   // 管理者で2段階認証がまだなら、先に /mfa へ（lib/members.ts の needsMfa）
   if (!currentMember) {
     const s = await getSessionMember();
+    if (s.mustSet) redirect("/first-password");
     if (needsMfa(s.member, s.aal2)) redirect("/mfa");
   }
   // 「トレーナーの見え方で見る」（代表だけ。lib/view-as.ts）

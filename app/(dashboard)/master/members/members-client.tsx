@@ -1,6 +1,6 @@
 "use client";
 
-import { passwordProblem } from "@/lib/password-rules";
+import { initialPasswordProblem, passwordProblem } from "@/lib/password-rules";
 import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useSubmitLock } from "@/lib/use-submit-lock";
@@ -107,7 +107,7 @@ function PasswordInput({ name, placeholder }: { name: string; placeholder: strin
 }
 
 // ─── パスワードセクション ─────────────────────────────
-function PasswordSection({ isEdit, hasPassword }: { isEdit: boolean; hasPassword: boolean }) {
+function PasswordSection({ isEdit, hasPassword, forOther }: { isEdit: boolean; hasPassword: boolean; forOther: boolean }) {
   const [expanded, setExpanded] = useState(!isEdit);
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -162,6 +162,11 @@ function PasswordSection({ isEdit, hasPassword }: { isEdit: boolean; hasPassword
       <div>
         <PasswordInput name="passwordConfirm" placeholder="パスワードを再入力" />
       </div>
+      <p className="text-xs text-gray-500 leading-relaxed">
+        {forOther
+          ? "最初のパスワードです（123456 などでもかまいません）。本人が次にポータルを開くと、自分のパスワードを決める画面が出ます。"
+          : "8文字以上。英字と数字をまぜてください。"}
+      </p>
       {mismatch && (
         <p className="text-xs text-red-500 flex items-center gap-1">
           パスワードが一致しません
@@ -350,6 +355,7 @@ function MemberForm({
   defaultValues,
   privateValues,
   isEdit = false,
+  isSelf = false,
   isAdmin = false,
   onClose,
   action,
@@ -359,6 +365,8 @@ function MemberForm({
   /** 住所・電話番号（管理者と本人だけに渡る） */
   privateValues?: MemberPrivate;
   isEdit?: boolean;
+  /** 自分の編集か（自分のパスワードは強い決まり、ほかの人には最初のパスワード） */
+  isSelf?: boolean;
   isAdmin?: boolean;
   onClose: () => void;
   action: (fd: FormData) => Promise<{ error?: string } | void>;
@@ -381,8 +389,9 @@ function MemberForm({
       setError("パスワードが一致しません");
       return;
     }
-    if (pw && passwordProblem(pw)) {
-      setError(passwordProblem(pw)!);
+    const problem = !pw ? null : isSelf ? passwordProblem(pw, defaultValues?.email) : initialPasswordProblem(pw);
+    if (problem) {
+      setError(problem);
       return;
     }
     setError("");
@@ -659,7 +668,7 @@ function MemberForm({
 
       {/* パスワード */}
       <div className="bg-gray-50 rounded-xl p-3 border border-gray-200">
-        <PasswordSection isEdit={isEdit} hasPassword={!!defaultValues?.authUserId} />
+        <PasswordSection isEdit={isEdit} hasPassword={!!defaultValues?.authUserId} forOther={!isSelf} />
         {isAdmin && isEdit && defaultValues?.id && defaultValues?.authUserId && <ResetMfaButton memberId={defaultValues.id} name={defaultValues.name ?? ""} />}
       </div>
 
@@ -719,6 +728,7 @@ function MemberCard({ member, isAdmin, currentMemberId, privateValues, quick, sh
           defaultValues={member}
           privateValues={privateValues}
           isEdit
+          isSelf={member.id === currentMemberId}
           isAdmin={isAdmin}
           onClose={() => setEditing(false)}
           action={boundUpdate}

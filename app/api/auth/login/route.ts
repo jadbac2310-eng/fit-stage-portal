@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createAuthClient } from "@/lib/supabase";
 import { getMemberByEmail } from "@/lib/members";
 import { logActivity } from "@/lib/activity-logs";
+import { portalStateOf } from "@/lib/portal-gate";
 import { isLoginBlocked, recordLoginFailure, clearLoginFailures } from "@/lib/login-attempts";
 
 function getClientIp(req: NextRequest): string {
@@ -29,7 +30,7 @@ export async function POST(request: NextRequest) {
   }
 
   const supabase = await createAuthClient();
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
 
   if (error) {
     await recordLoginFailure(ip, email).catch(() => {});
@@ -37,6 +38,12 @@ export async function POST(request: NextRequest) {
       { error: "メールアドレスまたはパスワードが正しくありません" },
       { status: 401 }
     );
+  }
+
+  // 担当者として登録のないアカウントは入れない（2027-01-01。lib/portal-gate.ts）
+  if (!portalStateOf(data.user?.app_metadata)) {
+    await supabase.auth.signOut({ scope: "local" }).catch(() => {});
+    return NextResponse.json({ error: "このアカウントは、ポータルに登録されていません" }, { status: 403 });
   }
 
   await clearLoginFailures(ip).catch(() => {});

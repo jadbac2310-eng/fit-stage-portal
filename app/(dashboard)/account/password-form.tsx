@@ -1,12 +1,14 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useT } from "@/components/i18n/lang-provider";
+import { useLang, useT } from "@/components/i18n/lang-provider";
 import { passwordProblem } from "@/lib/password-rules";
+import { toEnglishError } from "@/lib/action-errors-en";
 import { changeMyPasswordAction } from "./actions";
 
 export function PasswordForm({ name, email, isAdmin }: { name: string; email: string; isAdmin: boolean }) {
   const t = useT();
+  const lang = useLang();
   const [cur, setCur] = useState("");
   const [next, setNext] = useState("");
   const [conf, setConf] = useState("");
@@ -38,7 +40,9 @@ export function PasswordForm({ name, email, isAdmin }: { name: string; email: st
         <label className="block text-xs font-semibold text-gray-600">{t("新しいパスワード", "New password")}
           <input type={show ? "text" : "password"} autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} className={input} required />
         </label>
-        {hint && <p className="text-xs text-amber-700">{hint}</p>}
+        <p className={`text-xs ${hint ? "text-amber-700" : "text-gray-500"}`}>
+          {hint ? (lang === "en" ? toEnglishError(hint) : hint) : t("8文字以上。英字と数字をまぜてください。", "At least 8 characters. Mix letters and numbers.")}
+        </p>
         <label className="block text-xs font-semibold text-gray-600">{t("新しいパスワード（もう一度）", "New password (again)")}
           <input type={show ? "text" : "password"} autoComplete="new-password" value={conf} onChange={(e) => setConf(e.target.value)} className={input} required />
         </label>
