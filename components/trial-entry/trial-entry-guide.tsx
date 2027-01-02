@@ -3,7 +3,7 @@ import { AlertTriangle, Globe, ClipboardCheck, PenLine, UserPlus } from "lucide-
 import { makeT, type Lang } from "@/lib/i18n";
 
 /**
- * 「体験の入れ方（3つ）」（2026-12-05 尚樹「体験でどこから入れるパターンがある？」→「わかりやすくまとめて。体験いれるの忘れないように」）。
+ * 「体験の入れ方（4つ）」（2026-12-05 尚樹「体験でどこから入れるパターンがある？」→「わかりやすくまとめて。体験いれるの忘れないように」）。
  *
  * 体験がポータルに入る道は、この3つだけ（コードで確かめた。前にあった /api/consultation-webhook は使っていなかったので同日に消した）：
  *   ① HPの体験予約フォーム → 自動で顧客と体験ができる（app/api/reserve-webhook）
@@ -13,7 +13,7 @@ import { makeT, type Lang } from "@/lib/i18n";
  * 体験レッスンの画面・ポータルの地図に置く。pendingConsents は「同意は届いたのに、体験がまだ登録されていない」件数。
  * 道を足したり変えたら、ここと AGENTS.md の「体験の入れ方」を直す。
  */
-export function TrialEntryGuide({ lang = "ja", pendingConsents = 0, compact = false }: { lang?: Lang; pendingConsents?: number; compact?: boolean }) {
+export function TrialEntryGuide({ lang = "ja", pendingConsents = 0, inBox = false }: { lang?: Lang; pendingConsents?: number; /** 「体験の入力の仕方」の箱の中に置くとき（題と枠を出さない） */ inBox?: boolean }) {
   const t = makeT(lang);
   const rows = [
     {
@@ -36,15 +36,20 @@ export function TrialEntryGuide({ lang = "ja", pendingConsents = 0, compact = fa
     {
       icon: PenLine,
       title: t("④ 電話・紹介・その場で決まった", "④ Decided by phone, referral or in person"),
-      how: t("この画面の「体験レッスンを追加」で入れる。リストにいない新しいお客様は、その中の「＋ 新しいお客様を登録する」で。同意の記録は残らないので、できれば同意のリンクも送る。", "Use \"Add trial lesson\" on this screen. For a new client, use \"+ Register a new client\" inside it. No consent is recorded, so send the consent link too if you can."),
+      how: t("「体験レッスン」の画面の「体験レッスンを追加」で入れる。リストにいない新しいお客様は、その中の「＋ 新しいお客様を登録する」で。同意の記録は残らないので、できれば同意のリンクも送る。", "Use \"Add trial lesson\" on the Trial lessons screen. For a new client, use \"+ Register a new client\" inside it. No consent is recorded, so send the consent link too if you can."),
       link: { href: "/send?type=agree", label: t("同意のリンクを送る", "Send consent link") },
     },
   ];
 
   return (
-    <div className="bg-white rounded-2xl border border-gray-200 p-4">
-      <p className="text-sm font-bold text-gray-900">{t("体験の入れ方（4つ）", "How a trial gets in (4 ways)")}</p>
-      {!compact && (
+    <div className={inBox ? "px-3 pb-3 pt-0.5" : "bg-white rounded-2xl border border-gray-200 p-4"}>
+      {!inBox && (
+        <div className="flex items-baseline justify-between gap-2">
+          <p className="text-sm font-bold text-gray-900">{t("体験の入れ方（4つ）", "How a trial gets in (4 ways)")}</p>
+          <Link href="/guide/trial" className="text-xs text-blue-600 underline underline-offset-2 flex-shrink-0">{t("くわしい入力の仕方", "Full guide")}</Link>
+        </div>
+      )}
+      {!inBox && (
         <p className="text-[11px] text-gray-500 mt-0.5">{t("日程が決まったら、その日のうちにポータルへ。入っていない体験は、スケジュールにも歩合にも出ません。", "Enter it the same day the date is set. A trial that isn't entered won't show on the schedule or in commission.")}</p>
       )}
 

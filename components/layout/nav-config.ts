@@ -82,7 +82,8 @@ export const NAV_GROUPS: NavGroup[] = [
     { label: "スケジュール", en: "Schedule",   href: "/schedule",    icon: CalendarDays, desc: "誰がいつレッスンするかのカレンダー", descEn: "Calendar of who trains when" },
     { label: "レッスン", en: "Lessons",       href: "/lessons",     icon: Dumbbell, desc: "通常レッスン・体験レッスンの追加と記録", descEn: "Add and record regular and trial sessions" },
     { label: "やること", en: "To-do",       href: "/tasks",       icon: ListChecks, desc: "自分と全体のやることリスト", descEn: "Your to-do list and the team's" },
-    { label: "使い方マニュアル", en: "How-to manual", href: "/guide", icon: Map, desc: "体験・レッスン・回数券・入金のやり方と、どこに何があるか。迷ったらここ", descEn: "How to handle trials, sessions, passes and payments, and where everything is. Start here if you're lost" },
+    { label: "ポータルの使い方", en: "How to use the portal", href: "/guide", icon: Map, desc: "毎日すること・スケジュール・レッスン・お客様のことと、どこに何があるか。体験の入力の仕方もここから", descEn: "Daily tasks, schedule, sessions, customers, and where everything is. Also how to enter a trial" },
+    { label: "体験の入力の仕方", en: "How to enter a trial", href: "/guide/trial", icon: Map, hidden: true, parentHref: "/guide", desc: "体験をどこから入れるか・欄の書き方・入れたあとにすること", descEn: "Where to enter a trial, how to fill it in, and what to do next" },
   ] },
   // 2026-12-17 尚樹「お客さんとトレーナーの応募を同じところに入れないで」で、お客さま／受信／トレーナー・採用に分けた
   { title: "お客さま", en: "Customers", items: [
