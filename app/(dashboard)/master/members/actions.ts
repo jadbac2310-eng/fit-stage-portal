@@ -270,7 +270,7 @@ export async function updateMemberAction(id: string, formData: FormData): Promis
     ...(authUserId !== existing?.authUserId && { authUserId }),
   });
   // 管理者にした・外したときは、ログインの印も合わせる（lib/portal-gate.ts）
-  if (authUserId) await syncPortalState(authUserId, isAdmin);
+  if (authUserId) await syncPortalState(authUserId, { id, isAdmin });
   // 住所・電話番号（2026-12-20〜）。管理者か本人だけ（上で確かめ済み）。欄が無いフォームからは触らない
   const priv = readMemberPrivate(formData);
   if (priv) await saveMemberPrivate(id, priv);
@@ -292,7 +292,7 @@ export async function deleteMemberAction(id: string) {
 
 /**
  * 2段階認証をやり直す（管理者だけ。2026-12-18〜）。その人の認証アプリの登録を消す。
- * 次にログインしたとき、管理者なら QR からもう一度設定する。認証アプリを失くした・機種を替えたとき用。
+ * 次にログインしたとき、2段階認証が要る人（管理者・サム・野口）は、もう一度はじめから設定する。認証アプリを失くした・機種を替えたとき用。
  */
 export async function resetMfaAction(id: string): Promise<{ ok: boolean; error?: string }> {
   await requireAdmin();

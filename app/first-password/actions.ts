@@ -3,7 +3,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { createAdminClient, createAuthClient } from "@/lib/supabase";
 import { getSessionMember } from "@/lib/members";
-import { getPortalState } from "@/lib/portal-state";
+import { getPortalState, portalStateFor } from "@/lib/portal-state";
 import { passwordProblem } from "@/lib/password-rules";
 import { localizeError } from "@/lib/run-action";
 import { logActivity } from "@/lib/activity-logs";
@@ -37,7 +37,7 @@ export async function setFirstPasswordAction(next: string, confirm: string): Pro
 
   const { error } = await admin.auth.admin.updateUserById(member.authUserId, {
     password: next,
-    app_metadata: { portal: member.isAdmin ? "admin" : "staff" },
+    app_metadata: { portal: portalStateFor(member) },
   });
   if (error) {
     console.error("[first-password] 決められませんでした", error.message);

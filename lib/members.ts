@@ -2,6 +2,7 @@ import { cache } from "react";
 import { createAdminClient, createAuthClient } from "./supabase";
 import { ActionError } from "./action-result";
 import { DEFAULT_COMMISSION_PAY_DAY, normalizePayDay } from "./commission-pay-date";
+import { canReception } from "./pipeline-access";
 import { portalStateOf } from "./portal-gate";
 
 export interface Member {
@@ -291,16 +292,24 @@ export async function getSessionMember(): Promise<{ member: Member | null; aal2:
   return { member: await getMemberByAuthUserId(userId), aal2, mustSet };
 }
 
-/** 管理者なのに2段階認証が済んでいない（/mfa へ送る） */
-export function needsMfa(m: Pick<Member, "isAdmin"> | null, aal2: boolean): boolean {
-  return !!m && m.isAdmin && adminMfaRequired() && !aal2;
+/**
+ * 2段階認証が要る人：管理者と、受付の担当（サム・野口。お客さまとトレーナーの連絡先を全員分見られるため。
+ * 2027-01-02 尚樹「2段階認証を付けてよい」）。
+ */
+export function mfaRequiredFor(m: Pick<Member, "id" | "isAdmin"> | null): boolean {
+  return !!m && adminMfaRequired() && canReception(m);
+}
+
+/** 2段階認証が要るのに、済んでいない（/mfa へ送る） */
+export function needsMfa(m: Pick<Member, "id" | "isAdmin"> | null, aal2: boolean): boolean {
+  return mfaRequiredFor(m) && !aal2;
 }
 
 async function getCurrentMemberUncached(): Promise<Member | null> {
   const { member, aal2, mustSet } = await getSessionMember();
   // 最初のパスワードのままの人は、自分で決めるまでログインしていない扱い（入口の middleware.ts でも止めている）
   if (mustSet) return null;
-  // 管理者で2段階認証がまだなら、ログインしていない扱い（画面・サーバーアクションのどちらからも使えない）
+  // 2段階認証が要る人（管理者・サム・野口）でまだなら、ログインしていない扱い（画面・サーバーアクションのどちらからも使えない）
   if (needsMfa(member, aal2)) return null;
   return member;
 }
@@ -315,7 +324,6 @@ export async function getCurrentIsAdmin(): Promise<boolean> {
 export async function requireReception(): Promise<{ id: string; isAdmin: boolean }> {
   const me = await getCurrentMember();
   if (!me) throw new ActionError("ログインし直してください");
-  const { canReception } = await import("@/lib/pipeline-access");
   if (!canReception(me)) throw new ActionError("見るだけの権限です（直せるのは、サム・野口・管理者です）");
   return { id: me.id, isAdmin: !!me.isAdmin };
 }

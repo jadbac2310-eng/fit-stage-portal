@@ -11,6 +11,9 @@ const EXACT: Record<string, string> = {
   // ログイン・権限
   "ログインが必要です": "Please log in.",
   "ログインし直してください": "Please log in again.",
+  "設定を始められませんでした。時間をおいて、もう一度お試しください": "Couldn't start the setup. Please try again in a little while.",
+  "6桁の数字を入れてください": "Please enter the 6-digit code.",
+  "数字が合いませんでした。数字は30秒ごとに変わります。アプリに今出ている数字を入れてください": "That code didn't match. It changes every 30 seconds, so please enter the one showing in the app now.",
   "回数券を足せるのは、あいみさんと管理者だけです。": "Only Aimi and admins can add session passes.",
   "メニューと回数をボタンで選んでください。表に無い回数券は、管理者に追加を頼んでください。": "Please choose the menu and the number of sessions with the buttons. For any other pass, ask an admin.",
   "見るだけの権限です（直せるのは、サム・野口・管理者です）": "View only. Sam, Aimi and admins can make changes here.",

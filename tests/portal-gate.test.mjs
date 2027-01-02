@@ -64,3 +64,31 @@ test("管理者は2段階認証が済むまで /mfa へ", async () => {
 test("止めたアカウントは入れない", async () => {
   assert.equal((await go("/dashboard", { claims: C(null), fresh: U("staff", { banned_until: "2099-01-01T00:00:00Z" }) })).to, "/login");
 });
+
+test("受付の担当（サム・野口）も、2段階認証が済むまで /mfa へ", async () => {
+  assert.equal((await go("/leads", { claims: C("staff_mfa") })).to, "/mfa");
+  assert.equal((await go("/mfa", { claims: C("staff_mfa") })).to, null);
+  assert.deepEqual(await go("/leads", { claims: C("staff_mfa", "aal2") }), { to: null, lookups: 0 });
+});
+
+test("だれに2段階認証が要るか", async () => {
+  const { portalStateFor } = await jiti.import("../lib/portal-state.ts");
+  const { needsMfa } = await jiti.import("../lib/members.ts");
+  const sam = { id: "cf37ac25-d239-4173-9a99-d9b4791dd483", isAdmin: false }, aimi = { id: "f8f24131-e149-47bb-99d1-cff42d8f9640", isAdmin: false };
+  const other = { id: "x", isAdmin: false }, admin = { id: "y", isAdmin: true };
+  assert.deepEqual([sam, aimi, other, admin].map(portalStateFor), ["staff_mfa", "staff_mfa", "staff", "admin"]);
+  assert.deepEqual([sam, aimi, other, admin].map((m) => needsMfa(m, false)), [true, true, false, true]);
+  assert.equal(needsMfa(sam, true), false);
+});
+
+test("設定の途中で画面が読み直されても、続きから入れられる", async () => {
+  const { pendingFactorId, deviceOf, groupKey } = await jiti.import("../lib/mfa-setup.ts");
+  const now = Date.parse("2027-01-02T12:00:00Z"), at = (min) => new Date(now - min * 60000).toISOString();
+  const f = (id, status, min) => ({ id, factor_type: "totp", status, created_at: at(min) });
+  assert.equal(pendingFactorId([f("old", "unverified", 90), f("a", "unverified", 20), f("b", "unverified", 5)], now), "b");
+  assert.equal(pendingFactorId([f("old", "unverified", 90), f("v", "verified", 1)], now), null);
+  assert.equal(deviceOf("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0)"), "iphone");
+  assert.equal(deviceOf("Mozilla/5.0 (Linux; Android 15)"), "android");
+  assert.equal(deviceOf("Mozilla/5.0 (Macintosh; Intel Mac OS X)"), "pc");
+  assert.equal(groupKey("ABCDEFGHIJ"), "ABCD EFGH IJ");
+});

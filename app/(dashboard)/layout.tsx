@@ -11,7 +11,7 @@ import { dateLocale } from "@/lib/i18n";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const [currentMember, lang] = await Promise.all([getCurrentMember(), getLang()]);
-  // 管理者で2段階認証がまだなら、先に /mfa へ（lib/members.ts の needsMfa）
+  // 2段階認証が要る人（管理者・サム・野口）でまだなら、先に /mfa へ（lib/members.ts の needsMfa）
   if (!currentMember) {
     const s = await getSessionMember();
     if (s.mustSet) redirect("/first-password");
