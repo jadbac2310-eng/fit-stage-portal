@@ -1,3 +1,4 @@
+import { canSeeContractList } from "@/lib/pipeline-access";
 import { DrawerLayout } from "@/components/layout/drawer-layout";
 import { getCurrentMember, getSessionMember, needsMfa, getRealMember, getViewAs, getMembers } from "@/lib/members";
 import { ViewAsBar, type ViewAsInfo } from "@/components/layout/view-as";
@@ -36,7 +37,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       userName={currentMember?.name}
       avatarUrl={currentMember?.avatarUrl}
       isAdmin={currentMember?.isAdmin ?? false}
-      isOwner={currentMember?.isOwner ?? false}
+      canContracts={canSeeContractList(currentMember)}
       canReceipt={canIssueReceipt(currentMember)}
       todayLabel={todayLabel}
       viewAs={viewAs}

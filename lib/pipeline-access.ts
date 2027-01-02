@@ -27,6 +27,14 @@ export function canReception(member: { id: string; isAdmin?: boolean } | null | 
   return canEditPipeline(member);
 }
 
+/**
+ * 契約管理（/master/contracts）の一覧を見られる人：代表と、サム・野口（2027-01-02 尚樹）。
+ * ほかの管理者には出さない（2026-12-21 の決まりのまま）。全部を見る・直す・PDF を開くのは代表だけ（isOwner で見る）。
+ */
+export function canSeeContractList(member: { id: string; isOwner?: boolean } | null | undefined): boolean {
+  return !!member && (!!member.isOwner || PIPELINE_EDITOR_IDS.includes(member.id));
+}
+
 export function canEditPipeline(member: { id: string; isAdmin?: boolean } | null | undefined): boolean {
   if (!member) return false;
   return !!member.isAdmin || PIPELINE_EDITOR_IDS.includes(member.id);

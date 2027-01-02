@@ -50,3 +50,22 @@ test("並び：目立たせる人 → 情報待ち → 準備中 → 送信済�
   assert.deepEqual(keys, [4, 3, 2, 1, 0]);
   assert.equal(T.contractSortKey(undefined, TODAY), 2);
 });
+
+test("サム・野口に渡す一覧に、報酬・口座・在留資格の種類・メモが入らない", async () => {
+  const { createJiti } = await import("jiti");
+  const j = createJiti(import.meta.url);
+  const { contractListRows } = await j.import("../lib/member-contracts-types.ts");
+  const { canSeeContractList, PIPELINE_EDITOR_IDS } = await j.import("../lib/pipeline-access.ts");
+  const rows = contractListRows(
+    [{ id: "a", name: "A", bankAccountNumber: "SECRET0" }, { id: "b", name: "B" }],
+    { a: { memberId: "a", status: "signed", signedOn: "2027-01-01", specialTerms: "SECRET1", memo: "SECRET2", residenceStatus: "SECRET3", nationality: "foreign", residenceExpiry: "2027-01-20", missingInfo: "口座" } },
+    "2027-01-02",
+  );
+  assert.ok(!/SECRET|nationality|foreign/.test(JSON.stringify(rows)));
+  assert.deepEqual(rows.map((r) => [r.id, r.status, r.alerts.length]), [["a", "signed", 1], ["b", "preparing", 0]]);
+  assert.match(rows[0].alerts[0].en, /18 day/);
+  assert.equal(canSeeContractList({ id: "x", isOwner: true }), true);
+  assert.equal(canSeeContractList({ id: PIPELINE_EDITOR_IDS[0] }), true);
+  assert.equal(canSeeContractList({ id: "x", isAdmin: true }), false);
+  assert.equal(canSeeContractList(null), false);
+});

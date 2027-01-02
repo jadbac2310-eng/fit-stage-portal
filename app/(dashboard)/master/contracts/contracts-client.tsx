@@ -63,7 +63,7 @@ export function ContractsClient({ rows, ready, filesReady, today }: { rows: Cont
 
   return (
     <div className="p-4 md:p-6 max-w-4xl mx-auto pb-10 space-y-4">
-      <PageTitle title="契約管理" sub="トレーナー・スタッフごとの業務委託契約。見られるのは代表だけです。" />
+      <PageTitle title="契約管理" sub="トレーナー・スタッフごとの業務委託契約。全部を見て直せるのは代表だけ（サム・あいみさんは一覧だけ）。" />
 
       <BulkUpload rows={rows} filesReady={filesReady} />
 
@@ -191,7 +191,7 @@ function EditDialog({ row, ready, filesReady, today, onClose }: { row: ContractR
         <ContractFiles row={row} filesReady={filesReady}
           onSigned={() => setC((p) => ({ ...p, status: "signed", signedOn: p.signedOn ?? today }))} />
 
-        <Field label="足りない情報（本人にも見えます）">
+        <Field label="足りない情報（本人・サム・あいみさんにも見えます）">
           <textarea rows={2} className={input} value={c.missingInfo ?? ""} onChange={(e) => set("missingInfo", e.target.value)} placeholder="例：口座、在留カードの写真" />
         </Field>
         <Field label="個別条件（本人には見えません）">

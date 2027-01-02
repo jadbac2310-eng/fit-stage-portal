@@ -1,7 +1,7 @@
 /**
  * 契約管理（トレーナーごとの業務委託契約）の型・選択肢・判定。2026-12-21 尚樹。
  * 画面（ブラウザ）からも読むので、DB につながるものは置かない（読み書きは lib/member-contracts.ts）。
- * 見られるのは代表（オーナー）だけ。本人には「状態」と「足りない情報」だけを見せる。
+ * 全部を見て直せるのは代表（オーナー）だけ。サム・野口は一覧だけ（ContractListRow。2027-01-02）。本人には「状態」と「足りない情報」だけを見せる。
  */
 
 export const APPENDIX_TYPES = [
@@ -89,6 +89,7 @@ export interface ContractAlert {
   kind: "residence" | "permission" | "not_allowed";
   /** 画面に出す文 */
   text: string;
+  en: string;
   /** 期限を過ぎている */
   past?: boolean;
 }
@@ -103,17 +104,17 @@ export function contractAlerts(c: Partial<MemberContract> | undefined, today: st
   if (!c || c.nationality === "japanese") return [];
   const out: ContractAlert[] = [];
   const limit = addMonthsYmd(today, EXPIRY_WARN_MONTHS);
-  const near = (date: string, what: string, kind: ContractAlert["kind"]) => {
+  const near = (date: string, what: string, en: string, kind: ContractAlert["kind"]) => {
     if (date > limit) return;
     const d = daysBetween(today, date);
     out.push(d < 0
-      ? { kind, text: `${what}が過ぎています（${date.replaceAll("-", "/")}）`, past: true }
-      : { kind, text: `${what}まであと${d}日（${date.replaceAll("-", "/")}）` });
+      ? { kind, text: `${what}が過ぎています（${date.replaceAll("-", "/")}）`, en: `${en} has passed (${date})`, past: true }
+      : { kind, text: `${what}まであと${d}日（${date.replaceAll("-", "/")}）`, en: `${en} in ${d} day(s) (${date})` });
   };
-  if (c.residenceExpiry) near(c.residenceExpiry, "在留期間の満了日", "residence");
-  if (c.outsidePermission && c.outsidePermissionExpiry) near(c.outsidePermissionExpiry, "資格外活動許可の期限", "permission");
+  if (c.residenceExpiry) near(c.residenceExpiry, "在留期間の満了日", "Period of stay expiry", "residence");
+  if (c.outsidePermission && c.outsidePermissionExpiry) near(c.outsidePermissionExpiry, "資格外活動許可の期限", "Work permission expiry", "permission");
   if (c.workRestriction === "not_allowed" && !c.outsidePermission) {
-    out.push({ kind: "not_allowed", text: "就労不可で、資格外活動許可がありません" });
+    out.push({ kind: "not_allowed", text: "就労不可で、資格外活動許可がありません", en: "Not allowed to work, and no work permission" });
   }
   return out;
 }
@@ -136,4 +137,35 @@ export function contractSortKey(c: Partial<MemberContract> | undefined, today?: 
   if (contractAlerts(c, today).length > 0) return 0;
   const order: Record<ContractStatus, number> = { waiting_info: 1, preparing: 2, sent: 3, signed: 4 };
   return order[c?.status ?? "preparing"];
+}
+
+/**
+ * サム・野口に見せる一覧の1行（2027-01-02 尚樹「契約管理はサム、あいみはみれるよ」→「一覧だけ」）。
+ * 個別条件・メモ・国籍・在留資格の種類・住所・口座・研修の額・契約書の PDF は入れない（ブラウザに送らない）。
+ */
+export interface ContractListRow {
+  id: string;
+  name: string;
+  status: ContractStatus;
+  missingInfo?: string;
+  signedOn?: string;
+  sentOn?: string;
+  residenceExpiry?: string;
+  alerts: ContractAlert[];
+}
+
+export function contractListRows(
+  members: readonly { id: string; name: string }[],
+  map: Readonly<Record<string, MemberContract | undefined>>,
+  today: string = jstToday(),
+): ContractListRow[] {
+  return [...members]
+    .sort((a, b) => contractSortKey(map[a.id], today) - contractSortKey(map[b.id], today) || a.name.localeCompare(b.name, "ja"))
+    .map((m) => {
+      const c = map[m.id];
+      return {
+        id: m.id, name: m.name, status: c?.status ?? "preparing", missingInfo: c?.missingInfo,
+        signedOn: c?.signedOn, sentOn: c?.gmoSentOn, residenceExpiry: c?.residenceExpiry, alerts: contractAlerts(c, today),
+      };
+    });
 }

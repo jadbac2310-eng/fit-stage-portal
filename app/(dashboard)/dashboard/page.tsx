@@ -1,3 +1,4 @@
+import { canSeeContractList } from "@/lib/pipeline-access";
 import Link from "next/link";
 import { getRoleContext } from "@/lib/commission-roles-data";
 import { cn } from "@/lib/cn";
@@ -289,7 +290,7 @@ export default async function DashboardPage({
           <QuickLinks isAdmin={currentMember?.isAdmin ?? false} lang={lang} />
 
           {/* メニュー（目次と同じ行き先をタイルで） */}
-          <MenuTiles isAdmin={currentMember?.isAdmin ?? false} isOwner={currentMember?.isOwner ?? false} canReceipt={canIssueReceipt(currentMember)} lang={lang} />
+          <MenuTiles isAdmin={currentMember?.isAdmin ?? false} canContracts={canSeeContractList(currentMember)} canReceipt={canIssueReceipt(currentMember)} lang={lang} />
 
           {/* 今月の自分 */}
           <SectionBox title={t("今月の自分", "My month")} action={{ label: t("歩合の内訳", "Commission details"), href: "/commissions" }}>

@@ -14,7 +14,7 @@ export function Sidebar({
   userName,
   avatarUrl,
   isAdmin = false,
-  isOwner = false,
+  canContracts = false,
   canReceipt = false,
   viewAs,
   mobile = false,
@@ -23,7 +23,7 @@ export function Sidebar({
   userName?: string;
   avatarUrl?: string;
   isAdmin?:  boolean;
-  isOwner?:  boolean;
+  canContracts?:  boolean;
   canReceipt?: boolean;
   viewAs?:   ViewAsInfo;
   mobile?:   boolean;
@@ -65,7 +65,7 @@ export function Sidebar({
 
       <nav className="flex-1 overflow-y-auto">
         {/* 目的ごとのまとまりに見出しを付ける（2026-11-12） */}
-        {visibleNavGroups(isAdmin, isOwner, canReceipt).map((group) => {
+        {visibleNavGroups(isAdmin, canContracts, canReceipt).map((group) => {
           const list = (
               <ul>
                 {group.items.map((node) => {

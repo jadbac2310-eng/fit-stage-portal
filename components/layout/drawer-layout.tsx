@@ -12,7 +12,7 @@ export function DrawerLayout({
   userName,
   avatarUrl,
   isAdmin = false,
-  isOwner = false,
+  canContracts = false,
   canReceipt = false,
   todayLabel,
   viewAs,
@@ -21,7 +21,7 @@ export function DrawerLayout({
   userName?: string;
   avatarUrl?: string;
   isAdmin?:  boolean;
-  isOwner?:  boolean;
+  canContracts?:  boolean;
   canReceipt?: boolean;
   todayLabel?: string;
   viewAs?: ViewAsInfo;
@@ -42,7 +42,7 @@ export function DrawerLayout({
       </Suspense>
 
       {/* デスクトップ: 常時表示サイドバー */}
-      <Sidebar userName={userName} avatarUrl={avatarUrl} isAdmin={isAdmin} isOwner={isOwner} canReceipt={canReceipt} viewAs={viewAs} />
+      <Sidebar userName={userName} avatarUrl={avatarUrl} isAdmin={isAdmin} canContracts={canContracts} canReceipt={canReceipt} viewAs={viewAs} />
 
       {/* モバイル: ドロワー背景 */}
       <div
@@ -64,7 +64,7 @@ export function DrawerLayout({
           userName={userName}
           avatarUrl={avatarUrl}
           isAdmin={isAdmin}
-          isOwner={isOwner}
+          canContracts={canContracts}
           canReceipt={canReceipt}
           viewAs={viewAs}
           mobile
