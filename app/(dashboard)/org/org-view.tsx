@@ -5,20 +5,31 @@ import Link from "next/link";
 import { cn } from "@/lib/cn";
 import { PageTitle } from "@/components/ui/page-title";
 import { useLang, useT } from "@/components/i18n/lang-provider";
+import type { OrgContact } from "@/lib/org-contact-types";
+import { ContactSheet } from "./contact-sheet";
 import { ORG_AREAS, type OrgChart, type OrgPerson, type OrgTeam } from "@/lib/org-chart";
 
 /**
  * 組織図の画面（2027-01-02）。上の濃紺の所＝代表から2つのチームへの枝、下＝チームごとのエリア別の顔ぶれ。
  * 上の札でエリアを選ぶと、その人だけが残る（両方のチームから）。
  */
-export function OrgView({ chart, meId, canEdit }: { chart: OrgChart; meId?: string; canEdit: boolean }) {
+export function OrgView({ chart, meId, canEdit, contacts }: {
+  chart: OrgChart; meId?: string; canEdit: boolean;
+  /** 管理者と受付の担当（サム・野口）にだけ渡ってくる。無ければ、押しても何も起きない（ボタンにしない） */
+  contacts?: Record<string, OrgContact>;
+}) {
   const t = useT();
   const lang = useLang();
   const [area, setArea] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const open = contacts ? setOpenId : undefined;
   const areas = ORG_AREAS.filter((a) => chart.areaKeys.includes(a.key));
   const picked = areas.find((a) => a.key === area);
   const inArea = (key: string) =>
     new Set([chart.global, chart.japan].flatMap((x) => x.areas.find((a) => a.key === key)?.people ?? []).map((p) => p.id)).size;
+  const opened = openId
+    ? [chart.owner, chart.global.lead, chart.japan.lead, ...chart.hq, ...[chart.global, chart.japan].flatMap((x) => [...x.areas.flatMap((a) => a.people), ...x.noArea])].find((p) => p?.id === openId)
+    : undefined;
   const noArea = [...chart.global.noArea, ...chart.japan.noArea];
 
   return (
@@ -29,9 +40,11 @@ export function OrgView({ chart, meId, canEdit }: { chart: OrgChart; meId?: stri
       <div className="bg-navy-900 text-white pt-6 border-t-4 border-gold-500">
         {chart.owner && (
           <div className="flex flex-col items-center">
-            <Face p={chart.owner} size="xl" me={chart.owner.id === meId} />
-            <p className="mt-2 text-[11px] tracking-[0.2em] text-gold-200">{t("代表", "FOUNDER")}</p>
-            <p className="text-lg font-bold leading-tight">{lang === "en" ? chart.owner.en : chart.owner.ja}</p>
+            <Tap id={chart.owner.id} open={open} className="flex flex-col items-center">
+              <Face p={chart.owner} size="xl" me={chart.owner.id === meId} />
+              <span className="block mt-2 text-[11px] tracking-[0.2em] text-gold-200">{t("代表", "FOUNDER")}</span>
+              <span className="block text-lg font-bold leading-tight">{lang === "en" ? chart.owner.en : chart.owner.ja}</span>
+            </Tap>
           </div>
         )}
         {/* 縦の線。途中から本部の枝が右へ出る */}
@@ -43,13 +56,13 @@ export function OrgView({ chart, meId, canEdit }: { chart: OrgChart; meId?: stri
                 <span aria-hidden className="w-4 sm:w-10 h-px bg-gold-500 flex-shrink-0" />
                 <div className="min-w-0 mr-2 border border-white/25 px-2.5 py-2 sm:flex sm:gap-5 space-y-1.5 sm:space-y-0">
                   {chart.hq.map((p) => (
-                    <div key={p.id} className="flex items-center gap-2 min-w-0">
+                    <Tap key={p.id} id={p.id} open={open} className="flex items-center gap-2 min-w-0 text-left">
                       <Face p={p} size="xs" me={p.id === meId} />
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold leading-tight break-keep">{lang === "en" ? p.en : p.ja}</p>
-                        <p className="text-[10px] text-white/70 leading-tight">{lang === "en" ? p.noteEn : p.note}</p>
-                      </div>
-                    </div>
+                      <span className="block min-w-0">
+                        <span className="block text-xs font-bold leading-tight break-keep">{lang === "en" ? p.en : p.ja}</span>
+                        <span className="block text-[10px] text-white/70 leading-tight">{lang === "en" ? p.noteEn : p.note}</span>
+                      </span>
+                    </Tap>
                   ))}
                 </div>
               </>
@@ -59,10 +72,16 @@ export function OrgView({ chart, meId, canEdit }: { chart: OrgChart; meId?: stri
         </div>
         <div className="grid grid-cols-2 relative">
           <span aria-hidden className="absolute top-0 left-1/4 right-1/4 h-px bg-gold-500" />
-          <LeadCard team={chart.global} title={t("グローバルチーム", "Global Team")} role={t("統括", "Head of team")} me={meId} />
-          <LeadCard team={chart.japan} title={t("日本語チーム", "Japanese Team")} role={t("受付・お客さま担当", "Reception & client care")} me={meId} />
+          <LeadCard team={chart.global} title={t("グローバルチーム", "Global Team")} role={t("統括", "Head of team")} me={meId} open={open} />
+          <LeadCard team={chart.japan} title={t("日本語チーム", "Japanese Team")} role={t("受付・お客さま担当", "Reception & client care")} me={meId} open={open} />
         </div>
       </div>
+
+      {open && (
+        <p className="bg-gold-50 border-x border-b border-[var(--portal-line)] px-3 py-2 text-xs text-gray-700">
+          {t("名前か写真を押すと、LINE・電話・メールが出ます（管理者・サム・あいみさんだけに見えます）。", "Tap a name or photo for LINE, phone and email. Only admins, Sam and Aimi can see this.")}
+        </p>
+      )}
 
       {/* エリアの札 */}
       <div className="bg-white border-x border-b border-[var(--portal-line)] px-3 py-3">
@@ -79,8 +98,8 @@ export function OrgView({ chart, meId, canEdit }: { chart: OrgChart; meId?: stri
 
       {/* チームごとのエリア別 */}
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2 items-start">
-        <TeamPanel team={chart.global} title={t("グローバルチーム", "Global Team")} sub={t("英語などで教えるトレーナー", "Trainers who coach in English and more")} area={area} meId={meId} />
-        <TeamPanel team={chart.japan} title={t("日本語チーム", "Japanese Team")} sub={t("日本語で教えるトレーナー", "Trainers who coach in Japanese")} area={area} meId={meId} />
+        <TeamPanel team={chart.global} title={t("グローバルチーム", "Global Team")} sub={t("英語などで教えるトレーナー", "Trainers who coach in English and more")} area={area} meId={meId} open={open} />
+        <TeamPanel team={chart.japan} title={t("日本語チーム", "Japanese Team")} sub={t("日本語で教えるトレーナー", "Trainers who coach in Japanese")} area={area} meId={meId} open={open} />
       </div>
 
       {canEdit && (
@@ -90,11 +109,27 @@ export function OrgView({ chart, meId, canEdit }: { chart: OrgChart; meId?: stri
           {" "}<Link href="/master/members" className="text-blue-600 underline underline-offset-2">{t("トレーナー・スタッフを開く", "Open Trainers & staff")}</Link>
         </p>
       )}
+
+      {opened && contacts && (
+        <ContactSheet
+          key={opened.id} person={opened} contact={contacts[opened.id]} onClose={() => setOpenId(null)}
+          face={<Face p={opened} size="lg" />}
+        />
+      )}
     </div>
   );
 }
 
-function LeadCard({ team, title, role, me }: { team: OrgTeam; title: string; role: string; me?: string }) {
+type Open = ((id: string) => void) | undefined;
+
+/** 連絡先を見られる人にだけ、押せるボタンにする */
+function Tap({ id, open, className, children }: { id: string; open: Open; className: string; children: React.ReactNode }) {
+  return open
+    ? <button type="button" aria-haspopup="dialog" onClick={() => open(id)} className={cn(className, "transition active:opacity-60 hover:opacity-80")}>{children}</button>
+    : <div className={className}>{children}</div>;
+}
+
+function LeadCard({ team, title, role, me, open }: { team: OrgTeam; title: string; role: string; me?: string; open: Open }) {
   const t = useT();
   const lang = useLang();
   return (
@@ -102,18 +137,18 @@ function LeadCard({ team, title, role, me }: { team: OrgTeam; title: string; rol
       <span aria-hidden className="w-px h-5 bg-gold-500" />
       <p className="bg-gold-500 text-navy-900 whitespace-nowrap text-[11px] sm:text-sm font-bold px-2.5 sm:px-3 py-1 mb-3">{title}</p>
       {team.lead && (
-        <>
+        <Tap id={team.lead.id} open={open} className="flex flex-col items-center">
           <Face p={team.lead} size="lg" me={team.lead.id === me} />
-          <p className="mt-2 text-[11px] text-gold-200 leading-tight">{role}</p>
-          <p className="text-base font-bold leading-tight mt-0.5">{lang === "en" ? team.lead.en : team.lead.ja}</p>
-        </>
+          <span className="block mt-2 text-[11px] text-gold-200 leading-tight">{role}</span>
+          <span className="block text-base font-bold leading-tight mt-0.5">{lang === "en" ? team.lead.en : team.lead.ja}</span>
+        </Tap>
       )}
       <p className="mt-1.5 text-xs text-white/80">{t(`トレーナー ${team.count}名`, `${team.count} trainers`)}</p>
     </div>
   );
 }
 
-function TeamPanel({ team, title, sub, area, meId }: { team: OrgTeam; title: string; sub: string; area: string | null; meId?: string }) {
+function TeamPanel({ team, title, sub, area, meId, open }: { team: OrgTeam; title: string; sub: string; area: string | null; meId?: string; open: Open }) {
   const t = useT();
   const lang = useLang();
   const rows = team.areas.filter((a) => !area || a.key === area);
@@ -126,15 +161,15 @@ function TeamPanel({ team, title, sub, area, meId }: { team: OrgTeam; title: str
       </div>
       {rows.map((a) => {
         const def = ORG_AREAS.find((x) => x.key === a.key);
-        return <AreaRow key={a.key} label={(lang === "en" ? def?.en : def?.ja) ?? ""} people={a.people} meId={meId} />;
+        return <AreaRow key={a.key} label={(lang === "en" ? def?.en : def?.ja) ?? ""} people={a.people} meId={meId} open={open} />;
       })}
-      {!area && team.noArea.length > 0 && <AreaRow label={t("未登録", "No area yet")} people={team.noArea} meId={meId} muted />}
+      {!area && team.noArea.length > 0 && <AreaRow label={t("未登録", "No area yet")} people={team.noArea} meId={meId} open={open} muted />}
       {rows.length === 0 && area && <p className="px-3 py-5 text-sm text-gray-500 text-center">{t("このエリアのトレーナーは、まだいません", "No trainer in this area yet")}</p>}
     </section>
   );
 }
 
-function AreaRow({ label, people, meId, muted }: { label: string; people: OrgPerson[]; meId?: string; muted?: boolean }) {
+function AreaRow({ label, people, meId, muted, open }: { label: string; people: OrgPerson[]; meId?: string; muted?: boolean; open: Open }) {
   const t = useT();
   const lang = useLang();
   return (
@@ -145,13 +180,15 @@ function AreaRow({ label, people, meId, muted }: { label: string; people: OrgPer
       </div>
       <ul className="flex-1 min-w-0 grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-x-2 gap-y-3 px-2.5 py-3">
         {people.map((p) => (
-          <li key={p.id} className="flex items-center gap-2 min-w-0">
-            <Face p={p} size="md" me={p.id === meId} />
-            <div className="min-w-0">
-              <p className="text-[13px] font-bold text-gray-900 leading-tight break-keep">{lang === "en" ? p.en : p.ja}</p>
-              {(p.note || p.noteEn) && <p className="text-[10px] text-gray-500 leading-tight mt-0.5 break-keep">{lang === "en" ? p.noteEn : p.note}</p>}
-              {p.extra && <p className="inline-block mt-0.5 whitespace-nowrap text-[10px] leading-tight px-1 py-px bg-gold-50 text-gold-600 border border-gold-200">{t("兼任", "Both teams")}</p>}
-            </div>
+          <li key={p.id} className="min-w-0 flex items-center">
+            <Tap id={p.id} open={open} className="w-full flex items-center gap-2 min-w-0 text-left">
+              <Face p={p} size="md" me={p.id === meId} />
+              <span className="block min-w-0">
+                <span className={cn("block text-[13px] font-bold text-gray-900 leading-tight break-keep", open && "underline decoration-gold-500 decoration-1 underline-offset-4")}>{lang === "en" ? p.en : p.ja}</span>
+                {(p.note || p.noteEn) && <span className="block text-[10px] text-gray-500 leading-tight mt-0.5 break-keep">{lang === "en" ? p.noteEn : p.note}</span>}
+                {p.extra && <span className="inline-block mt-0.5 whitespace-nowrap text-[10px] leading-tight px-1 py-px bg-gold-50 text-gold-600 border border-gold-200">{t("兼任", "Both teams")}</span>}
+              </span>
+            </Tap>
           </li>
         ))}
       </ul>
