@@ -258,7 +258,7 @@ export async function sendInvoiceEmailAction(
 }
 
 /**
- * 請求書の「完了」の印を付ける／外す（請求先×対象月。FCT分は "fct"）。管理者だけ。
+ * 請求書を「送った」の印を付ける／外す（請求先×対象月。FCT分は "fct" ＝明細を確かめた印）。管理者だけ。
  * 失敗の理由は文字で返す（投げると本番では伏せられて、押しても何も起きないように見えるため）。
  */
 export async function setInvoiceDoneAction(
@@ -273,7 +273,7 @@ export async function setInvoiceDoneAction(
   }
   await logActivity({
     action: "update", entityType: "invoice", entityId: billKey === FCT_BILL_KEY ? undefined : billKey,
-    summary: `請求書 ${month}：${label} を${done ? "完了にした" : "完了から戻した"}`,
+    summary: `請求書 ${month}：${label} の${billKey === FCT_BILL_KEY ? "確かめた" : "送った"}印を${done ? "付けた" : "外した"}`,
   });
   revalidatePath("/invoices");
   return { ok: true };

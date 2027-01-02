@@ -104,7 +104,7 @@ export default async function InvoicePrintPage({
           </ul>
         </div>
       )}
-      <p className="text-xs text-gray-400 mb-4">下はプレビューです。「メール文」で件名・本文を作ってPDFと一緒に送れます。LINEのお客さまは「LINEで送る」。</p>
+      <p className="text-xs text-gray-400 mb-4">下が請求書です。上のボタンで送れます（メールはPDFが自動で付きます）。LINEで送ったときは、一覧に戻って「もう送った」を押してください。</p>
 
       {/* 請求書本体 */}
       <div className="bg-white rounded-2xl border border-gray-200 p-6 md:p-10 print:border-0 print:p-0 print:rounded-none">

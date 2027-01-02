@@ -4,10 +4,11 @@ import type { BillerPayState } from "@/lib/receivables-load";
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FileText, ChevronRight, AlertTriangle, Check } from "lucide-react";
+import { FileText, ChevronRight, AlertTriangle, Check, Wallet } from "lucide-react";
 import type { CustomerInvoice, FctSummary } from "@/lib/invoices";
 import { WITHHOLDING_RATE } from "@/lib/fct-types";
 import { formatSentAt } from "@/lib/invoice-mail-types";
+import { invoiceStep, type InvoiceStep } from "@/lib/invoice-step";
 import { PageTitle } from "@/components/ui/page-title";
 import { setInvoiceDoneAction } from "./actions";
 
@@ -41,9 +42,9 @@ export function InvoicesClient({
 }: {
   /** 請求先ごとの入金のようす（入金の画面と同じ数え方） */
   payStates?: Record<string, BillerPayState>;
-  /** 完了の印（請求先の顧客ID・"fct" → 付けた時刻） */
+  /** 「送った」の印（請求先の顧客ID → 付けた時刻）。"fct" は FCT の明細と確かめた印 */
   done?: Record<string, string>;
-  /** 完了の印を残す表があるか（SQL未反映なら false） */
+  /** 印を残す表があるか（SQL未反映なら false） */
   doneReady?: boolean;
   /** 請求先ごとの、いちばん新しいメール送信の記録（いつ・どこへ） */
   lastMail?: Record<string, { at: string; to: string; pending: boolean }>;
@@ -61,17 +62,26 @@ export function InvoicesClient({
   const [doneError, setDoneError] = useState("");
   const [, startTransition] = useTransition();
   const isDone = (key: string) => localDone[key] ?? !!done[key];
-  const doneCount = invoices.filter((inv) => isDone(inv.customerId)).length;
+  const stepOf = (inv: CustomerInvoice): InvoiceStep => {
+    const mail = lastMail[inv.customerId];
+    return invoiceStep({
+      total: inv.total, pay: payStates[inv.customerId],
+      marked: isDone(inv.customerId), mailed: !!mail && !mail.pending,
+    });
+  };
 
   function toggleDone(key: string, label: string) {
     if (!doneReady) {
-      setDoneError("完了の印を残す表がまだありません。SQL（20261125000001_invoice_done.sql）を Supabase で流してください");
+      setDoneError("印を残す表がまだありません。SQL（20261125000001_invoice_done.sql）を Supabase で流してください");
       return;
     }
     const next = !isDone(key);
     // 押し間違いを防ぐため、付けるときも外すときも一度確かめる（2026-11-30 尚樹）
     const monthLabel = `${Number(month.split("-")[1])}月分`;
-    if (!window.confirm(next ? `${label}の${monthLabel}の請求書を「完了」にしますか？` : `${label}の${monthLabel}の「完了」を外しますか？`)) return;
+    const word = key === FCT_KEY ? "確かめた" : "送った";
+    if (!window.confirm(next
+      ? `${label}の${monthLabel}を「${word}」にしますか？`
+      : `${label}の${monthLabel}の「${word}」の印を外しますか？`)) return;
     setLocalDone((m) => ({ ...m, [key]: next }));
     setDoneError("");
     startTransition(async () => {
@@ -88,13 +98,22 @@ export function InvoicesClient({
   // FCT分。請求書は出さないが、FCTから届く明細と突き合わせられるように件数と合計を出す
   const fctBox = fct && fct.rows.length > 0 && (
         <div className="mb-5 rounded-2xl border border-gray-200 bg-white p-4">
-          <div className="flex items-center gap-2">
-            <p className="text-sm font-bold text-gray-800">FCT分</p>
-            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-700">請求書なし</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-sm font-bold text-gray-800 whitespace-nowrap">FCT分</p>
+            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-700 whitespace-nowrap">請求書なし</span>
             <span className="ml-auto text-sm text-gray-500">
               {fct.count}件 ・ <span className="font-bold text-gray-800">{yen(fct.total)}</span>
             </span>
-            <DoneButton done={isDone(FCT_KEY)} onClick={() => toggleDone(FCT_KEY, "FCT分")} />
+            <button
+              type="button"
+              onClick={() => toggleDone(FCT_KEY, "FCT分")}
+              aria-pressed={isDone(FCT_KEY)}
+              className={`flex w-full sm:w-auto items-center justify-center gap-1 rounded-lg border px-2.5 py-2 text-xs font-bold transition ${
+                isDone(FCT_KEY) ? "bg-green-600 border-green-600 text-white" : "bg-white border-gray-300 text-gray-600 hover:border-green-500"
+              }`}
+            >
+              <Check size={13} /> {isDone(FCT_KEY) ? "確かめた" : "明細を確かめた"}
+            </button>
           </div>
           <p className="text-xs text-gray-400 mt-1">
             FCT経由のお客さま。請求書は出さず、FCTからまとめて入ります。会場代はかかりません。
@@ -132,14 +151,28 @@ export function InvoicesClient({
           </p>
         </div>
       );
-  // 完了していない請求先を上に。同じ側どうしは今までの並びのまま（並べ替えは押したその場で効く）
-  const sortedInvoices = [...invoices].sort((a, b) => Number(isDone(a.customerId)) - Number(isDone(b.customerId)));
+  // いまどこまで進んだかで3つに分ける（送る → 入金待ち → 終わり）。分けた中は今までの並びのまま
+  const groups: Record<InvoiceStep, CustomerInvoice[]> = { send: [], wait: [], done: [] };
+  for (const inv of invoices) groups[stepOf(inv)].push(inv);
+  const card = (inv: CustomerInvoice, step: InvoiceStep) => (
+    <InvoiceCard
+      key={inv.customerId}
+      inv={inv}
+      step={step}
+      month={month}
+      mail={lastMail[inv.customerId]}
+      pay={payStates[inv.customerId]}
+      marked={isDone(inv.customerId)}
+      markedAt={done[inv.customerId]}
+      onToggle={() => toggleDone(inv.customerId, inv.customerName)}
+    />
+  );
 
   return (
     <div className="p-4 md:p-6 max-w-3xl mx-auto">
       <PageTitle
         title="請求書"
-        sub="お客さまごとに、月の請求書を作って送ります。入金の記録と領収書は「入金」の画面です"
+        sub="送る → 入金を待つ → 終わり、の順に分けて出します。入金を記録すると、自動で「終わり」に移ります"
       />
 
       <div className="flex items-center gap-3 mb-5">
@@ -153,11 +186,6 @@ export function InvoicesClient({
         </select>
         <span className="text-sm text-gray-500 ml-auto text-right">
           {invoices.length}件 ・ 合計 <span className="font-bold text-gray-800">{yen(grandTotal)}</span>
-          {invoices.length > 0 && (
-            <span className="block text-xs">
-              完了 <span className={`font-bold ${doneCount === invoices.length ? "text-green-700" : "text-gray-800"}`}>{doneCount}</span> / {invoices.length}
-            </span>
-          )}
         </span>
       </div>
 
@@ -192,7 +220,6 @@ export function InvoicesClient({
         </div>
       )}
 
-      {/* 完了していないものを上に（2026-12-02 尚樹「完了してないのをどんどん上に上げていって」）。FCT分も、完了したら一覧の下へ回す */}
       {!isDone(FCT_KEY) && fctBox}
 
       {invoices.length === 0 ? (
@@ -202,44 +229,27 @@ export function InvoicesClient({
           <p className="text-xs text-gray-400 mt-1">月額プラン・回数券の購入や都度レッスンがあると表示されます</p>
         </div>
       ) : (
-        <div className="space-y-2">
-          {sortedInvoices.map((inv) => {
-            const d = isDone(inv.customerId);
-            return (
-            <div
-              key={inv.customerId}
-              className={`flex items-center gap-2 rounded-2xl border p-2 pr-3 transition ${d ? "bg-gray-50 border-gray-200" : "bg-white border-gray-200 hover:border-blue-300"}`}
-            >
-            <Link
-              href={`/invoices/print?customer=${inv.customerId}&month=${month}`}
-              className="flex flex-1 min-w-0 items-center gap-3 p-2 group"
-            >
-              <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${d ? "bg-green-100" : "bg-blue-100"}`}>
-                {d ? <Check size={18} className="text-green-700" /> : <FileText size={18} className="text-blue-600" />}
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className={`font-semibold text-sm truncate ${d ? "text-gray-500" : "text-gray-900"}`}>{inv.customerName}</p>
-                <p className="text-xs text-gray-400 mt-0.5">
-                  {inv.lines.length}明細
-                  {/* スマホは名前を切らないよう、金額を名前の下に出す */}
-                  <span className={`sm:hidden ml-2 text-sm font-bold ${d ? "text-gray-500" : "text-gray-800"}`}>{yen(inv.total)}</span>
-                </p>
-                {lastMail[inv.customerId] && (
-                  <p className={`text-[11px] mt-0.5 truncate ${lastMail[inv.customerId].pending ? "text-amber-700" : "text-green-700"}`}>
-                    {lastMail[inv.customerId].pending ? "送信を確かめてください " : "メール送信 "}
-                    <span className="font-semibold tabular-nums">{formatSentAt(lastMail[inv.customerId].at)}</span>
-                    <span className="text-gray-400"> → {lastMail[inv.customerId].to}</span>
-                  </p>
-                )}
-              </div>
-              <p className={`hidden sm:block text-base font-bold ${d ? "text-gray-500" : "text-gray-800"}`}>{yen(inv.total)}</p>
-              <ChevronRight size={16} className="hidden sm:block text-gray-400 group-hover:text-blue-500 transition flex-shrink-0" />
-            </Link>
-            {inv.total > 0 && payStates[inv.customerId] && <PayBadge state={payStates[inv.customerId]} month={month} />}
-            <DoneButton done={d} onClick={() => toggleDone(inv.customerId, inv.customerName)} />
-            </div>
-            );
-          })}
+        <div className="space-y-6">
+          <section>
+            <StepHead no="1" title="これから送る" count={groups.send.length} tone="bg-red-600" note="まだ請求書を送っていない、入金もまだの方" />
+            {groups.send.length === 0
+              ? <p className="px-1 py-2 text-xs text-gray-500">ありません</p>
+              : <div className="space-y-2">{groups.send.map((inv) => card(inv, "send"))}</div>}
+          </section>
+          <section>
+            <StepHead no="2" title="入金待ち" count={groups.wait.length} tone="bg-blue-800" note="請求書は送った方。入金があったら「入金を記録する」を押してください" />
+            {groups.wait.length === 0
+              ? <p className="px-1 py-2 text-xs text-gray-500">ありません</p>
+              : <div className="space-y-2">{groups.wait.map((inv) => card(inv, "wait"))}</div>}
+          </section>
+          {groups.done.length > 0 && (
+            <details className="group/done">
+              <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                <StepHead no="3" title="終わり（入金済み）" count={groups.done.length} tone="bg-green-700" note="もう何もしなくて大丈夫です。押すと開きます" chevron />
+              </summary>
+              <div className="space-y-2">{groups.done.map((inv) => card(inv, "done"))}</div>
+            </details>
+          )}
         </div>
       )}
 
@@ -248,34 +258,81 @@ export function InvoicesClient({
   );
 }
 
-/** 入金のようす。押すと入金の画面（記録と領収書はそこ）へ */
-function PayBadge({ state, month }: { state: BillerPayState; month: string }) {
-  const look = state === "paid"
-    ? { text: "入金済み", cls: "bg-green-50 border-green-200 text-green-700" }
-    : state === "partial"
-      ? { text: "一部入金", cls: "bg-amber-50 border-amber-200 text-amber-700" }
-      : { text: "未入金", cls: "bg-white border-gray-300 text-gray-500" };
+/** まとまりの見出し（番号・名前・人数・どういう人か） */
+function StepHead({ no, title, count, tone, note, chevron }: {
+  no: string; title: string; count: number; tone: string; note: string; chevron?: boolean;
+}) {
   return (
-    <Link href={`/admin/payments?month=${month}`} className={`flex-shrink-0 rounded-lg border px-2 py-1.5 text-[11px] font-bold whitespace-nowrap ${look.cls}`}>
-      {look.text}
-    </Link>
+    <div className="mb-2 border-b-2 border-blue-900 pb-1.5">
+      <div className="flex items-center gap-2">
+        <span className={`flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full text-xs font-bold text-white ${tone}`}>{no}</span>
+        <h2 className="text-base font-bold text-gray-900">{title}</h2>
+        <span className="text-sm font-bold text-gray-600">{count}件</span>
+        {chevron && <ChevronRight size={18} className="ml-auto text-gray-500 transition-transform group-open/done:rotate-90" />}
+      </div>
+      <p className="mt-0.5 text-xs text-gray-500">{note}</p>
+    </div>
   );
 }
 
-/** 完了の印のボタン（押すたびに 完了 ⇔ 未） */
-function DoneButton({ done, onClick }: { done: boolean; onClick: () => void }) {
+const MAIN_BTN = "inline-flex items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2.5 text-sm font-bold text-white transition hover:bg-blue-700";
+const SUB_BTN = "inline-flex items-center justify-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm font-semibold text-gray-700 transition hover:bg-gray-50";
+
+/** 請求先1件。押す所は全部、何が起きるかを字で書いたボタンにする（2027-01-02 尚樹「請求書押すのは文字ないし」） */
+function InvoiceCard({ inv, step, month, mail, pay, marked, markedAt, onToggle }: {
+  inv: CustomerInvoice;
+  step: InvoiceStep;
+  month: string;
+  mail?: { at: string; to: string; pending: boolean };
+  pay?: BillerPayState;
+  marked: boolean;
+  markedAt?: string;
+  onToggle: () => void;
+}) {
+  const printHref = `/invoices/print?customer=${inv.customerId}&month=${month}`;
+  const payHref = `/admin/payments?month=${month}`;
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={done}
-      className={`flex-shrink-0 flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition ${
-        done
-          ? "bg-green-600 border-green-600 text-white"
-          : "bg-white border-gray-300 text-gray-500 hover:border-green-500 hover:text-green-700"
-      }`}
-    >
-      <Check size={13} /> 完了
-    </button>
+    <div className="rounded-xl border border-gray-300 bg-white p-3">
+      <div className="flex items-start justify-between gap-3">
+        <p className="min-w-0 text-sm font-bold text-gray-900 [overflow-wrap:anywhere]">{inv.customerName}</p>
+        <p className="flex-shrink-0 text-base font-bold tabular-nums text-gray-900">{yen(inv.total)}</p>
+      </div>
+      <div className="mt-0.5 space-y-0.5 text-xs">
+        {mail && (
+          <p className={`[overflow-wrap:anywhere] ${mail.pending ? "text-amber-700" : "text-gray-600"}`}>
+            {mail.pending
+              ? <>{formatSentAt(mail.at)} のメールが届いたか分かりません。Gmail の「送信済み」を見てください</>
+              : <>{formatSentAt(mail.at)} にメールで送信 → {mail.to}</>}
+          </p>
+        )}
+        {marked && step !== "done" && (
+          <p className="text-gray-600">
+            {markedAt ? `${formatSentAt(markedAt)} に「送った」の印` : "「送った」の印あり"}
+            <button type="button" onClick={onToggle} className="ml-2 py-1 text-gray-500 underline">印を外す</button>
+          </p>
+        )}
+        {pay === "partial" && <p className="font-semibold text-amber-700">一部だけ入金済み</p>}
+      </div>
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        {step === "send" && (
+          <>
+            <Link href={printHref} className={MAIN_BTN}><FileText size={15} /> 請求書を送る</Link>
+            <button type="button" onClick={onToggle} className={SUB_BTN}><Check size={15} /> もう送った</button>
+          </>
+        )}
+        {step === "wait" && (
+          <>
+            <Link href={payHref} className={MAIN_BTN}><Wallet size={15} /> 入金を記録する</Link>
+            <Link href={printHref} className={SUB_BTN}><FileText size={15} /> 請求書を見る</Link>
+          </>
+        )}
+        {step === "done" && (
+          <>
+            <Link href={printHref} className={SUB_BTN}><FileText size={15} /> 請求書を見る</Link>
+            <Link href={payHref} className={SUB_BTN}><Wallet size={15} /> 入金・領収書</Link>
+          </>
+        )}
+      </div>
+    </div>
   );
 }

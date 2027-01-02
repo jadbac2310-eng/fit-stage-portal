@@ -9,7 +9,7 @@ import { createInvoiceShareAction, createInvoiceEmailAction, sendInvoiceEmailAct
 /**
  * 請求書の送付。
  * - 「LINEで送る」= 内訳＋金額＋お振込先の文面を作り、共有シート/コピーで公式LINEに貼って送る。
- * - 「メール文」= 件名・本文を作る。iPhoneなら「PDFと本文を共有」でメールアプリに両方渡せる。
+ * - 「メールで送る」= 件名・本文を作る。iPhoneなら「PDFと本文を共有」でメールアプリに両方渡せる。
  * - 「共有」「PDF」= 従来どおり請求書PDFを共有/保存。
  */
 export function InvoiceActions({
@@ -228,7 +228,7 @@ export function InvoiceActions({
           disabled={busy !== null}
           className="inline-flex items-center justify-center gap-2 whitespace-nowrap bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white font-semibold px-4 py-2.5 rounded-xl text-sm transition"
         >
-          {busy === "mail" ? <Spinner size={16} /> : <Mail size={16} />} メール文
+          {busy === "mail" ? <Spinner size={16} /> : <Mail size={16} />} メールで送る
         </button>
         <button
           onClick={handleShare}
@@ -248,9 +248,9 @@ export function InvoiceActions({
 
       {mail !== null && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-4" onClick={() => setMail(null)}>
-          <div className="bg-white rounded-2xl w-full max-w-md p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
+          <div className="bg-white rounded-2xl w-full max-w-md max-h-[88dvh] overflow-y-auto p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-3">
-              <h3 className="text-base font-bold text-gray-900">メールで送る文面</h3>
+              <h3 className="text-base font-bold text-gray-900">メールで送る</h3>
               <button onClick={() => setMail(null)} className="p-1 text-gray-400 hover:text-gray-700 rounded-lg"><X size={18} /></button>
             </div>
             {sent ? (
@@ -260,8 +260,8 @@ export function InvoiceActions({
             ) : (
               <p className="text-xs text-gray-500 mb-2">
                 {mail.canSend
-                  ? `「Gmailから送信」で、${(mail.froms.find((f) => f.account === fromAccount) ?? mail.froms[0])?.address} から請求書PDFを添付して送ります。`
-                  : "Gmail の送信設定がまだ無いので、「Gmailで開く」か「PDFと本文を共有」で送ってください。"}
+                  ? "宛先と本文を確かめて「送信する」を押してください。請求書のPDFは自動で付きます。"
+                  : "Gmail の送信設定がまだ無いので、「PDFと本文を共有」か、下の「ほかの送り方」で送ってください。"}
               </p>
             )}
             {!sent && mail.froms.length > 1 && (
@@ -319,7 +319,7 @@ export function InvoiceActions({
                   disabled={busy !== null || !!sent}
                   className="flex-1 inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white font-semibold px-4 py-2.5 rounded-xl text-sm transition"
                 >
-                  {busy === "mailshare" ? <Spinner size={16} /> : <Send size={16} />} {sent ? "送信済み" : "Gmailから送信（PDF添付）"}
+                  {busy === "mailshare" ? <Spinner size={16} /> : <Send size={16} />} {sent ? "送信済み" : "送信する"}
                 </button>
               ) : (
                 <button
@@ -334,23 +334,27 @@ export function InvoiceActions({
                 onClick={() => copyMail("body")}
                 className="inline-flex items-center justify-center gap-2 border border-gray-300 text-gray-700 hover:bg-gray-50 font-semibold px-4 py-2.5 rounded-xl text-sm transition"
               >
-                {mailCopied === "body" ? <Check size={16} className="text-green-600" /> : <Copy size={16} />} 本文
+                {mailCopied === "body" ? <Check size={16} className="text-green-600" /> : <Copy size={16} />} 本文をコピー
               </button>
             </div>
-            <div className="flex justify-center gap-4 mt-3 text-xs">
-              <a href={gmailHref()} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">Gmailで開く（PDFは手で添付）</a>
-              {mail.canSend && (
-                <button onClick={shareMailWithPdf} disabled={busy !== null} className="text-blue-600 hover:underline">PDFと本文を共有</button>
-              )}
-              <a href={mailtoHref()} className="text-gray-500 hover:underline">メールアプリ</a>
-            </div>
+            {/* ふだんは使わない送り方はたたんでおく（2027-01-02） */}
+            <details className="mt-3 text-sm">
+              <summary className="cursor-pointer text-center text-xs text-gray-500">ほかの送り方</summary>
+              <div className="mt-2 grid gap-2">
+                {mail.canSend && (
+                  <button onClick={shareMailWithPdf} disabled={busy !== null} className="rounded-lg border border-gray-300 px-3 py-2 text-gray-700">スマホのアプリを選んで送る（PDF付き）</button>
+                )}
+                <a href={gmailHref()} target="_blank" rel="noopener noreferrer" className="rounded-lg border border-gray-300 px-3 py-2 text-center text-gray-700">Gmailを開いて送る（PDFは自分で付ける）</a>
+                <a href={mailtoHref()} className="rounded-lg border border-gray-300 px-3 py-2 text-center text-gray-700">メールアプリを開いて送る（PDFは自分で付ける）</a>
+              </div>
+            </details>
           </div>
         </div>
       )}
 
       {message !== null && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-4" onClick={() => setMessage(null)}>
-          <div className="bg-white rounded-2xl w-full max-w-md p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
+          <div className="bg-white rounded-2xl w-full max-w-md max-h-[88dvh] overflow-y-auto p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-base font-bold text-gray-900">LINEで送る文面</h3>
               <button onClick={() => setMessage(null)} className="p-1 text-gray-400 hover:text-gray-700 rounded-lg"><X size={18} /></button>
