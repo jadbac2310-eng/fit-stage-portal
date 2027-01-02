@@ -3,8 +3,10 @@
 import { useState } from "react";
 import { Download, Share2 } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
+import { useIsIos } from "@/lib/use-ios";
 
 export function StatementActions({ pdfHref, filename }: { pdfHref: string; filename: string }) {
+  const ios = useIsIos();
   const [busy, setBusy] = useState<"share" | "download" | null>(null);
 
   async function fetchFile(): Promise<File> {
@@ -61,15 +63,18 @@ export function StatementActions({ pdfHref, filename }: { pdfHref: string; filen
         disabled={busy !== null}
         className="inline-flex items-center gap-2 border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:opacity-50 font-semibold px-3.5 py-2.5 rounded-xl text-sm transition"
       >
-        {busy === "share" ? <Spinner size={16} /> : <Share2 size={16} />} {busy === "share" ? "準備中…" : "共有"}
+        {busy === "share" ? <Spinner size={16} /> : <Share2 size={16} />} {busy === "share" ? "準備中…" : ios ? "PDFを送る・保存" : "共有"}
       </button>
-      <button
-        onClick={handleDownload}
-        disabled={busy !== null}
-        className="inline-flex items-center gap-2 border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:opacity-50 font-semibold px-3.5 py-2.5 rounded-xl text-sm transition"
-      >
-        {busy === "download" ? <Spinner size={16} /> : <Download size={16} />} {busy === "download" ? "準備中…" : "PDF"}
-      </button>
+      {/* iPhone は共有の1つだけ（理由は lib/use-ios.ts） */}
+      {!ios && (
+        <button
+          onClick={handleDownload}
+          disabled={busy !== null}
+          className="inline-flex items-center gap-2 border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:opacity-50 font-semibold px-3.5 py-2.5 rounded-xl text-sm transition"
+        >
+          {busy === "download" ? <Spinner size={16} /> : <Download size={16} />} {busy === "download" ? "準備中…" : "PDF"}
+        </button>
+      )}
     </div>
   );
 }

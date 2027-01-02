@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Download, Share2, Send, Copy, Check, X, Mail } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
+import { useIsIos } from "@/lib/use-ios";
 import { createInvoiceShareAction, createInvoiceEmailAction, sendInvoiceEmailAction, type InvoiceMailFrom } from "../actions";
 
 /**
@@ -17,6 +18,7 @@ export function InvoiceActions({
 }: {
   pdfHref: string; filename: string; billerId: string; month: string;
 }) {
+  const ios = useIsIos();
   const [busy, setBusy] = useState<"share" | "download" | "line" | "mail" | "mailshare" | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -233,17 +235,20 @@ export function InvoiceActions({
         <button
           onClick={handleShare}
           disabled={busy !== null}
-          className="inline-flex items-center justify-center gap-2 whitespace-nowrap border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:opacity-50 font-semibold px-3.5 py-2.5 rounded-xl text-sm transition"
+          className={`${ios ? "col-span-2 " : ""}inline-flex items-center justify-center gap-2 whitespace-nowrap border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:opacity-50 font-semibold px-3.5 py-2.5 rounded-xl text-sm transition`}
         >
-          <Share2 size={16} /> {busy === "share" ? "準備中…" : "PDF共有"}
+          <Share2 size={16} /> {busy === "share" ? "準備中…" : ios ? "PDFを送る・保存" : "PDF共有"}
         </button>
-        <button
-          onClick={handleDownload}
-          disabled={busy !== null}
-          className="inline-flex items-center justify-center gap-2 whitespace-nowrap border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:opacity-50 font-semibold px-3.5 py-2.5 rounded-xl text-sm transition"
-        >
-          <Download size={16} /> {busy === "download" ? "準備中…" : "PDF保存"}
-        </button>
+        {/* iPhone は共有の1つだけ（理由は lib/use-ios.ts） */}
+        {!ios && (
+          <button
+            onClick={handleDownload}
+            disabled={busy !== null}
+            className="inline-flex items-center justify-center gap-2 whitespace-nowrap border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:opacity-50 font-semibold px-3.5 py-2.5 rounded-xl text-sm transition"
+          >
+            <Download size={16} /> {busy === "download" ? "準備中…" : "PDF保存"}
+          </button>
+        )}
       </div>
 
       {mail !== null && (
