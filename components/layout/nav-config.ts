@@ -30,6 +30,7 @@ import {
   UserCheck,
   Contact,
   MessageSquareHeart,
+  Network,
   type LucideIcon,
 } from "lucide-react";
 
@@ -98,6 +99,7 @@ export const NAV_GROUPS: NavGroup[] = [
     { label: "メールの受信箱", en: "Mail inbox", href: "/mail-inbox", icon: Inbox, desc: "FIT STAGE に届いたメール（info@ 宛てなど）を読む。スタッフに出るのは、英語のメールとトレーナーの応募だけ", descEn: "Read emails sent to FIT STAGE (info@ etc.). Staff see English emails and trainer applications only" },
   ] },
   { title: "トレーナー・採用", en: "Trainers & hiring", items: [
+    { label: "組織図", en: "Organization", href: "/org", icon: Network, desc: "代表・グローバルチーム（サム）・日本語チーム（野口）と、エリアごとのトレーナー", descEn: "The team at a glance: Global Team (Sam), Japanese Team (Aimi), and trainers by area" },
     { label: "トレーナー・スタッフ", en: "Trainers & staff", href: "/master/members", icon: Contact, desc: "いまいるトレーナー・スタッフの一覧（足す・直すのは管理者）", descEn: "Current trainers and staff (admins add and edit)" },
     { label: "トレーナー応募", en: "Trainer applicants", href: "/recruits", icon: UserCheck, desc: "トレーナーの応募者。連絡したか・面談の日程・採用まで、どこまで進んだか", descEn: "Trainer applicants: contacted or not, interview date, and how far each has got" },
     { label: "契約管理", en: "Contracts", href: "/master/contracts", icon: FileSignature, ownerOnly: true, desc: "トレーナーごとの業務委託契約の状態・足りない情報・在留期間の満了日" },

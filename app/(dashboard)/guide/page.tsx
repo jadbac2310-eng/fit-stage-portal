@@ -50,6 +50,7 @@ const TASKS: { group: string; groupEn: string; items: Task[] }[] = [
   ] },
   { group: "トレーナー・採用", groupEn: "Trainers and hiring", items: [
     { ja: "トレーナーの応募者に連絡したか・面談の日程を確かめる", en: "Check trainer applicants (contacted or not, interview dates)", where: "トレーナー応募", whereEn: "Trainer applicants", href: "/recruits" },
+    { ja: "だれがどのチーム・どのエリアかを見る", en: "See who is on which team and in which area", where: "組織図", whereEn: "Organization", href: "/org" },
     { ja: "いまいるトレーナー・スタッフを見る", en: "See current trainers and staff", where: "トレーナー・スタッフ", whereEn: "Trainers & staff", href: "/master/members" },
   ] },
   { group: "お金・決まり", groupEn: "Money and rules", items: [
